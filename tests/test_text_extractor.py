@@ -8,6 +8,9 @@ from unittest.mock import MagicMock
 
 from pdf_to_markdown import TextExtractor
 from pdf_to_markdown.typo_rules import (
+    DiacriticsFoldToBaseLetters,
+    SmileyGlyphsFoldToAnEmoticon,
+    TypoRuleForCharacters,
     LayoutTextCarriesIndentationAndColumns,
     SpacedEllipsisIsAnEllipsis,
 )
@@ -17,6 +20,9 @@ def _make_mock(page_texts: list[str], held_rules=()):
     """Build a mock reader and structural_info for the given page texts. The
     structural_info holds the given rules (instances) and no other."""
     rules = {rule.name: rule for rule in held_rules}
+    folding_rules = [
+        rule for rule in held_rules if isinstance(rule, TypoRuleForCharacters)
+    ]
     mock_pages = []
     for text in page_texts:
         page = MagicMock()
@@ -28,6 +34,7 @@ def _make_mock(page_texts: list[str], held_rules=()):
 
     mock_si = MagicMock()
     mock_si.rule_if_holds.side_effect = rules.get
+    mock_si.character_folding_rules.return_value = folding_rules
     mock_si.total_page_number = len(page_texts)
     mock_si._page_is_dropped.return_value = False
     mock_si.strip_page_text_leading_whitespace.side_effect = (
@@ -76,6 +83,7 @@ def test_extract_all_layout_mode_fallback():
 
     mock_si = MagicMock()
     mock_si.rule_if_holds.return_value = None
+    mock_si.character_folding_rules.return_value = []
     mock_si.total_page_number = 1
     mock_si._page_is_dropped.return_value = False
     mock_si.strip_page_text_leading_whitespace.side_effect = (
@@ -87,7 +95,9 @@ def test_extract_all_layout_mode_fallback():
 
 
 def test_extract_all_text_is_folded_to_ascii():
-    reader, si = _make_mock(["He said “No.” It’s — Paññā – done…"])
+    reader, si = _make_mock(
+        ["He said “No.” It’s — Paññā – done…"], [DiacriticsFoldToBaseLetters()]
+    )
     result = TextExtractor(reader, si).extract_all()
     assert result == {0: 'He said "No." It\'s -- Panna - done...'}
     assert result[0].isascii()

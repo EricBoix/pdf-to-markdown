@@ -7,6 +7,8 @@ from .Model import (
     Sentence,
     Paragraph,
     BlockQuoteParagraph,
+    BoxParagraph,
+    CaptionParagraph,
     Table,
     Heading,
     PageBreak,
@@ -56,6 +58,11 @@ from .PageMarker import PageMarker
 from .TableDeclaration import TableDeclaration
 from .TableExtractor import TableExtractor
 from .TableLayoutParser import TableLayoutParser
+from .BoxPlaceholder import BoxPlaceholder
+from .CaptionPlaceholder import CaptionPlaceholder
+from .FontBlockFinder import FontBlock, FontBlockFinder
+from .FontBlockMarker import FontBlockMarker
+from .PageFontRegistry import PageFontRegistry
 from .TablePlaceholder import TablePlaceholder
 from .TableRegistry import SpanningCellText, TableContent, TableRegistry
 from .BlockquoteDeduplicator import BlockquoteDeduplicator

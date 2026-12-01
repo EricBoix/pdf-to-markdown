@@ -3,6 +3,8 @@ from typing import Callable, Protocol
 
 from .Model import (
     BlockQuoteParagraph,
+    BoxParagraph,
+    CaptionParagraph,
     DocumentHierarchicalLevel,
     SubChapterOfParagraphs,
     Paragraph,
@@ -11,6 +13,7 @@ from .Model import (
 )
 from .PageLayout import PageLayout
 from .Part import Part, PartKind
+from .FontBlockMarker import FontBlockMarker
 from .TableRegistry import TableRegistry
 from .TextSanitizer import TextSanitizer
 from .DiagnosticsReporter import DiagnosticsReporter
@@ -67,6 +70,7 @@ class LevelBreaker:
         heading_rule: HeadingIsOnItsPrintedPage,
         diagnostics: DiagnosticsReporter | None = None,
         table_registry: TableRegistry | None = None,
+        font_block_marker: FontBlockMarker | None = None,
     ) -> None:
         # The rule (implicit) comes from the rule register of the structural
         # information of the document
@@ -78,6 +82,7 @@ class LevelBreaker:
         self.break_paragraphs = break_paragraphs_callback
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         self._table_registry = table_registry
+        self._font_block_marker = font_block_marker
 
     def break_into_sublevels(
         self, contents: list[ContentWithLayout] | None = None
@@ -124,6 +129,19 @@ class LevelBreaker:
             content_layout = level_content.page_layout
             new_layout = content_layout.__copy__()
 
+            # Rules CaptionIsSetInACaptionFont and BoxIsATitledBlockInACaptionFont,
+            # see docs/rules_configurable.md
+            # Only the text that is about to be split into paragraphs holds
+            # captions and boxes: the chapters, the sub-chapters and the headings
+            # were found in the text as the page printed it.
+            if self._font_block_marker is not None and (
+                type(self.sublevel_factory(None)) == Paragraph
+            ):
+                content_text = self._font_block_marker.mark(
+                    content_text,
+                    content_layout.page_number,
+                    title_above=self._name_above_the_text_of(content_layout),
+                )
             parts = self.level_splitter.split(content_text)
             while parts:
                 self._diagnostics.debug(
@@ -159,6 +177,18 @@ class LevelBreaker:
                 )
                 if should_break:
                     break
+
+    def _name_above_the_text_of(self, content_layout: PageLayout) -> str:
+        """The name of the level when the text is the one that the name opens (the
+        text on the page of the name), "" otherwise. A text on a later page has
+        the lines printed above it on that page instead."""
+        level_layout = self.level.page_layout
+        if (
+            level_layout is None
+            or level_layout.page_number != content_layout.page_number
+        ):
+            return ""
+        return self.level.name or ""
 
     def _is_trailing_name_only(self, parts: list[str], is_last_content: bool) -> bool:
         """Whether the remaining parts boil down to a sublevel name that has no
@@ -243,9 +273,11 @@ class LevelBreaker:
             if not part.text.strip():
                 self._diagnostics.warn("Skipping paragraph with empty text.")
                 return False, remaining
-            paragraph_class = (
-                BlockQuoteParagraph if part.kind is PartKind.BLOCKQUOTE else Paragraph
-            )
+            paragraph_class = {
+                PartKind.BLOCKQUOTE: BlockQuoteParagraph,
+                PartKind.CAPTION: CaptionParagraph,
+                PartKind.BOX: BoxParagraph,
+            }.get(part.kind, Paragraph)
             new_paragraph = paragraph_class(new_layout)
             new_paragraph.append_text(part.text)
             self.break_level(new_paragraph)

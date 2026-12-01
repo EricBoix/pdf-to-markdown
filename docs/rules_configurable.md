@@ -160,6 +160,64 @@ book, hence the declaration.
 - **Trap:** none: a glyph that the rule does not know is reported by the trap of
   `DiacriticsFoldToBaseLetters` when the document holds it.
 
+## CaptionIsSetInACaptionFont
+
+The legends of the pictures are set in fonts that the book reserves for them: a
+block of lines set entirely in such a font, that is not a box, is a caption. A
+caption is cut out of the text of its page and is an object of its own: it is
+never merged with a paragraph, never taken for the first or the last paragraph
+of a page, and written as a plain paragraph.
+
+- **Declaration:** the base names of the fonts (without the prefix of a font
+  subset) in the class attribute `caption_fonts` of the structural information,
+  next to the rule in `valid_rules`. A book that holds this rule holds
+  `BoxIsATitledBlockInACaptionFont` too, since the font alone cannot tell a
+  caption from a box.
+- **Boundary:** a line that mixes a caption font and another font is not part of
+  a block and stays in the running text.
+- **Code:** `typo_rules/CaptionIsSetInACaptionFont.py`; the blocks are found by
+  `FontBlockFinder`. The fonts of each page are kept when the page is extracted
+  (`TextExtractor`, a second extraction of the page with the visitor of pypdf,
+  into the `PageFontRegistry`), the text itself is left as it is. Action site
+  `FontBlockMarker`, called by `LevelBreaker` when the text of a page is about
+  to be split into paragraphs, that is once the chapters, the sub-chapters and
+  the headings were found in it: it replaces the caption by its placeholder. The
+  splitter turns the placeholder into a caption part (`CaptionPlaceholder`,
+  `ParagraphAndBlockquoteSplitter`), the level breaker into a `CaptionParagraph`,
+  which `ParagraphMerger` never takes for the first or the last paragraph of a
+  page. Without the rule nothing is cut out.
+- **Trap:** a text set in a caption font that no piece of text reads (reported
+  with its page once the document is split) and a rule that holds without any
+  declared font.
+
+## BoxIsATitledBlockInACaptionFont
+
+A block of lines set in a caption font is a box, not a caption, when a title in
+capitals stands right above it, or when it is longer than a caption can be. A
+box is a text set apart from the running text of a page (a summary, a list of
+steps, a reminder). It stays part of the text: it is the object that a later
+rule may drop or condense, and for the time being it is read like any paragraph.
+
+- **Declaration:** the rule in `valid_rules`, with the fonts of
+  `CaptionIsSetInACaptionFont`; the class attribute `caption_maximum_lines`
+  (9 by default) is the number of lines above which a block is a box.
+- **Title above:** the title is the last non-blank line above the block in the
+  text being split, or, for a block that opens the text of a level, the name of
+  that level (a sub-chapter name was taken out of the text before).
+- **Boundary:** only the boxes set entirely in a caption font are found: a box
+  that mixes fonts stays plain text. A box shorter than the maximum and
+  without a title is taken for a caption, and a caption longer than the maximum
+  for a box.
+- **Code:** `typo_rules/BoxIsATitledBlockInACaptionFont.py`; action site
+  `FontBlockMarker` (see above), which frames the box between two lines
+  (`BoxPlaceholder`) instead of cutting it out: the splitter breaks the framed
+  text into paragraphs the usual way and marks each one as a paragraph of a box,
+  the level breaker makes it a `BoxParagraph` (a paragraph, merged across a page
+  break like any other, but never with a paragraph of another kind: a box that
+  starts a page does not continue the text above it).
+- **Trap:** each box found is reported with its page and what made it a box
+  (debug), to be compared with the pages.
+
 ## Which book declares which rule
 
 Each book declares its rules in the structural information it derives from

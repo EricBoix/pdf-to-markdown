@@ -38,6 +38,7 @@ class ConverterBase(DocumentBuilder):
             self.document,
             self.structural_info,
             self._table_registry,
+            self._page_fonts,
             diagnostics=self._diagnostics,
         )
         document_breaker.break_document_into_chapters(ChapterDerived)

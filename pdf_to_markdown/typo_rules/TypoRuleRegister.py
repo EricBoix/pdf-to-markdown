@@ -5,12 +5,17 @@ from .CompleteHeadUppercaseTailStartsParagraph import (
     CompleteHeadUppercaseTailStartsParagraph,
 )
 from .BlockquoteRepeatingParagraphIsDropped import BlockquoteRepeatingParagraphIsDropped
+from .BoxIsATitledBlockInACaptionFont import BoxIsATitledBlockInACaptionFont
+from .CaptionIsSetInACaptionFont import CaptionIsSetInACaptionFont
 from .DiacriticsFoldToBaseLetters import DiacriticsFoldToBaseLetters
 from .HeadingIsOnItsPrintedPage import HeadingIsOnItsPrintedPage
 from .LayoutTextCarriesIndentationAndColumns import (
     LayoutTextCarriesIndentationAndColumns,
 )
 from .LowercaseTailContinues import LowercaseTailContinues
+from .MergeNeverCrossesAChapterOrSubChapter import (
+    MergeNeverCrossesAChapterOrSubChapter,
+)
 from .NumberedItemStartingAPageIsNotAContinuation import (
     NumberedItemStartingAPageIsNotAContinuation,
 )
@@ -41,14 +46,18 @@ class TypoRuleRegister:
 
     @classmethod
     def default(
-        cls, diacritic_foldings: Mapping[str, str] | None = None
+        cls,
+        diacritic_foldings: Mapping[str, str] | None = None,
+        caption_maximum_lines: int = 9,
     ) -> "TypoRuleRegister":
         """All the rules of the package. The order in which the rules for the merge
         of a paragraph cut by a page break are listed is the order in which
         ParagraphMerger asks them: the first verdict that is not NO_OPINION decides.
 
         The diacritics that DiacriticsFoldToBaseLetters folds are those a document
-        declares (None: the default ones)."""
+        declares (None: the default ones). A block of more lines than
+        caption_maximum_lines, set in a caption font, is no caption (see
+        BoxIsATitledBlockInACaptionFont)."""
         return cls(
             [
                 LowercaseTailContinues(),
@@ -58,10 +67,13 @@ class TypoRuleRegister:
                 SpacedEllipsisIsAnEllipsis(),
                 DiacriticsFoldToBaseLetters(diacritic_foldings),
                 SmileyGlyphsFoldToAnEmoticon(),
+                CaptionIsSetInACaptionFont(),
+                BoxIsATitledBlockInACaptionFont(caption_maximum_lines),
                 LayoutTextCarriesIndentationAndColumns(),
                 BlockquoteRepeatingParagraphIsDropped(),
                 NumberedItemStartingAPageIsNotAContinuation(),
                 TableRowCutHasEmptyCellAndLowercaseStart(),
+                MergeNeverCrossesAChapterOrSubChapter(),
                 HeadingIsOnItsPrintedPage(),
                 TableRowIsOnItsPrintedPage(),
             ]

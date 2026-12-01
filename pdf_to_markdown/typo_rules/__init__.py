@@ -2,12 +2,17 @@ from .CompleteHeadUppercaseTailStartsParagraph import (
     CompleteHeadUppercaseTailStartsParagraph,
 )
 from .BlockquoteRepeatingParagraphIsDropped import BlockquoteRepeatingParagraphIsDropped
+from .BoxIsATitledBlockInACaptionFont import BoxIsATitledBlockInACaptionFont
+from .CaptionIsSetInACaptionFont import CaptionIsSetInACaptionFont
 from .DiacriticsFoldToBaseLetters import DiacriticsFoldToBaseLetters
 from .HeadingIsOnItsPrintedPage import HeadingIsOnItsPrintedPage
 from .LayoutTextCarriesIndentationAndColumns import (
     LayoutTextCarriesIndentationAndColumns,
 )
 from .LowercaseTailContinues import LowercaseTailContinues
+from .MergeNeverCrossesAChapterOrSubChapter import (
+    MergeNeverCrossesAChapterOrSubChapter,
+)
 from .NumberedItemStartingAPageIsNotAContinuation import (
     NumberedItemStartingAPageIsNotAContinuation,
 )

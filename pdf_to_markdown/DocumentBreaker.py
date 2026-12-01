@@ -4,6 +4,7 @@ from .ExtractedPage import ExtractedPage
 from .Model import TopLevelChapter
 from .PageLayout import PageLayout
 from .TableExtractor import TableExtractor
+from .PageFontRegistry import PageFontRegistry
 from .TableRegistry import TableRegistry
 from .TextExtractor import TextExtractor
 from .TextSanitizer import TextSanitizer
@@ -17,7 +18,8 @@ class DocumentBreaker:
     Breaks a PDF document into chapters by iterating over pages.
     Handles PDF reading, text extraction, and chapter breaking.
 
-    The tables cut out of the pages are kept in the given table registry.
+    The tables cut out of the pages are kept in the given table registry, the
+    fonts of the pages in the given page font registry.
     """
 
     def __init__(
@@ -26,6 +28,7 @@ class DocumentBreaker:
         document,
         structural_info,
         table_registry: TableRegistry,
+        page_fonts: PageFontRegistry,
         diagnostics: DiagnosticsReporter | None = None,
     ) -> None:
         self.document = document
@@ -39,7 +42,10 @@ class DocumentBreaker:
 
         # Pre-extract all page texts
         text_extractor = TextExtractor(
-            self.reader, structural_info, diagnostics=self._diagnostics
+            self.reader,
+            structural_info,
+            diagnostics=self._diagnostics,
+            page_fonts=page_fonts,
         )
         self.extracted_texts = text_extractor.extract_all()
         self.removed_first_line_indentations = (

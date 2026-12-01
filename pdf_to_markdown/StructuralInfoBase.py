@@ -85,6 +85,14 @@ class StructuralInfoBase(ABC):
     # declares.
     diacritic_foldings: dict[str, str] | None = None
 
+    # The base names of the fonts (without the prefix of a font subset) in which
+    # the book sets the captions of its pictures, that the rules
+    # CaptionIsSetInACaptionFont and BoxIsATitledBlockInACaptionFont look for.
+    caption_fonts: frozenset[str] = frozenset()
+    # A block of more lines than that, set in a caption font, is no caption but a
+    # box of the page (rule BoxIsATitledBlockInACaptionFont).
+    caption_maximum_lines: int = 9
+
     @property
     @abstractmethod
     def pages_info(self) -> dict:
@@ -218,7 +226,9 @@ class StructuralInfoBase(ABC):
         self._page_infos = None
         # The typographic rules, handed to the code that acts on them (the only
         # place where the register of the package is built)
-        self.rule_register = TypoRuleRegister.default(self.diacritic_foldings)
+        self.rule_register = TypoRuleRegister.default(
+            self.diacritic_foldings, self.caption_maximum_lines
+        )
         self._check_rule_declarations()
 
     def get_chapter_splitter(self):

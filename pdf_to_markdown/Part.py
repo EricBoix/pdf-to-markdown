@@ -12,6 +12,14 @@ class PartKind(Enum):
     TABLE = "table"
     # The title of a sub-section that the hierarchy of levels has no level for.
     HEADING = "heading"
+    # The legend of a picture, as cut out of the text of the page by the
+    # TextExtractor (see CaptionPlaceholder). The text of such a part is the
+    # text of the caption.
+    CAPTION = "caption"
+    # A paragraph of a box: a text set apart from the running text of a page
+    # (see the rule BoxIsATitledBlockInACaptionFont and BoxPlaceholder). It is
+    # read like any paragraph.
+    BOX = "box"
 
 
 @dataclass(frozen=True)

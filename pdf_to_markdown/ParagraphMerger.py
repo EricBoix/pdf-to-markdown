@@ -1,5 +1,6 @@
 from .Model import (
     BlockQuoteParagraph,
+    CaptionParagraph,
     Paragraph,
     Table,
     Heading,
@@ -35,6 +36,9 @@ class ParagraphMerger:
         self.structural_info = structural_info
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         # The rules come from the rule register of the structural information
+        self._chapter_rule = structural_info.rule_register.get(
+            "MergeNeverCrossesAChapterOrSubChapter"
+        )
         self._merge_rules: list[TypoRuleForMerge] = (
             structural_info.rule_register.merge_rules()
         )
@@ -99,37 +103,55 @@ class ParagraphMerger:
                     page_number
                 )
             )
-            if self.structural_info._holds_new_chapter(next_page_number):
+            # Rule MergeNeverCrossesAChapterOrSubChapter, see
+            # docs/rules_implicit.md
+            if self._chapter_rule.page_break_crosses_a_chapter(
+                self.structural_info._holds_new_chapter(next_page_number)
+            ):
                 continue
             yield page_number, next_page_number
 
     @staticmethod
     def _paragraphs_of_page(
-        top_level_chapter, page_number: int, blockquotes_included: bool
+        top_level_chapter,
+        page_number: int,
+        blockquotes_included: bool,
+        captions_included: bool = False,
     ) -> list[Paragraph]:
-        """The paragraphs lying on a page, in reading order. The blockquotes are
-        no part of the text flow (see class documentation) unless asked for."""
+        """The paragraphs lying on a page, in reading order. The blockquotes and
+        the captions are no part of the text flow (see class documentation, and
+        the rule CaptionIsSetInACaptionFont) unless asked for."""
         return [
             leaf
             for leaf in top_level_chapter.leaves_in_reading_order()
             if isinstance(leaf, Paragraph)
+            # Rule CaptionIsSetInACaptionFont, see docs/rules_configurable.md
+            and (captions_included or not isinstance(leaf, CaptionParagraph))
             and (blockquotes_included or not isinstance(leaf, BlockQuoteParagraph))
             and leaf.has_page_number(page_number)
         ]
 
     def _first_paragraph_of_page(
-        self, top_level_chapter, page_number: int, blockquotes_included: bool = False
+        self,
+        top_level_chapter,
+        page_number: int,
+        blockquotes_included: bool = False,
+        captions_included: bool = False,
     ) -> Paragraph | None:
         paragraphs = self._paragraphs_of_page(
-            top_level_chapter, page_number, blockquotes_included
+            top_level_chapter, page_number, blockquotes_included, captions_included
         )
         return paragraphs[0] if paragraphs else None
 
     def _last_paragraph_of_page(
-        self, top_level_chapter, page_number: int, blockquotes_included: bool = False
+        self,
+        top_level_chapter,
+        page_number: int,
+        blockquotes_included: bool = False,
+        captions_included: bool = False,
     ) -> Paragraph | None:
         paragraphs = self._paragraphs_of_page(
-            top_level_chapter, page_number, blockquotes_included
+            top_level_chapter, page_number, blockquotes_included, captions_included
         )
         return paragraphs[-1] if paragraphs else None
 
@@ -169,6 +191,11 @@ class ParagraphMerger:
             if ill_ending_paragraph is None:
                 continue
             if not ill_ending_paragraph.get_sentences():
+                continue
+            # Rule BoxIsATitledBlockInACaptionFont, see docs/rules_configurable.md
+            # A box starting a page does not continue the running text above it,
+            # nor does the running text starting a page continue a box.
+            if type(ill_ending_paragraph) is not type(ill_starting_paragraph):
                 continue
             # A table between the two paragraphs interrupts the text flow
             # (e.g. a sentence announcing the table "... align:" is not
@@ -257,9 +284,12 @@ class ParagraphMerger:
         ill_starting_paragraph: Paragraph,
         page_number: int,
         next_page_number: int,
+        cut_inside_a_sentence: bool = True,
     ) -> None:
         """Merge the two halves (paragraphs or blockquotes) of an element that
-        was cut by a page break, unless they do not share the same parent."""
+        was cut by a page break, unless they do not share the same parent. When
+        the cut is not inside a sentence (a bullet item that starts the page) the
+        sentences stay apart, each on its own page."""
         # Assert that the page_layout of the two paragraphs do differ
         if ill_ending_paragraph.page_layout == ill_starting_paragraph.page_layout:
             raise ConverterError(
@@ -268,32 +298,20 @@ class ParagraphMerger:
 
         last_sentence_of_ill_ending_paragraph = ill_ending_paragraph.get_sentences()[-1]
 
-        # Check parent types match
-        if type(ill_starting_paragraph._owning_hierarchical_level) is not type(
-            ill_ending_paragraph._owning_hierarchical_level
-        ):
+        # Rule MergeNeverCrossesAChapterOrSubChapter (its trap), see
+        # docs/rules_implicit.md
+        boundary = self._chapter_rule.boundary_between(
+            ill_ending_paragraph, ill_starting_paragraph
+        )
+        if boundary is not None:
             self._diagnostics.warn(
-                f"Choosing not to merge the paragraph ending page {ill_ending_paragraph.page_layout.page_number} "
-                f"(ends with: {last_sentence_of_ill_ending_paragraph.text[-60:]!r}) and the paragraph starting page "
+                f"The rule {self._chapter_rule.name} forbids merging the paragraph "
+                f"ending page {ill_ending_paragraph.page_layout.page_number} "
+                f"(ends with: {last_sentence_of_ill_ending_paragraph.text[-60:]!r}) "
+                f"and the paragraph starting page "
                 f"{ill_starting_paragraph.page_layout.page_number} "
-                f"(starts with: {ill_starting_paragraph.get_sentences()[0].text[:60]!r}), because"
-            )
-            self._diagnostics.warn("their respective parents are of different types: ")
-            self._diagnostics.warn(
-                f"which are respectively {type(ill_starting_paragraph._owning_hierarchical_level)} and {type(ill_ending_paragraph._owning_hierarchical_level)}."
-            )
-            return
-
-        # Check same hierarchical parent
-        if (
-            ill_starting_paragraph._owning_hierarchical_level
-            != ill_ending_paragraph._owning_hierarchical_level
-        ):
-            self._diagnostics.warn(
-                f"Choosing not to merge the paragraph ending page {ill_ending_paragraph.page_layout.page_number} "
-                f"(ends with: {last_sentence_of_ill_ending_paragraph.text[-60:]!r}) and the paragraph starting page "
-                f"{ill_starting_paragraph.page_layout.page_number} "
-                f"(starts with: {ill_starting_paragraph.get_sentences()[0].text[:60]!r}), because they are not siblings."
+                f"(starts with: {ill_starting_paragraph.get_sentences()[0].text[:60]!r}), "
+                f"because {boundary}"
             )
             return
 
@@ -301,13 +319,70 @@ class ParagraphMerger:
         first_sentence_of_ill_starting_paragraph = (
             ill_starting_paragraph.get_sentences()[0]
         )
-        # First merge the two sentences:
-        last_sentence_of_ill_ending_paragraph.append(
-            first_sentence_of_ill_starting_paragraph
-        )
-        ill_starting_paragraph.remove_sentence(first_sentence_of_ill_starting_paragraph)
+        if cut_inside_a_sentence:
+            # First merge the two sentences:
+            last_sentence_of_ill_ending_paragraph.append(
+                first_sentence_of_ill_starting_paragraph
+            )
+            ill_starting_paragraph.remove_sentence(
+                first_sentence_of_ill_starting_paragraph
+            )
         # Then merge the two paragraphs:
         ill_ending_paragraph.merge(ill_starting_paragraph)
+
+    def reconstitute_captions_spreading_over_two_pages(self, top_level_chapter) -> None:
+        """Merge the captions that were cut by a page break.
+
+        A caption is never merged with the running text (rule
+        CaptionIsSetInACaptionFont), but a caption can itself spread over two
+        pages: a caption ending a page on an unfinished sentence, immediately
+        followed by a caption starting the next page, is the two halves of a
+        single caption. The pages flagged with "paragraph_fits_on_page" are left
+        untouched.
+        """
+        for page_number, next_page_number in self._page_breaks_to_mend(
+            top_level_chapter, self._page_requires_paragraph_continuation
+        ):
+            # Blockquotes and captions included: what ends and starts the pages,
+            # whatever its kind, must be captions.
+            ending_element = self._last_paragraph_of_page(
+                top_level_chapter,
+                page_number,
+                blockquotes_included=True,
+                captions_included=True,
+            )
+            if not isinstance(ending_element, CaptionParagraph):
+                continue
+            starting_element = self._first_paragraph_of_page(
+                top_level_chapter,
+                next_page_number,
+                blockquotes_included=True,
+                captions_included=True,
+            )
+            if not isinstance(starting_element, CaptionParagraph):
+                continue
+            if (
+                not ending_element.get_sentences()
+                or not starting_element.get_sentences()
+            ):
+                continue
+            # A tail that does not continue the head means two distinct captions,
+            # unless it is an item of the list of bullets that the caption holds.
+            starts_with_a_bullet = starting_element.get_sentences()[0].text.startswith(
+                "\u2022"
+            )
+            if not starts_with_a_bullet and not self._continues(
+                ending_element.get_sentences()[-1],
+                starting_element.get_sentences()[0],
+            ):
+                continue
+            self._merge_across_page_break(
+                ending_element,
+                starting_element,
+                page_number,
+                next_page_number,
+                cut_inside_a_sentence=not starts_with_a_bullet,
+            )
 
     def reconstitute_blockquotes_spreading_over_two_pages(
         self, top_level_chapter

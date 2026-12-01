@@ -4,6 +4,8 @@ from typing import Protocol
 import logging
 
 from .Errors import ConverterError
+from .BoxPlaceholder import BoxPlaceholder
+from .CaptionPlaceholder import CaptionPlaceholder
 from .Part import Part, PartKind
 from .TablePlaceholder import TablePlaceholder
 
@@ -249,16 +251,64 @@ class ParagraphAndBlockquoteSplitter(NameLessSinglePatternSplitter):
         """Breaks a text into paragraphs, blockquotes, headings and tables.
 
         The tables are cut out first: each TablePlaceholder (see
-        TableExtractor) is a table part, whatever surrounds it.
+        TableExtractor) is a table part, whatever surrounds it. The captions
+        (CaptionPlaceholder, see TextExtractor) are cut out of what is left,
+        each is a caption part. The paragraphs found between the two lines that
+        frame a box (BoxPlaceholder) are box parts.
         """
         parts = []
         position = 0
         for table_match in TablePlaceholder.PATTERN.finditer(content_text):
-            parts += self._split_into_paragraphs_and_blockquotes(
+            parts += self._split_around_captions(
                 content_text[position : table_match.start()]
             )
             parts.append(Part(PartKind.TABLE, table_match.group("table_name")))
             position = table_match.end()
+        parts += self._split_around_captions(content_text[position:])
+        return parts
+
+    def _split_around_captions(self, content_text) -> list[Part]:
+        parts = []
+        position = 0
+        for caption_match in CaptionPlaceholder.PATTERN.finditer(content_text):
+            parts += self._split_around_boxes(
+                content_text[position : caption_match.start()]
+            )
+            parts.append(Part(PartKind.CAPTION, caption_match.group("caption_text")))
+            position = caption_match.end()
+        parts += self._split_around_boxes(content_text[position:])
+        return parts
+
+    def _split_around_boxes(self, content_text) -> list[Part]:
+        parts = []
+        position = 0
+        for box_match in BoxPlaceholder.PATTERN.finditer(content_text):
+            if box_match.start() < position:
+                continue
+            before = content_text[position : box_match.start()]
+            before_text = before.rstrip("\n")
+            # The text of a box is split with the blank lines that stood around it,
+            # which a pattern may need to recognize what it matches (a blockquote
+            # is not recognized without its separation from the text around it).
+            after = content_text[box_match.end() :]
+            following_blank_lines = after[: len(after) - len(after.lstrip("\n"))]
+            box_text_in_context = (
+                before[len(before_text) :]
+                + box_match.group("box_text")
+                + following_blank_lines
+            )
+            parts += self._split_into_paragraphs_and_blockquotes(before_text)
+            parts += [
+                (
+                    Part(PartKind.BOX, part.text)
+                    if part.kind is PartKind.PARAGRAPH
+                    else part
+                )
+                for part in self._split_into_paragraphs_and_blockquotes(
+                    box_text_in_context
+                )
+            ]
+            position = box_match.end() + len(following_blank_lines)
         parts += self._split_into_paragraphs_and_blockquotes(content_text[position:])
         return parts
 

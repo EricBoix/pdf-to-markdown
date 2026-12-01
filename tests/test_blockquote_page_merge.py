@@ -2,6 +2,7 @@
 
 from pdf_to_markdown import (
     BlockQuoteParagraph,
+    CaptionParagraph,
     ExtractedPage,
     PageLayout,
     Paragraph,
@@ -104,3 +105,58 @@ def test_blockquote_is_merged_across_a_skipped_page():
     structural_info = _StructuralInfo({2: {"drop_page": True}})
     assert _merge(structural_info, (1, 2, 3), first_half, second_half) == [first_half]
     assert first_half.get_sentences()[-1].text == "An unfinished quote."
+
+
+def _merge_captions(structural_info, page_numbers, *paragraphs):
+    chapter = TopLevelChapterOfParagraphs("Chapter")
+    for page_number in page_numbers:
+        chapter.add_page(
+            ExtractedPage(page_number, PageLayout(page_number + 1, page_number), None)
+        )
+    for paragraph in paragraphs:
+        chapter.add_sublevel(paragraph)
+    chapter.renumber_sublevels()
+    ParagraphMerger(structural_info).reconstitute_captions_spreading_over_two_pages(
+        chapter
+    )
+    return chapter.get_sublevels()
+
+
+def test_caption_cut_by_a_page_break_is_merged():
+    first_half = _paragraph(
+        CaptionParagraph, 1, "Stage Three: the rabbit has appeared, representing subtle"
+    )
+    second_half = _paragraph(CaptionParagraph, 2, "dullness that leads to sleep.")
+    assert _merge_captions(_StructuralInfo(), (1, 2), first_half, second_half) == [
+        first_half
+    ]
+    assert first_half.get_sentences()[-1].text.endswith(
+        "subtle dullness that leads to sleep."
+    )
+
+
+def test_a_caption_is_not_glued_to_the_running_text_starting_the_next_page():
+    caption = _paragraph(CaptionParagraph, 1, "An unfinished caption")
+    paragraph = _paragraph(Paragraph, 2, "running text.")
+    assert _merge_captions(_StructuralInfo(), (1, 2), caption, paragraph) == [
+        caption,
+        paragraph,
+    ]
+
+
+def test_a_complete_caption_is_not_merged_with_the_next_one():
+    first = _paragraph(CaptionParagraph, 1, "Figure 1. A caption.")
+    second = _paragraph(CaptionParagraph, 2, "Figure 2. Another caption.")
+    assert _merge_captions(_StructuralInfo(), (1, 2), first, second) == [first, second]
+
+
+def test_a_bullet_item_starting_the_next_page_continues_the_caption():
+    first_half = _paragraph(CaptionParagraph, 1, "The monkey is black.")
+    second_half = _paragraph(CaptionParagraph, 2, "• The flame is small.")
+    assert _merge_captions(_StructuralInfo(), (1, 2), first_half, second_half) == [
+        first_half
+    ]
+    assert [sentence.text for sentence in first_half.get_sentences()] == [
+        "The monkey is black.",
+        "\u2022 The flame is small.",
+    ]

@@ -9,6 +9,8 @@ from .Model import (
     SuperChapter,
     Paragraph,
     BlockQuoteParagraph,
+    BoxParagraph,
+    CaptionParagraph,
     Sentence,
     Table,
 )
@@ -23,6 +25,8 @@ from .ParagraphMerger import ParagraphMerger
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
 from .PageBreakInserter import PageBreakInserter
 from .SectionDropper import SectionDropper
+from .FontBlockMarker import FontBlockMarker
+from .PageFontRegistry import PageFontRegistry
 from .TableRegistry import SpanningCellText, TableRegistry
 from .typo_rules import HeadingIsOnItsPrintedPage
 
@@ -49,6 +53,12 @@ class DocumentBuilder(TextSanitizer, ABC):
         # The tables cut out of the pages while this document is built: they
         # belong to this document only, not to the structural information.
         self._table_registry = TableRegistry()
+        # The fonts of the pages, for the rules that look for blocks set in a
+        # caption font (the text is marked when it reaches the paragraphs)
+        self._page_fonts = PageFontRegistry()
+        self._font_block_marker = FontBlockMarker(
+            structural_info, self._page_fonts, diagnostics=self._diagnostics
+        )
         self._paragraph_merger = ParagraphMerger(
             structural_info, diagnostics=self._diagnostics
         )
@@ -69,6 +79,7 @@ class DocumentBuilder(TextSanitizer, ABC):
         self.break_document_into_chapters()  # Calling the derived version
         for chapter in self.document.get_chapters():
             self.break_level(chapter)
+        self._font_block_marker.report_runs_never_read()
         # Dropping the sections first prevents a paragraph from being glued to
         # the text of a dropped section.
         self._section_dropper.drop_sections(self.document)
@@ -76,6 +87,10 @@ class DocumentBuilder(TextSanitizer, ABC):
         # between its halves are moved, they must then be whole.
         for top_level_chapter in self.document.get_chapters():
             self._paragraph_merger.reconstitute_blockquotes_spreading_over_two_pages(
+                top_level_chapter
+            )
+        for top_level_chapter in self.document.get_chapters():
+            self._paragraph_merger.reconstitute_captions_spreading_over_two_pages(
                 top_level_chapter
             )
         for top_level_chapter in self.document.get_chapters():
@@ -141,6 +156,7 @@ class DocumentBuilder(TextSanitizer, ABC):
             heading_rule=self._heading_rule(),
             diagnostics=self._diagnostics,
             table_registry=self._table_registry,
+            font_block_marker=self._font_block_marker,
         )
         breaker.break_into_sublevels(contents)
         chapter.renumber_sublevels()
@@ -167,6 +183,8 @@ class DocumentBuilder(TextSanitizer, ABC):
         LEVEL_HANDLERS = {
             Paragraph: self.break_paragraph_into_sentences,
             BlockQuoteParagraph: self.break_paragraph_into_sentences,
+            CaptionParagraph: self.break_paragraph_into_sentences,
+            BoxParagraph: self.break_paragraph_into_sentences,
             Table: self.break_table,
             TopLevelChapterOfParagraphs: self.break_any_level_chapter_into_paragraphs,
             SubChapterOfParagraphs: self.break_any_level_chapter_into_paragraphs,

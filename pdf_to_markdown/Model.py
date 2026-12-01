@@ -554,6 +554,30 @@ class BlockQuoteParagraph(Paragraph):
         return "> " + Paragraph.get_markdown_text(self)
 
 
+class BoxParagraph(Paragraph):
+    """A paragraph of a box: a text set apart from the running text of a page (a
+    summary, a list of steps, a reminder), see the rule
+    BoxIsATitledBlockInACaptionFont. It is read like any paragraph (merged across
+    a page break like one) and written as one: being an object of its own is what
+    lets a later rule drop or condense the boxes.
+    """
+
+    def __init__(self, layout: PageLayout) -> None:
+        Paragraph.__init__(self, layout)
+
+
+class CaptionParagraph(Paragraph):
+    """The legend of a picture. It reads like a paragraph and is written as one,
+    but it is no part of the running text: it is never merged with a paragraph
+    and never taken for the first or the last paragraph of a page (see
+    ParagraphMerger). It is cut out of the page by the TextExtractor, see the
+    rule CaptionIsSetInACaptionFont.
+    """
+
+    def __init__(self, layout: PageLayout) -> None:
+        Paragraph.__init__(self, layout)
+
+
 class Table(Numbered, Parent):
     """A table of the original document, a leaf of the hierarchy (like a Sentence).
 

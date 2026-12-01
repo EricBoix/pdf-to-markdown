@@ -39,6 +39,25 @@ Each row of a table belongs to the page where the PDF prints it.
   `tests/test_typo_rules_are_used.py` lists it as the one rule without an action
   site.
 
+## MergeNeverCrossesAChapterOrSubChapter
+
+A paragraph is never merged with a paragraph of another chapter or sub-chapter:
+the first text of a chapter or of a sub-chapter starts a paragraph, whatever the
+page break before it looks like.
+
+- **Met by the code:** yes.
+- **Action sites:** `ParagraphMerger._page_breaks_to_mend` (a page followed by a
+  page that opens a chapter is no page break to mend) and
+  `ParagraphMerger._merge_across_page_break` (two paragraphs that are not owned
+  by the same level are not merged), both through
+  `MergeNeverCrossesAChapterOrSubChapter`.
+- **Trap:** the second site reports a merge that the typographic rules asked for
+  and that this rule refused (a warning naming both pages).
+- **Not part of it:** a table or a heading standing between two paragraphs of
+  the same level also prevents the merge (`ParagraphMerger._table_lies_between`);
+  it is listed in [rules_possible.md](rules_possible.md) as
+  `TableOrHeadingBetweenInterruptsTheTextFlow`.
+
 ## Facts the code relies on
 
 These are not rules: the converter is built on them.

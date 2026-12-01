@@ -28,8 +28,65 @@ A first-line indent begins a new paragraph.
 - **Seen:** a paragraph opening a page with a first-line indent, after a
   paragraph ending with a footnote number, was a new paragraph and not a
   continuation.
-- **Spike before any use:** check, on each book, whether the layout text gives
-  the indent of the first line of a page against the margin of its other lines.
+- **Spike (done):** the layout text of pypdf gives a usable indent. The margin
+  of a page is the most common indentation of its long lines (at least 40
+  characters); the indent of a line is read against it. The first line of the
+  text starting a page is looked for in the layout text of that page; it is
+  "indented" when it starts at least two spaces to the right of the margin,
+  "at the margin" when it starts within one space of it. Counts on the three
+  books converted so far, at the page breaks where a merge can take place (the
+  first text of a chapter or sub-chapter, a paragraph preceded by a heading or
+  a table, and the captions of removed pictures that were seen on a page are
+  left out):
+
+  | Book | new, indented | new, margin | new, margin, seen | cannot start |
+  | --- | --- | --- | --- | --- |
+  | first | 97 | 66 | 3 | 9 |
+  | second | 1 | 12 | 0 | 5 |
+  | third | 30 | 11 | 0 | 2 |
+
+  | Book | merged, margin | merged, indented |
+  | --- | --- | --- |
+  | first | 171 | 12 |
+  | second | 1 | 0 |
+  | third | 58 | 0 |
+
+  "new": the first text of the page starts a paragraph of its own. "merged": it
+  continues the paragraph above. "new, margin, seen": a page opening at the
+  margin that was looked at on the page and should have continued the paragraph
+  above. "cannot start": the last sentence above is unfinished or the text
+  starts with a lowercase letter, so it cannot be the start of a paragraph (in
+  the second and third books these are lines of the title pages). Not in the
+  tables: the lines that the text could not be found on, and the lines
+  outdented by three or more spaces, which are unexplained.
+- **Direction:** a continuation of a paragraph is almost never indented. In a
+  book that indents its paragraphs, a page opening at the margin continues the
+  paragraph above, even when the last sentence above is finished and the text
+  starts with a capital (two such pages in the first book, which the rule
+  `CompleteHeadUppercaseTailStartsParagraph` split). The indent is thus a signal
+  in both ways. The second book indents nothing: the indent says nothing there.
+- **Seen on a page:** the first book has 12 page breaks where the text was
+  merged although the first line of the page is indented. One was looked at (a
+  pull quote attribution ending a page, without terminal punctuation, glued to
+  the indented paragraph opening the next page: "...Nash So let go of
+  expectations..."): a false merge that the indent would have prevented, by the
+  rule deciding before `UnpunctuatedHeadContinues`. The others were not looked
+  at.
+- **Against the declarations of the pages:** a book flags a page
+  `paragraph_fits_on_page` to say that its last paragraph is not continued on
+  the next page. The flags whose next page opens with an indented line are the
+  ones the rule would make redundant: 5 of 51 in the first book, 2 of 8 in the
+  second (where the indent says nothing), 26 of 46 in the third. The flags
+  whose next page opens at the margin (39, 3 and 9) are what only a human knew.
+  Not counted: the flags that the other merge rules would already make
+  redundant (a complete last sentence and an uppercase start), and the flags
+  whose line was not found (5, 3 and 7), or whose next page opens a chapter (2
+  in the third book) or has no paragraph (1).
+- **Next:** the rule needs the indent of the first line of a page against its
+  margin, kept by the extractor (today only the stripped width of the first
+  line is kept, and a running header removed afterwards by a book moves the
+  first line), and an order among the merge rules (an indented tail decides
+  before the others).
 
 ## DigitsAfterPunctuationAreFootnotes
 

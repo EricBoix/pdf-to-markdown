@@ -8,6 +8,9 @@ from .BlockquoteRepeatingParagraphIsDropped import BlockquoteRepeatingParagraphI
 from .BoxIsATitledBlockInACaptionFont import BoxIsATitledBlockInACaptionFont
 from .CaptionIsSetInACaptionFont import CaptionIsSetInACaptionFont
 from .DiacriticsFoldToBaseLetters import DiacriticsFoldToBaseLetters
+from .HeadingEndingAPageIsSetInAHeadingFont import (
+    HeadingEndingAPageIsSetInAHeadingFont,
+)
 from .HeadingIsOnItsPrintedPage import HeadingIsOnItsPrintedPage
 from .LayoutTextCarriesIndentationAndColumns import (
     LayoutTextCarriesIndentationAndColumns,
@@ -49,6 +52,7 @@ class TypoRuleRegister:
         cls,
         diacritic_foldings: Mapping[str, str] | None = None,
         caption_maximum_lines: int = 9,
+        heading_fonts: frozenset[tuple[str, int]] = frozenset(),
     ) -> "TypoRuleRegister":
         """All the rules of the package. The order in which the rules for the merge
         of a paragraph cut by a page break are listed is the order in which
@@ -57,7 +61,8 @@ class TypoRuleRegister:
         The diacritics that DiacriticsFoldToBaseLetters folds are those a document
         declares (None: the default ones). A block of more lines than
         caption_maximum_lines, set in a caption font, is no caption (see
-        BoxIsATitledBlockInACaptionFont)."""
+        BoxIsATitledBlockInACaptionFont). The heading_fonts are those of the rule
+        HeadingEndingAPageIsSetInAHeadingFont."""
         return cls(
             [
                 LowercaseTailContinues(),
@@ -69,6 +74,7 @@ class TypoRuleRegister:
                 SmileyGlyphsFoldToAnEmoticon(),
                 CaptionIsSetInACaptionFont(),
                 BoxIsATitledBlockInACaptionFont(caption_maximum_lines),
+                HeadingEndingAPageIsSetInAHeadingFont(heading_fonts),
                 LayoutTextCarriesIndentationAndColumns(),
                 BlockquoteRepeatingParagraphIsDropped(),
                 NumberedItemStartingAPageIsNotAContinuation(),

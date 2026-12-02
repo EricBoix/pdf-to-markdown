@@ -14,11 +14,22 @@ class PageFontRegistry:
 
     def __init__(self) -> None:
         self._fragments: dict[int, list[tuple[str | None, str]]] = {}
+        # The size of each fragment (same order), when the page was read with them
+        self._sizes: dict[int, list[float]] = {}
 
     def add(
-        self, page_number: int, fragments: Iterable[tuple[str | None, str]]
+        self,
+        page_number: int,
+        fragments: Iterable[tuple[str | None, str]],
+        sizes: Iterable[float] | None = None,
     ) -> None:
         self._fragments[page_number] = list(fragments)
+        if sizes is not None:
+            self._sizes[page_number] = list(sizes)
 
     def get(self, page_number: int) -> list[tuple[str | None, str]]:
         return self._fragments.get(page_number, [])
+
+    def get_sizes(self, page_number: int) -> list[float]:
+        """The sizes of the fragments of the page, in the order of get()."""
+        return self._sizes.get(page_number, [])

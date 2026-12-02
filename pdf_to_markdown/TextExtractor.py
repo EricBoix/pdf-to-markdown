@@ -50,6 +50,8 @@ class TextExtractor:
             structural_info.rule_if_holds("CaptionIsSetInACaptionFont") is not None
             or structural_info.rule_if_holds("BoxIsATitledBlockInACaptionFont")
             is not None
+            or structural_info.rule_if_holds("HeadingEndingAPageIsSetInAHeadingFont")
+            is not None
         )
         # For each page, the number of whitespaces that were removed from the
         # indentation of its first line (see ExtractedPage).
@@ -66,8 +68,10 @@ class TextExtractor:
         """Keeps in the registry of the fonts the fragments of the text of the page
         with the name of their font, folded the way the text of the page is."""
         fragments = []
+        sizes = []
 
-        def collect_fragment(fragment_text, _matrix, _text_matrix, font_dict, _size):
+        def collect_fragment(fragment_text, _matrix, _text_matrix, font_dict, size):
+            sizes.append(size)
             font_name = str(font_dict.get("/BaseFont")) if font_dict else None
             fragments.append(
                 (
@@ -86,7 +90,7 @@ class TextExtractor:
                 f"boxes are left in the text."
             )
             return
-        self._page_fonts.add(page_number, fragments)
+        self._page_fonts.add(page_number, fragments, sizes)
 
     def extract_all(self) -> dict[int, str]:
         """
@@ -135,8 +139,9 @@ class TextExtractor:
                         f"{page_number}"
                     )
                 text = self._spaced_ellipsis_rule.normalize(text)
-            # Rules CaptionIsSetInACaptionFont and
-            # BoxIsATitledBlockInACaptionFont, see docs/rules_configurable.md
+            # Rules CaptionIsSetInACaptionFont, BoxIsATitledBlockInACaptionFont
+            # and HeadingEndingAPageIsSetInAHeadingFont, see
+            # docs/rules_configurable.md
             if self._fonts_are_needed:
                 self._keep_fonts(page_number, original_page)
             # lstrip is required before holds_new_chapter classification

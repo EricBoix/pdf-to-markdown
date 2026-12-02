@@ -93,6 +93,11 @@ class StructuralInfoBase(ABC):
     # box of the page (rule BoxIsATitledBlockInACaptionFont).
     caption_maximum_lines: int = 9
 
+    # The (base name of the font without the prefix of a font subset, size) in
+    # which the book sets its headings, that the rule
+    # HeadingEndingAPageIsSetInAHeadingFont looks for at the end of a page.
+    heading_fonts: frozenset[tuple[str, int]] = frozenset()
+
     @property
     @abstractmethod
     def pages_info(self) -> dict:
@@ -227,7 +232,7 @@ class StructuralInfoBase(ABC):
         # The typographic rules, handed to the code that acts on them (the only
         # place where the register of the package is built)
         self.rule_register = TypoRuleRegister.default(
-            self.diacritic_foldings, self.caption_maximum_lines
+            self.diacritic_foldings, self.caption_maximum_lines, self.heading_fonts
         )
         self._check_rule_declarations()
 

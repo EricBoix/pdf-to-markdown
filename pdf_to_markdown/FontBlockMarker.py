@@ -29,11 +29,24 @@ class FontBlockMarker:
         self._box_rule = structural_info.rule_if_holds(
             "BoxIsATitledBlockInACaptionFont"
         )
+        self._heading_rule = structural_info.rule_if_holds(
+            "HeadingEndingAPageIsSetInAHeadingFont"
+        )
         self._finder = FontBlockFinder(structural_info.caption_fonts)
         # For each page, the runs that were read in the text of the page, as the
         # text reaches the splitter in pieces
         self._runs_read: dict[int, set[int]] = {}
-        if self.is_needed and not structural_info.caption_fonts:
+        if self._heading_rule is not None and not self._heading_rule.heading_fonts:
+            # Rule HeadingEndingAPageIsSetInAHeadingFont (its trap), see
+            # docs/rules_configurable.md
+            self._diagnostics.warn(
+                "The rule HeadingEndingAPageIsSetInAHeadingFont holds but the "
+                "structural information declares no heading font (heading_fonts): "
+                "nothing can be recognized."
+            )
+        if (
+            self._caption_rule is not None or self._box_rule is not None
+        ) and not structural_info.caption_fonts:
             # Rules CaptionIsSetInACaptionFont and BoxIsATitledBlockInACaptionFont
             # (their trap), see docs/rules_configurable.md
             self._diagnostics.warn(
@@ -44,7 +57,11 @@ class FontBlockMarker:
 
     @property
     def is_needed(self) -> bool:
-        return self._caption_rule is not None or self._box_rule is not None
+        return (
+            self._caption_rule is not None
+            or self._box_rule is not None
+            or self._heading_rule is not None
+        )
 
     def mark(self, text: str, page_number: int, title_above: str = "") -> str:
         """The text (of a page, or a piece of it) with its boxes framed and its
@@ -91,7 +108,40 @@ class FontBlockMarker:
                 )
             else:
                 marked_lines.extend(block.lines)
+        if self._heading_rule is not None and self._ends_in_a_heading(
+            marked_lines, page_number
+        ):
+            # Rule HeadingEndingAPageIsSetInAHeadingFont, see
+            # docs/rules_configurable.md
+            last_line_index = max(
+                index for index, line in enumerate(marked_lines) if line.strip()
+            )
+            marked_lines[last_line_index] = self._heading_rule.placeholder_for(
+                marked_lines[last_line_index]
+            )
         return "\n".join(marked_lines)
+
+    def _ends_in_a_heading(self, lines: list[str], page_number: int) -> bool:
+        """Whether the last line of the text is the last text of the page and is
+        set in a font and a size of the headings."""
+        fragments = self._page_fonts.get(page_number)
+        sizes = self._page_fonts.get_sizes(page_number)
+        non_blank_lines = [line for line in lines if line.strip()]
+        if not non_blank_lines or len(sizes) != len(fragments):
+            return False
+        last_line_letters = FontBlockFinder.letters_of(non_blank_lines[-1])
+        for (font_name, fragment_text), size in zip(
+            reversed(fragments), reversed(sizes)
+        ):
+            fragment_letters = FontBlockFinder.letters_of(fragment_text)
+            if not fragment_letters:
+                continue
+            return fragment_letters == last_line_letters and (
+                self._heading_rule.is_set_in_a_heading_font(
+                    FontBlockFinder.base_font_name(font_name), size
+                )
+            )
+        return False
 
     def report_runs_never_read(self) -> None:
         """Warns about the texts set in a caption font that no piece of text read

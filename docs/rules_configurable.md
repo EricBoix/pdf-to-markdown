@@ -218,6 +218,31 @@ rule may drop or condense, and for the time being it is read like any paragraph.
 - **Trap:** each box found is reported with its page and what made it a box
   (debug), to be compared with the pages.
 
+## HeadingEndingAPageIsSetInAHeadingFont
+
+A line that ends a page is a heading when it is set in a font and a size that
+the book reserves for its headings. The pattern of the headings of a book needs
+blank lines after the title and a centering that a long title does not always
+have in the layout text: a heading that ends its page was glued to the first
+sentence of the next page by the merge. The sources
+of the epigraphs, the attributions of the pull quotes and the titles of the
+pictures end pages too and look alike in the layout text; only their font or
+their size differs.
+
+- **Declaration:** the rule in `valid_rules`, and the class attribute
+  `heading_fonts` of the structural information: a set of (base name of the
+  font without the prefix of a font subset, size).
+- **Boundary:** only the last text of a page is looked at, and only when the
+  last fragment of the page reads, letter for letter, as the last line of the
+  text. A heading in the middle of a page is left to the pattern of the book.
+- **Code:** `typo_rules/HeadingEndingAPageIsSetInAHeadingFont.py`; the sizes of
+  the fragments are kept with their fonts (`PageFontRegistry`); action site
+  `FontBlockMarker`, which replaces the line by its placeholder
+  (`HeadingPlaceholder`), that the splitter turns into a heading part. The
+  pattern of the headings of the book is not involved: it still decides what a
+  heading in the middle of a page is.
+- **Trap:** a rule that holds without any declared heading font.
+
 ## Which book declares which rule
 
 Each book declares its rules in the structural information it derives from

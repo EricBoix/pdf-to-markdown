@@ -5,6 +5,9 @@ from .BlockquoteRepeatingParagraphIsDropped import BlockquoteRepeatingParagraphI
 from .BoxIsATitledBlockInACaptionFont import BoxIsATitledBlockInACaptionFont
 from .CaptionIsSetInACaptionFont import CaptionIsSetInACaptionFont
 from .DiacriticsFoldToBaseLetters import DiacriticsFoldToBaseLetters
+from .HeadingEndingAPageIsSetInAHeadingFont import (
+    HeadingEndingAPageIsSetInAHeadingFont,
+)
 from .HeadingIsOnItsPrintedPage import HeadingIsOnItsPrintedPage
 from .LayoutTextCarriesIndentationAndColumns import (
     LayoutTextCarriesIndentationAndColumns,

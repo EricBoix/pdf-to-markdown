@@ -60,6 +60,7 @@ from .TableExtractor import TableExtractor
 from .TableLayoutParser import TableLayoutParser
 from .BoxPlaceholder import BoxPlaceholder
 from .CaptionPlaceholder import CaptionPlaceholder
+from .HeadingPlaceholder import HeadingPlaceholder
 from .FontBlockFinder import FontBlock, FontBlockFinder
 from .FontBlockMarker import FontBlockMarker
 from .PageFontRegistry import PageFontRegistry

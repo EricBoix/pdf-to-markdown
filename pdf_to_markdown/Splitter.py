@@ -6,6 +6,7 @@ import logging
 from .Errors import ConverterError
 from .BoxPlaceholder import BoxPlaceholder
 from .CaptionPlaceholder import CaptionPlaceholder
+from .HeadingPlaceholder import HeadingPlaceholder
 from .Part import Part, PartKind
 from .TablePlaceholder import TablePlaceholder
 
@@ -259,11 +260,25 @@ class ParagraphAndBlockquoteSplitter(NameLessSinglePatternSplitter):
         parts = []
         position = 0
         for table_match in TablePlaceholder.PATTERN.finditer(content_text):
-            parts += self._split_around_captions(
+            parts += self._split_around_font_headings(
                 content_text[position : table_match.start()]
             )
             parts.append(Part(PartKind.TABLE, table_match.group("table_name")))
             position = table_match.end()
+        parts += self._split_around_font_headings(content_text[position:])
+        return parts
+
+    def _split_around_font_headings(self, content_text) -> list[Part]:
+        """The headings that FontBlockMarker replaced by a placeholder (rule
+        HeadingEndingAPageIsSetInAHeadingFont) are heading parts."""
+        parts = []
+        position = 0
+        for heading_match in HeadingPlaceholder.PATTERN.finditer(content_text):
+            parts += self._split_around_captions(
+                content_text[position : heading_match.start()]
+            )
+            parts.append(Part(PartKind.HEADING, heading_match.group("heading_text")))
+            position = heading_match.end()
         parts += self._split_around_captions(content_text[position:])
         return parts
 

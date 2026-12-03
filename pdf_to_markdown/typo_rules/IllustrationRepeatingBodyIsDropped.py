@@ -29,7 +29,7 @@ class IllustrationRepeatingBodyIsDropped(TypoRule):
 
     # What the converter notes in the markdown where a page was dropped (when the
     # debug comments are on, see PageBreak)
-    NOTE = "redundant quote removed"
+    NOTE = "redundant illustration removed"
 
     # A text shorter than that (a page number, a title) is no quote: whatever
     # its length, it would be found in a body of a thousand pages.

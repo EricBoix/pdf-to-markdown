@@ -66,6 +66,7 @@ from .FontBlockMarker import FontBlockMarker
 from .PageFontRegistry import PageFontRegistry
 from .TablePlaceholder import TablePlaceholder
 from .TableRegistry import SpanningCellText, TableContent, TableRegistry
+from .DroppedElementNote import DroppedElementNote
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
 from .PageBreakInserter import PageBreakInserter
 from .SectionDropper import SectionDropper

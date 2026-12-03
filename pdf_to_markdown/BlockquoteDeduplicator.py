@@ -4,6 +4,7 @@ from .Model import (
     Paragraph,
 )
 from .DiagnosticsReporter import DiagnosticsReporter
+from .DroppedElementNote import DroppedElementNote
 from .typo_rules import BlockquoteRepeatingParagraphIsDropped
 
 
@@ -42,6 +43,8 @@ class BlockquoteDeduplicator:
         # blockquote is dropped.
         self._rule = rule
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
+        # The notes of the blockquotes dropped (the markdown tells where)
+        self.notes: list[DroppedElementNote] = []
 
     def _collect_paragraphs(self, level: DocumentHierarchicalLevel) -> list[Paragraph]:
         return [
@@ -60,6 +63,7 @@ class BlockquoteDeduplicator:
         return page_numbers
 
     def remove_duplicated_blockquotes(self, document) -> None:
+        self.notes = []
         if self._rule is None:
             return
         paragraphs = []
@@ -101,14 +105,39 @@ class BlockquoteDeduplicator:
                     duplicated_blockquotes.append(blockquote)
                     break
 
+        dropped_ids = {id(blockquote) for blockquote in duplicated_blockquotes}
         for blockquote in duplicated_blockquotes:
             # Rule BlockquoteRepeatingParagraphIsDropped (its trap: what is
-            # dropped is reported with its page)
+            # dropped is reported with its page, and by a note in the markdown)
             self._diagnostics.debug(
                 f"Dropping blockquote duplicating a paragraph (page "
                 f"{blockquote.page_layout.page_number + 1}): "
                 f"{blockquote.get_document_reference_long()}"
             )
+            parent = blockquote.owning_hierarchical_level
+            # The elements that stay around the blockquote: its neighbours that
+            # are not dropped themselves
+            siblings = parent.get_sublevels()
+            position = siblings.index(blockquote)
+            staying_after = [
+                sibling
+                for sibling in siblings[position + 1 :]
+                if id(sibling) not in dropped_ids
+            ]
+            staying_before = [
+                sibling
+                for sibling in siblings[:position]
+                if id(sibling) not in dropped_ids
+            ]
+            self.notes.append(
+                DroppedElementNote(
+                    page_layout=blockquote.page_layout,
+                    note=self._rule.NOTE,
+                    before=staying_after[0] if staying_after else None,
+                    after=staying_before[-1] if staying_before else None,
+                )
+            )
+        for blockquote in duplicated_blockquotes:
             parent = blockquote.owning_hierarchical_level
             parent.remove_sublevel(blockquote)
             parent.renumber_sublevels()

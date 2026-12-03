@@ -126,7 +126,11 @@ class DocumentBuilder(TextSanitizer, ABC):
             if illustration_rule is not None
             else []
         )
-        self._page_break_inserter.insert_page_breaks(self.document, left_out_pages)
+        self._page_break_inserter.insert_page_breaks(
+            self.document,
+            left_out_pages,
+            self._blockquote_deduplicator.notes,
+        )
 
     @abstractmethod
     def break_document_into_chapters(self) -> None:

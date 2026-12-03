@@ -104,7 +104,16 @@ from the document.
 
 - **Code:** `typo_rules/BlockquoteRepeatingParagraphIsDropped.py`; action site
   `BlockquoteDeduplicator`. Without the rule no blockquote is dropped.
-- **Trap:** each dropped blockquote is reported with its page (debug).
+- **Note:** a dropped blockquote leaves a converter note in the markdown, where
+  it stood: `<!-- Converter note: redundant quote removed, page reader=123
+  pdf=124 -->`, written with the page markers (debug comments), nothing
+  otherwise. The deduplicator keeps the notes (`DroppedElementNote`: the page,
+  and the elements that stayed before and after it); `PageBreakInserter` writes
+  each as a page break with a note, just before the element that followed the
+  quote (after the one that preceded it when the quote ended its level). A quote
+  on an earlier page than that element is noted before its page marker.
+- **Trap:** each dropped blockquote is reported with its page (debug), and by its
+  note in the markdown.
 
 ## NumberedItemStartingAPageIsNotAContinuation
 
@@ -266,9 +275,9 @@ rule removes text from the document.
   `DocumentBreaker` then skips them like a page flagged with `drop_page`.
 - **Note:** a dropped page has no element in the document, so it leaves a
   converter note in the markdown, at the place where the page was, in place of
-  its page marker: `<!-- Converter note: redundant quote removed, page reader=122
-  pdf=139 -->`. It is written with the page markers (debug comments), nothing
-  otherwise. The structural information keeps the pages dropped
+  its page marker: `<!-- Converter note: redundant illustration removed, page
+  reader=122 pdf=139 -->`. It is written with the page markers (debug
+  comments), nothing otherwise. The structural information keeps the pages dropped
   (`pages_dropped_by_rules`), `DocumentBuilder` hands them to the
   `PageBreakInserter`, which puts a page break with a note (`PageBreak.note`)
   before the first element on a later page, inside a paragraph when the

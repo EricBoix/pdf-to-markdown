@@ -1,6 +1,7 @@
 from typing import Sequence
 
 from .DiagnosticsReporter import DiagnosticsReporter
+from .DroppedElementNote import DroppedElementNote
 from .Errors import ConverterError
 from .Model import (
     DocumentHierarchicalLevel,
@@ -55,6 +56,7 @@ class PageBreakInserter:
         self,
         document: DocumentHierarchicalLevel,
         left_out_pages: Sequence[tuple[PageLayout, str]] = (),
+        dropped_element_notes: Sequence[DroppedElementNote] = (),
     ) -> None:
         """Put the page breaks in the document (those that it already has are
         replaced), then check the order of the pages.
@@ -63,6 +65,12 @@ class PageBreakInserter:
             (page layout, note telling what it did). They have no element in the
             document: each stands, as a page break that is a note, before the
             first element that is on a later page.
+        :param dropped_element_notes: the notes of the elements that were dropped
+            from the document, which stood on a page that still has elements
+            (e.g. a blockquote that repeated a paragraph): each is written where
+            the element stood, just before the element that followed it (or just
+            after the one that preceded it). Unlike a left out page it does not
+            take the place of a page marker.
         """
         self._current_page_number = None
         self._page_breaks = []
@@ -70,7 +78,34 @@ class PageBreakInserter:
         self._pending_notes = sorted(
             left_out_pages, key=lambda left_out: left_out[0].page_number
         )
+        self._notes_before: dict[int, list[DroppedElementNote]] = {}
+        self._notes_after: dict[int, list[DroppedElementNote]] = {}
+        for dropped_note in dropped_element_notes:
+            if dropped_note.before is not None:
+                self._notes_before.setdefault(id(dropped_note.before), []).append(
+                    dropped_note
+                )
+            elif dropped_note.after is not None:
+                self._notes_after.setdefault(id(dropped_note.after), []).append(
+                    dropped_note
+                )
+            else:
+                self._diagnostics.warn(
+                    f"The note of an element dropped from page "
+                    f"{dropped_note.page_layout.page_number + 1} cannot be placed: "
+                    f"nothing stays around it."
+                )
         self._insert_in_level(document)
+        for dropped_notes in (
+            *self._notes_before.values(),
+            *self._notes_after.values(),
+        ):
+            for dropped_note in dropped_notes:
+                self._diagnostics.warn(
+                    f"The note of an element dropped from page "
+                    f"{dropped_note.page_layout.page_number + 1} was not placed: "
+                    f"the element that it stands next to is not in the document."
+                )
         for layout, _note in self._pending_notes:
             self._diagnostics.warn(
                 f"The page {layout.page_number} that the converter left out of "
@@ -80,16 +115,30 @@ class PageBreakInserter:
         self._check_the_order_of_the_pages()
 
     def _page_breaks_for(
-        self, layout: PageLayout | None, before: str
+        self,
+        layout: PageLayout | None,
+        before: str,
+        dropped_notes: Sequence[DroppedElementNote] = (),
     ) -> list[PageBreak]:
         """The page breaks to put before a text of the given layout: the notes of
-        the pages left out that are before the page of the text, then the page
-        break of the text itself, none when that text is on the page of the text
-        before it (or when its page is not known). The text is then the one
-        before the next."""
+        the pages left out and of the elements dropped that are before the page of
+        the text, then the page break of the text itself, none when that text is on
+        the page of the text before it (or when its page is not known), then the
+        notes of the elements dropped on the page of the text. The text is then the
+        one before the next."""
         if layout is None:
-            return []
-        page_breaks = []
+            return [
+                PageBreak(note.page_layout, note=note.note) for note in dropped_notes
+            ]
+        earlier_notes = [
+            note
+            for note in dropped_notes
+            if note.page_layout.page_number < layout.page_number
+        ]
+        later_notes = [note for note in dropped_notes if note not in earlier_notes]
+        page_breaks = [
+            PageBreak(note.page_layout, note=note.note) for note in earlier_notes
+        ]
         while (
             self._pending_notes
             and self._pending_notes[0][0].page_number < layout.page_number
@@ -99,11 +148,15 @@ class PageBreakInserter:
             note_break = PageBreak(note_layout, note=note)
             self._page_breaks.append((note_break, "the page left out: " + note))
             page_breaks.append(note_break)
+        page_breaks.sort(key=lambda page_break: page_break.page_layout.page_number)
         if layout.page_number != self._current_page_number:
             self._current_page_number = layout.page_number
             page_break = PageBreak(layout)
             self._page_breaks.append((page_break, before))
             page_breaks.append(page_break)
+        page_breaks += [
+            PageBreak(note.page_layout, note=note.note) for note in later_notes
+        ]
         return page_breaks
 
     @staticmethod
@@ -133,7 +186,9 @@ class PageBreakInserter:
         with_page_breaks = []
         for sublevel in sublevels:
             for page_break in self._page_breaks_for(
-                self._layout_of(sublevel), "before " + self._description_of(sublevel)
+                self._layout_of(sublevel),
+                "before " + self._description_of(sublevel),
+                self._notes_before.pop(id(sublevel), []),
             ):
                 page_break.set_owning_hierarchical_level(level)
                 with_page_breaks.append(page_break)
@@ -142,6 +197,10 @@ class PageBreakInserter:
                 self._insert_in_paragraph(sublevel)
             elif isinstance(sublevel, DocumentHierarchicalLevel):
                 self._insert_in_level(sublevel)
+            for dropped_note in self._notes_after.pop(id(sublevel), []):
+                note_break = PageBreak(dropped_note.page_layout, note=dropped_note.note)
+                note_break.set_owning_hierarchical_level(level)
+                with_page_breaks.append(note_break)
         level.sublevels = with_page_breaks
 
     def _insert_in_paragraph(self, paragraph: Paragraph) -> None:

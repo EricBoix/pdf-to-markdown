@@ -20,8 +20,13 @@ class BlockquoteRepeatingParagraphIsDropped(TypoRule):
 
     The rule removes text from the document. Action site:
     BlockquoteDeduplicator. Trap: each dropped blockquote is reported with its
-    page.
+    page, and by a converter note in the markdown, where the blockquote stood
+    (see PageBreak and PageBreakInserter).
     """
+
+    # What the converter notes in the markdown where a blockquote was dropped
+    # (when the debug comments are on, see PageBreak)
+    NOTE = "redundant quote removed"
 
     @staticmethod
     def normalize(text: str) -> str:

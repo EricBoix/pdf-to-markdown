@@ -78,19 +78,18 @@ class TextSanitizer:
         return re.sub(r"\s+", " ", input_text).strip()
 
     @staticmethod
-    def normalize_chapter_name(raw_name: str, folding_rules=()) -> str:
+    def normalize_chapter_name(raw_name: str, name_rule, folding_rules=()) -> str:
         """Collapse newlines and ASCII-fold a raw chapter or sub-chapter name.
 
         A newline flanked on both sides by an uppercase letter is a within-word
         PDF renderer split (e.g. "GET\\nTING"); it is removed rather than
-        replaced with a space.  All other newlines denote line breaks between
-        words and are replaced with a space.  sanitize_characters() is then
-        applied to fold any remaining non-ASCII characters.
+        replaced with a space (rule UppercaseNameSplitAcrossLinesIsOneWord, the
+        name_rule, see docs/rules_implicit.md).  All other newlines denote line
+        breaks between words and are replaced with a space.
+        sanitize_characters() is then applied to fold any remaining non-ASCII
+        characters.
         """
-        # The right-hand side must continue with a second uppercase letter,
-        # otherwise a capitalized word starting a new line (e.g.
-        # "INTERLUDE\nConscious") would wrongly be glued to the previous word.
-        name = re.sub(r"([A-Z])\n([A-Z])(?=[A-Z])", r"\1\2", raw_name)
+        name = name_rule.join(raw_name)
         name = name.replace("\n", " ")
         return TextSanitizer.sanitize_characters(name, folding_rules)
 

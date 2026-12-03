@@ -18,7 +18,10 @@ from .TableRegistry import TableRegistry
 from .TextSanitizer import TextSanitizer
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
-from .typo_rules import HeadingIsOnItsPrintedPage
+from .typo_rules import (
+    HeadingIsOnItsPrintedPage,
+    UppercaseNameSplitAcrossLinesIsOneWord,
+)
 
 
 class Splitter(Protocol):
@@ -68,6 +71,7 @@ class LevelBreaker:
             [DocumentHierarchicalLevel, list[ContentWithLayout] | None], None
         ],
         heading_rule: HeadingIsOnItsPrintedPage,
+        name_rule: UppercaseNameSplitAcrossLinesIsOneWord,
         diagnostics: DiagnosticsReporter | None = None,
         table_registry: TableRegistry | None = None,
         font_block_marker: FontBlockMarker | None = None,
@@ -75,6 +79,7 @@ class LevelBreaker:
         # The rule (implicit) comes from the rule register of the structural
         # information of the document
         self._heading_rule = heading_rule
+        self._name_rule = name_rule
         self.level = level
         self.level_splitter = level_splitter
         self.sublevel_factory = sublevel_factory
@@ -210,11 +215,22 @@ class LevelBreaker:
         if not new_sublevel_name:
             return None, parts
         new_sublevel = self.sublevel_factory(new_layout)
-        new_sublevel.set_name(TextSanitizer.normalize_chapter_name(new_sublevel_name))
+        new_sublevel.set_name(self._normalized_name(new_sublevel_name))
         new_sublevel.append_text(parts[1])
         self.break_level(new_sublevel)
         self.level.add_sublevel(new_sublevel)
         return new_sublevel, parts[2:]
+
+    def _normalized_name(self, raw_name: str) -> str:
+        """The name of a level or of a heading as the document holds it."""
+        # Rule UppercaseNameSplitAcrossLinesIsOneWord (its trap), see
+        # docs/rules_implicit.md
+        for word in self._name_rule.contradicted_by(raw_name):
+            self._diagnostics.warn(
+                f"UppercaseNameSplitAcrossLinesIsOneWord glued {word!r}, which is "
+                f"longer than any word of a title: {raw_name!r}."
+            )
+        return TextSanitizer.normalize_chapter_name(raw_name, self._name_rule)
 
     def _add_table(
         self,
@@ -247,9 +263,7 @@ class LevelBreaker:
         title: str,
     ) -> None:
         """Add to the current level the heading that the splitter found."""
-        current_level.add_sublevel(
-            Heading(new_layout, TextSanitizer.normalize_chapter_name(title))
-        )
+        current_level.add_sublevel(Heading(new_layout, self._normalized_name(title)))
 
     def _handle_unbreakable_text(
         self,

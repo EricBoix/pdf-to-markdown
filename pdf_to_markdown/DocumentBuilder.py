@@ -28,7 +28,10 @@ from .SectionDropper import SectionDropper
 from .FontBlockMarker import FontBlockMarker
 from .PageFontRegistry import PageFontRegistry
 from .TableRegistry import SpanningCellText, TableRegistry
-from .typo_rules import HeadingIsOnItsPrintedPage
+from .typo_rules import (
+    HeadingIsOnItsPrintedPage,
+    UppercaseNameSplitAcrossLinesIsOneWord,
+)
 
 
 class ContentWithLayout(Protocol):
@@ -138,6 +141,13 @@ class DocumentBuilder(TextSanitizer, ABC):
         if table.caption:
             table.caption = sanitize_cell(table.caption)
 
+    def _name_rule(self) -> UppercaseNameSplitAcrossLinesIsOneWord:
+        """The implicit rule UppercaseNameSplitAcrossLinesIsOneWord (always true),
+        from the rules of the structural information."""
+        return self.structural_info.rule_register.get(
+            "UppercaseNameSplitAcrossLinesIsOneWord"
+        )
+
     def _heading_rule(self) -> HeadingIsOnItsPrintedPage:
         """The implicit rule HeadingIsOnItsPrintedPage (always true), from the
         rules of the structural information."""
@@ -154,6 +164,7 @@ class DocumentBuilder(TextSanitizer, ABC):
             break_level_callback=self.break_level,
             break_paragraphs_callback=self.break_any_level_chapter_into_paragraphs,
             heading_rule=self._heading_rule(),
+            name_rule=self._name_rule(),
             diagnostics=self._diagnostics,
             table_registry=self._table_registry,
             font_block_marker=self._font_block_marker,
@@ -174,6 +185,7 @@ class DocumentBuilder(TextSanitizer, ABC):
             break_level_callback=self.break_level,
             break_paragraphs_callback=self.break_any_level_chapter_into_paragraphs,
             heading_rule=self._heading_rule(),
+            name_rule=self._name_rule(),
             diagnostics=self._diagnostics,
         )
         breaker.break_into_sublevels()

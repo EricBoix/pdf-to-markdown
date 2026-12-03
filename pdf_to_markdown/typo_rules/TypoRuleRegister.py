@@ -36,6 +36,9 @@ from .TypoRule import TypoRule
 from .TypoRuleForCharacters import TypoRuleForCharacters
 from .TypoRuleForMerge import TypoRuleForMerge
 from .UnpunctuatedHeadContinues import UnpunctuatedHeadContinues
+from .UppercaseNameSplitAcrossLinesIsOneWord import (
+    UppercaseNameSplitAcrossLinesIsOneWord,
+)
 
 
 class TypoRuleRegister:
@@ -84,6 +87,7 @@ class TypoRuleRegister:
                 TableRowCutHasEmptyCellAndLowercaseStart(),
                 MergeNeverCrossesAChapterOrSubChapter(),
                 TableOrHeadingBetweenInterruptsTheTextFlow(),
+                UppercaseNameSplitAcrossLinesIsOneWord(),
                 HeadingIsOnItsPrintedPage(),
                 TableRowIsOnItsPrintedPage(),
             ]

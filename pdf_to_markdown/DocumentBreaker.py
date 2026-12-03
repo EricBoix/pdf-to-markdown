@@ -35,6 +35,11 @@ class DocumentBreaker:
         self.structural_info = structural_info
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         self.chapter_splitter = structural_info.get_chapter_splitter()
+        # The rule (implicit) comes from the rule register of the structural
+        # information
+        self._name_rule = structural_info.rule_register.get(
+            "UppercaseNameSplitAcrossLinesIsOneWord"
+        )
 
         # Parse PDF and validate
         self.reader = PdfReader(pdf_filename)
@@ -140,8 +145,18 @@ class DocumentBreaker:
                         f"This looks like a new chapter yet it has no name.\nThis was the content of the extracted page: {new_extracted_page}"
                     )
 
+                # Rule UppercaseNameSplitAcrossLinesIsOneWord (its trap), see
+                # docs/rules_implicit.md
+                for word in self._name_rule.contradicted_by(new_chapter_name):
+                    self._diagnostics.warn(
+                        f"UppercaseNameSplitAcrossLinesIsOneWord glued {word!r}, "
+                        f"which is longer than any word of a title: "
+                        f"{new_chapter_name!r}."
+                    )
                 sanitized_new_chapter_name = TextSanitizer.normalize_chapter_name(
-                    new_chapter_name, self.structural_info.character_folding_rules()
+                    new_chapter_name,
+                    self._name_rule,
+                    self.structural_info.character_folding_rules(),
                 )
                 current_chapter = ChapterDerived(sanitized_new_chapter_name)
                 current_chapter_page_number = new_extracted_page.page_number

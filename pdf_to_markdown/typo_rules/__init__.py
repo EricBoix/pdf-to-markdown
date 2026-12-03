@@ -36,3 +36,6 @@ from .TypoRuleRegister import TypoRuleRegister
 from .TypoRuleStatus import TypoRuleStatus
 from .TypoRuleVerdict import TypoRuleVerdict
 from .UnpunctuatedHeadContinues import UnpunctuatedHeadContinues
+from .UppercaseNameSplitAcrossLinesIsOneWord import (
+    UppercaseNameSplitAcrossLinesIsOneWord,
+)

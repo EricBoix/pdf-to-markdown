@@ -14,7 +14,10 @@ from pdf_to_markdown import (
     SuperChapter,
 )
 from pdf_to_markdown.LevelBreaker import LevelBreaker, TextWithLayout
-from pdf_to_markdown.typo_rules import HeadingIsOnItsPrintedPage
+from pdf_to_markdown.typo_rules import (
+    HeadingIsOnItsPrintedPage,
+    UppercaseNameSplitAcrossLinesIsOneWord,
+)
 
 
 def test_part_is_a_value():
@@ -52,6 +55,7 @@ def test_text_before_the_first_sub_chapter_is_given_to_the_paragraph_breaker():
         sublevel_factory=sub_chapter_factory,
         break_level_callback=lambda level: None,
         heading_rule=HeadingIsOnItsPrintedPage(),
+        name_rule=UppercaseNameSplitAcrossLinesIsOneWord(),
         break_paragraphs_callback=lambda level, contents: (
             broken_paragraph_contents.extend(contents)
         ),
@@ -100,6 +104,7 @@ class TestNameEndingAPage:
             sublevel_factory=sub_chapter_factory,
             break_level_callback=break_level,
             heading_rule=heading_rule or HeadingIsOnItsPrintedPage(),
+            name_rule=UppercaseNameSplitAcrossLinesIsOneWord(),
             break_paragraphs_callback=lambda level, contents: None,
         ).break_into_sublevels()
         return super_chapter, pages_of_the_text_of_the_levels
@@ -140,3 +145,33 @@ class TestNameEndingAPage:
         with caplog.at_level("WARNING", logger="pdf_to_markdown"):
             self._break_two_pages()
         assert "does not hold" not in caplog.text
+
+
+def test_a_glued_word_that_no_title_has_is_reported(caplog):
+    """Rule UppercaseNameSplitAcrossLinesIsOneWord (its trap): the name is glued
+    and the warning names it."""
+    caplog.set_level("WARNING", logger="pdf_to_markdown")
+    super_chapter = SuperChapter("Part One")
+    page = ExtractedPage(3, PageLayout("iv", 3), None)
+    page.set_text("1. MINDFUL\nNESSOFTHEINTERCONNECTEDBODY\n\nThe body of the name.")
+    super_chapter.add_page(page)
+
+    def sub_chapter_factory(layout):
+        sub_chapter = SubChapterOfParagraphs("")
+        sub_chapter.page_layout = layout
+        return sub_chapter
+
+    LevelBreaker(
+        level=super_chapter,
+        level_splitter=SinglePatternSplitter(r"\d+\. [A-Z\n]+\n\n", r"[A-Z\n]+"),
+        sublevel_factory=sub_chapter_factory,
+        break_level_callback=lambda level: None,
+        heading_rule=HeadingIsOnItsPrintedPage(),
+        name_rule=UppercaseNameSplitAcrossLinesIsOneWord(),
+        break_paragraphs_callback=lambda level, contents: None,
+    ).break_into_sublevels()
+
+    assert [sub_chapter.name for sub_chapter in super_chapter.get_sublevels()] == [
+        "MINDFULNESSOFTHEINTERCONNECTEDBODY"
+    ]
+    assert "MINDFULNESSOFTHEINTERCONNECTEDBODY" in caplog.text

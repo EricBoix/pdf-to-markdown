@@ -160,21 +160,12 @@ Already carried out, they moved to [rules_configurable.md](rules_configurable.md
 `LineEndingHyphenJoinsTheWordInTableCells`, `WordTerminalApostropheIsAmbiguous`,
 `ParagraphMayContinueOnTheNextPageUnlessDeclared`) moved to
 [rules_implicit.md](rules_implicit.md), and so did
-`TableOrHeadingBetweenInterruptsTheTextFlow`, which is a class of the package.
+`TableOrHeadingBetweenInterruptsTheTextFlow` and
+`UppercaseNameSplitAcrossLinesIsOneWord`, which are classes of the package.
 
 ### Hardwired: the characters
 
 ### Hardwired: the text of a paragraph
-
-#### UppercaseNameSplitAcrossLinesIsOneWord
-
-A newline between two uppercase letters, the second followed by an uppercase
-letter, is a split inside a word of a title ("GET" "TING").
-
-- **Where:** `TextSanitizer.normalize_chapter_name`.
-- **Status:** hardwired. Applies to titles in capitals only.
-- **Proposal:** keep as a fact of the extractor; add a trap when the glued name
-  contains a word that no capital title would have.
 
 #### SentencesEndWhereTheEnglishTokenizerSaysSo
 

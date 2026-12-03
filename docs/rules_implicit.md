@@ -69,6 +69,23 @@ a table ("... align:") is not continued by the paragraph that comments it.
   asks the rule before any merge rule.
 - **Trap:** none, the rule only withholds a merge.
 
+## UppercaseNameSplitAcrossLinesIsOneWord
+
+A newline between two capital letters, the second followed by a capital letter,
+is a split inside one word of a title in capitals ("GET" "TING"): the two pieces
+are glued. A capitalized word that starts a line ("INTERLUDE" "Conscious") is
+not glued to the word above it.
+
+- **Met by the code:** yes. None of the three books converted so far holds such
+  a name: the rule is kept as a fact of the extractor and watched by its trap.
+- **Action sites:** `LevelBreaker` (the names of the sub-levels and the
+  headings) and `DocumentBreaker` (the names of the chapters), through
+  `TextSanitizer.normalize_chapter_name`, which asks the rule.
+- **Trap:** a glued word longer than 20 letters, which no word of a title is
+  expected to be, is reported with the name it stands in: two words that stood on
+  two lines ("THE" "BREATH") are glued just the same, and nothing else tells them
+  from a split word.
+
 ## Facts the code relies on
 
 These are not rules: the converter is built on them.

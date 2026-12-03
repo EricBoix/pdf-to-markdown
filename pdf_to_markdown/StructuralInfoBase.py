@@ -233,6 +233,9 @@ class StructuralInfoBase(ABC):
         self._chapter_splitter_instance = None
         # See page_info()
         self._page_infos = None
+        # The pages dropped by the rule IllustrationRepeatingBodyIsDropped, found
+        # once the text of the pages is extracted
+        self._pages_repeating_the_body: set[int] = set()
         # The typographic rules, handed to the code that acts on them (the only
         # place where the register of the package is built)
         self.rule_register = TypoRuleRegister.default(
@@ -253,7 +256,20 @@ class StructuralInfoBase(ABC):
         return self._chapter_splitter_instance
 
     def _page_is_dropped(self, page_number) -> bool:
-        return self.page_info(page_number).drop_page
+        return (
+            self.page_info(page_number).drop_page
+            or page_number in self._pages_repeating_the_body
+        )
+
+    def pages_dropped_by_rules(self) -> list[int]:
+        """The pages that a rule dropped, in the order of the document."""
+        return sorted(self._pages_repeating_the_body)
+
+    def drop_page_repeating_the_body(self, page_number: int) -> None:
+        """Drops a page whose text repeats the body (rule
+        IllustrationRepeatingBodyIsDropped): from then on the page is dropped as
+        a page that the book flags with drop_page."""
+        self._pages_repeating_the_body.add(page_number)
 
     def _page_is_skipped(self, page_number) -> bool:
         """

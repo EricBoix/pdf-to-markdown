@@ -1,3 +1,5 @@
+from typing import Sequence
+
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
 from .Model import (
@@ -44,30 +46,65 @@ class PageBreakInserter:
         self._current_page_number: int | None = None
         # The page breaks in reading order, with what they stand before
         self._page_breaks: list[tuple[PageBreak, str]] = []
+        # The pages left out of the text whose note is not written yet
+        self._pending_notes: list[tuple[PageLayout, str]] = []
         # What is wrong with the order of the pages, as messages
         self.violations: list[str] = []
 
-    def insert_page_breaks(self, document: DocumentHierarchicalLevel) -> None:
+    def insert_page_breaks(
+        self,
+        document: DocumentHierarchicalLevel,
+        left_out_pages: Sequence[tuple[PageLayout, str]] = (),
+    ) -> None:
         """Put the page breaks in the document (those that it already has are
-        replaced), then check the order of the pages."""
+        replaced), then check the order of the pages.
+
+        :param left_out_pages: the pages that the converter left out of the text
+            (page layout, note telling what it did). They have no element in the
+            document: each stands, as a page break that is a note, before the
+            first element that is on a later page.
+        """
         self._current_page_number = None
         self._page_breaks = []
         self.violations = []
+        self._pending_notes = sorted(
+            left_out_pages, key=lambda left_out: left_out[0].page_number
+        )
         self._insert_in_level(document)
+        for layout, _note in self._pending_notes:
+            self._diagnostics.warn(
+                f"The page {layout.page_number} that the converter left out of "
+                f"the text follows the last element of the document: its note is "
+                f"not written."
+            )
         self._check_the_order_of_the_pages()
 
-    def _page_break_for(
+    def _page_breaks_for(
         self, layout: PageLayout | None, before: str
-    ) -> PageBreak | None:
-        """The page break to put before a text of the given layout, None when that
-        text is on the page of the text before it (or when its page is not
-        known). The text is then the one before the next."""
-        if layout is None or layout.page_number == self._current_page_number:
-            return None
-        self._current_page_number = layout.page_number
-        page_break = PageBreak(layout)
-        self._page_breaks.append((page_break, before))
-        return page_break
+    ) -> list[PageBreak]:
+        """The page breaks to put before a text of the given layout: the notes of
+        the pages left out that are before the page of the text, then the page
+        break of the text itself, none when that text is on the page of the text
+        before it (or when its page is not known). The text is then the one
+        before the next."""
+        if layout is None:
+            return []
+        page_breaks = []
+        while (
+            self._pending_notes
+            and self._pending_notes[0][0].page_number < layout.page_number
+        ):
+            note_layout, note = self._pending_notes.pop(0)
+            self._current_page_number = note_layout.page_number
+            note_break = PageBreak(note_layout, note=note)
+            self._page_breaks.append((note_break, "the page left out: " + note))
+            page_breaks.append(note_break)
+        if layout.page_number != self._current_page_number:
+            self._current_page_number = layout.page_number
+            page_break = PageBreak(layout)
+            self._page_breaks.append((page_break, before))
+            page_breaks.append(page_break)
+        return page_breaks
 
     @staticmethod
     def _layout_of(sublevel) -> PageLayout | None:
@@ -95,10 +132,9 @@ class PageBreakInserter:
             return
         with_page_breaks = []
         for sublevel in sublevels:
-            page_break = self._page_break_for(
+            for page_break in self._page_breaks_for(
                 self._layout_of(sublevel), "before " + self._description_of(sublevel)
-            )
-            if page_break is not None:
+            ):
                 page_break.set_owning_hierarchical_level(level)
                 with_page_breaks.append(page_break)
             with_page_breaks.append(sublevel)
@@ -115,11 +151,10 @@ class PageBreakInserter:
             return
         with_page_breaks = [sentences[0]]
         for sentence in sentences[1:]:
-            page_break = self._page_break_for(
+            for page_break in self._page_breaks_for(
                 sentence.page_layout,
                 f"inside a paragraph, before the sentence {sentence.text[:40]!r}",
-            )
-            if page_break is not None:
+            ):
                 page_break.set_owning_hierarchical_level(paragraph)
                 with_page_breaks.append(page_break)
             with_page_breaks.append(sentence)

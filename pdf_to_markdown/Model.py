@@ -509,14 +509,18 @@ class Paragraph(DocumentHierarchicalLevel[Sentence]):
         wrapped_parts: list[str] = []
         for position, segment in enumerate(segments):
             is_last = position == len(segments) - 1
-            wrapped_parts.append(
-                LineWrapper.wrap_sentences(
-                    segment,
-                    maximum_line_length,
-                    line_prefix if position == 0 else inside_prefix,
-                    suffix=suffix if is_last else "",
+            # Two comments in a row (the note of a page left out of the text,
+            # then the marker of the next page) enclose no sentence: no empty
+            # line between them, it would end the paragraph.
+            if segment or position == 0:
+                wrapped_parts.append(
+                    LineWrapper.wrap_sentences(
+                        segment,
+                        maximum_line_length,
+                        line_prefix if position == 0 else inside_prefix,
+                        suffix=suffix if is_last else "",
+                    )
                 )
-            )
             if not is_last:
                 wrapped_parts.append(inside_prefix + comments[position])
         return "\n".join(wrapped_parts)
@@ -727,17 +731,27 @@ class PageBreak(Parent):
     of the document, with no page twice and none going backwards.
 
     It is written in the markdown as a page marker (see PageMarker), when the
-    page markers are asked for (see DocumentHierarchicalRoot.to_markdown).
+    page markers are asked for (see DocumentHierarchicalRoot.to_markdown). A page
+    that the converter left out of the text has no element to stand before: its
+    page break is a note telling what the converter did, in place of the marker.
     """
 
-    def __init__(self, layout: PageLayout) -> None:
+    def __init__(self, layout: PageLayout, note: str | None = None) -> None:
         Parent.__init__(self)
         self.page_layout = layout.__copy__()
+        # For the page that the converter left out of the text (see the rule
+        # IllustrationRepeatingBodyIsDropped): what it did, in place of the
+        # marker of the page (see PageBreakInserter)
+        self.note = note
 
     @property
     def comment(self) -> str:
-        """The page marker, as an html comment."""
-        return PageMarker.from_layout(self.page_layout).to_comment()
+        """The page marker, as an html comment (the converter note when the page
+        was left out of the text)."""
+        marker = PageMarker.from_layout(self.page_layout)
+        if self.note is not None:
+            return marker.to_note_comment(self.note)
+        return marker.to_comment()
 
     def get_sentences(self) -> None:
         """A page break has no sentences (this is for the callers walking paragraphs)."""

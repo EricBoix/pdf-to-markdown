@@ -243,6 +243,40 @@ their size differs.
   heading in the middle of a page is.
 - **Trap:** a rule that holds without any declared heading font.
 
+## IllustrationRepeatingBodyIsDropped
+
+A page whose whole text repeats the text of other pages is an illustration
+decorated with a quote of the body: it is dropped, without loss of content. The
+rule removes text from the document.
+
+- **Declaration:** the rule in `valid_rules`. The book flags nothing: the pages
+  that it flags with `drop_page` (covers, tables of contents, blank pages...) are
+  dropped without any test, and are not the subject of the rule.
+- **How a page is found:** the letters and digits of its text (a hyphen, a line
+  break or a space do not count) are checked by stretches of 30 letters: all of
+  them must be found in the other pages that do not repeat anything themselves.
+  A text shorter than 30 letters is never a quote.
+- **Boundary:** an illustration whose text is its own (a caption, a list) is
+  kept, and so is a page that only partly repeats the body. A page repeating
+  only pages that are dropped themselves is kept.
+- **Code:** `typo_rules/IllustrationRepeatingBodyIsDropped.py`; action site
+  `TextExtractor.extract_all`, which asks the rule once the text of every page is
+  extracted, drops the pages found from the text, and has the structural
+  information drop them (`StructuralInfoBase.drop_page_repeating_the_body`):
+  `DocumentBreaker` then skips them like a page flagged with `drop_page`.
+- **Note:** a dropped page has no element in the document, so it leaves a
+  converter note in the markdown, at the place where the page was, in place of
+  its page marker: `<!-- Converter note: redundant quote removed, page reader=122
+  pdf=139 -->`. It is written with the page markers (debug comments), nothing
+  otherwise. The structural information keeps the pages dropped
+  (`pages_dropped_by_rules`), `DocumentBuilder` hands them to the
+  `PageBreakInserter`, which puts a page break with a note (`PageBreak.note`)
+  before the first element on a later page, inside a paragraph when the
+  paragraph goes on after the page.
+- **Trap:** a page whose text is half repeated or more but not dropped is
+  reported with its page and the share found. Each dropped page is reported
+  (debug), and by its note in the markdown.
+
 ## Which book declares which rule
 
 Each book declares its rules in the structural information it derives from

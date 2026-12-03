@@ -12,6 +12,7 @@ from .HeadingEndingAPageIsSetInAHeadingFont import (
     HeadingEndingAPageIsSetInAHeadingFont,
 )
 from .HeadingIsOnItsPrintedPage import HeadingIsOnItsPrintedPage
+from .IllustrationRepeatingBodyIsDropped import IllustrationRepeatingBodyIsDropped
 from .LayoutTextCarriesIndentationAndColumns import (
     LayoutTextCarriesIndentationAndColumns,
 )
@@ -87,6 +88,7 @@ class TypoRuleRegister:
                 BoxIsATitledBlockInACaptionFont(caption_maximum_lines),
                 HeadingEndingAPageIsSetInAHeadingFont(heading_fonts),
                 LayoutTextCarriesIndentationAndColumns(),
+                IllustrationRepeatingBodyIsDropped(),
                 BlockquoteRepeatingParagraphIsDropped(),
                 NumberedItemStartingAPageIsNotAContinuation(),
                 TableRowCutHasEmptyCellAndLowercaseStart(),

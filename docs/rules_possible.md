@@ -122,19 +122,6 @@ footnote reference, whatever the characters around it.
 - **Spike before any use:** carry the spans through the existing extractor, or
   change the extraction path.
 
-## IllustrationRepeatingBodyIsDropped
-
-An illustration page whose only text repeats a passage of the body is dropped
-without loss of content.
-
-- **Status:** it drives the per-page declaration `drop_page` of a book, which
-  the book itself writes (see `StructuralInfoBase`). No rule class is needed
-  until the converter checks the claim.
-- **Followed:** by the pages a book declares dropped, because the text of the
-  illustration is an extracted quote of the body.
-- **Not followed:** by an illustration page whose text is original: the page is
-  kept.
-
 ## Found by reading the converter
 
 What follows was found by reading the modules of the package and the hooks a
@@ -258,7 +245,8 @@ into pull quotes, or repairs the drop cap of an illuminated initial.
 
 Not beliefs, so not rules: `typo_and_fix` (a regular expression and its fix, per
 page), `dropped_sections` (titles), `table_declarations`, `table_row_continues`
-(per page), `drop_page` (see `IllustrationRepeatingBodyIsDropped`),
+(per page), `drop_page` (a page dropped without a test; see
+`IllustrationRepeatingBodyIsDropped` for the pages that repeat the body),
 `convert_to_logical_page_number` (the number printed on a page).
 
 ## Rejected as universal

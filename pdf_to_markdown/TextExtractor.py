@@ -43,6 +43,9 @@ class TextExtractor:
         self._diacritics_rule = structural_info.rule_if_holds(
             "DiacriticsFoldToBaseLetters"
         )
+        self._illustration_rule = structural_info.rule_if_holds(
+            "IllustrationRepeatingBodyIsDropped"
+        )
         # The fonts of the pages are kept for the rules that look for blocks set in
         # a caption font (the text itself is left as it is: see FontBlockMarker)
         self._page_fonts = page_fonts
@@ -156,4 +159,21 @@ class TextExtractor:
                 self._first_line_indentation(text)
                 - self._first_line_indentation(extracted_texts[page_number]),
             )
+        # Rule IllustrationRepeatingBodyIsDropped (its trap), see
+        # docs/rules_configurable.md
+        if self._illustration_rule is not None:
+            dropped_pages, kept_repetitions = (
+                self._illustration_rule.pages_repeating_the_body(extracted_texts)
+            )
+            for page_number in dropped_pages:
+                self._diagnostics.debug(
+                    f"Page {page_number} repeats the body: dropped."
+                )
+                self.structural_info.drop_page_repeating_the_body(page_number)
+                del extracted_texts[page_number]
+            for page_number, share in sorted(kept_repetitions.items()):
+                self._diagnostics.warn(
+                    f"Page {page_number} repeats {share:.0%} of its text in the "
+                    f"other pages: it is not dropped."
+                )
         return extracted_texts

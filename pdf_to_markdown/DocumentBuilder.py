@@ -105,7 +105,28 @@ class DocumentBuilder(TextSanitizer, ABC):
         self._blockquote_deduplicator.remove_duplicated_blockquotes(self.document)
         # Last, once the order of the text is final: the page breaks stand
         # between what is on different pages.
-        self._page_break_inserter.insert_page_breaks(self.document)
+        # The pages that the rule IllustrationRepeatingBodyIsDropped dropped have
+        # no element: each leaves a note in the place of its marker.
+        illustration_rule = self.structural_info.rule_if_holds(
+            "IllustrationRepeatingBodyIsDropped"
+        )
+        left_out_pages = (
+            [
+                (
+                    PageLayout(
+                        self.structural_info.convert_to_logical_page_number(
+                            page_number
+                        ),
+                        page_number,
+                    ),
+                    illustration_rule.NOTE,
+                )
+                for page_number in self.structural_info.pages_dropped_by_rules()
+            ]
+            if illustration_rule is not None
+            else []
+        )
+        self._page_break_inserter.insert_page_breaks(self.document, left_out_pages)
 
     @abstractmethod
     def break_document_into_chapters(self) -> None:

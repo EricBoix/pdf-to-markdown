@@ -160,22 +160,13 @@ Already carried out, they moved to [rules_configurable.md](rules_configurable.md
 `LineEndingHyphenJoinsTheWordInTableCells`, `WordTerminalApostropheIsAmbiguous`,
 `ParagraphMayContinueOnTheNextPageUnlessDeclared`) moved to
 [rules_implicit.md](rules_implicit.md), and so did
-`TableOrHeadingBetweenInterruptsTheTextFlow` and
-`UppercaseNameSplitAcrossLinesIsOneWord`, which are classes of the package.
+`TableOrHeadingBetweenInterruptsTheTextFlow`,
+`UppercaseNameSplitAcrossLinesIsOneWord` and
+`SentencesEndWhereTheEnglishTokenizerSaysSo`, which are classes of the package.
 
 ### Hardwired: the characters
 
 ### Hardwired: the text of a paragraph
-
-#### SentencesEndWhereTheEnglishTokenizerSaysSo
-
-The boundaries between the sentences of a paragraph are those of the NLTK
-sentence tokenizer (English).
-
-- **Where:** `SentenceBreaker.break_into_sentences`.
-- **Status:** hardwired. A book in another language is cut by English rules.
-- **Proposal:** configurable (the language of the book). The page break rules
-  (`TERMINAL_PUNCTUATION`) are English as well.
 
 ### Hardwired: the extraction
 

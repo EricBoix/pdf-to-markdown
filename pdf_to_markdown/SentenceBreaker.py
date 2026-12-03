@@ -18,11 +18,17 @@ class SentenceBreaker:
     """
 
     @staticmethod
-    def break_into_sentences(paragraph_text: str) -> list[str]:
-        """The (non empty) sentences of the text of a paragraph, in order."""
+    def break_into_sentences(
+        paragraph_text: str, language: str = "english"
+    ) -> list[str]:
+        """The (non empty) sentences of the text of a paragraph, in order, as the
+        tokenizer of NLTK cuts them in the language (see the rule
+        SentencesEndWhereTheEnglishTokenizerSaysSo)."""
         sentences = [
             TextSanitizer.normalize_newlines_and_multiple_whitespaces(sentence)
-            for sentence in nltk.tokenize.sent_tokenize(paragraph_text)
+            for sentence in nltk.tokenize.sent_tokenize(
+                paragraph_text, language=language
+            )
             if sentence
         ]
         # Boundary apostrophes from sentence splitting are preserved as-is.

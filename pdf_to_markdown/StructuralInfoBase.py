@@ -98,6 +98,10 @@ class StructuralInfoBase(ABC):
     # HeadingEndingAPageIsSetInAHeadingFont looks for at the end of a page.
     heading_fonts: frozenset[tuple[str, int]] = frozenset()
 
+    # The language of the book, as NLTK names it: its sentences are cut by the
+    # tokenizer of that language (rule SentencesEndWhereTheEnglishTokenizerSaysSo).
+    language: str = "english"
+
     @property
     @abstractmethod
     def pages_info(self) -> dict:
@@ -232,7 +236,10 @@ class StructuralInfoBase(ABC):
         # The typographic rules, handed to the code that acts on them (the only
         # place where the register of the package is built)
         self.rule_register = TypoRuleRegister.default(
-            self.diacritic_foldings, self.caption_maximum_lines, self.heading_fonts
+            self.diacritic_foldings,
+            self.caption_maximum_lines,
+            self.heading_fonts,
+            self.language,
         )
         self._check_rule_declarations()
 

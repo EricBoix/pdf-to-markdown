@@ -20,6 +20,9 @@ from .NumberedItemStartingAPageIsNotAContinuation import (
     NumberedItemStartingAPageIsNotAContinuation,
 )
 from .ReadingOrderIsLineOrder import ReadingOrderIsLineOrder
+from .SentencesEndWhereTheEnglishTokenizerSaysSo import (
+    SentencesEndWhereTheEnglishTokenizerSaysSo,
+)
 from .SmileyGlyphsFoldToAnEmoticon import SmileyGlyphsFoldToAnEmoticon
 from .SpacedEllipsisIsAnEllipsis import SpacedEllipsisIsAnEllipsis
 from .TableOrHeadingBetweenInterruptsTheTextFlow import (

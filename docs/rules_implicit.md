@@ -86,6 +86,26 @@ not glued to the word above it.
   two lines ("THE" "BREATH") are glued just the same, and nothing else tells them
   from a split word.
 
+## SentencesEndWhereTheEnglishTokenizerSaysSo
+
+The boundaries between the sentences of a paragraph are those that the sentence
+tokenizer of NLTK finds for the language of the book. The slug keeps the name the
+rule was accepted under: English is the default.
+
+- **Met by the code:** yes.
+- **Declaration:** the class attribute `language` of the structural information,
+  as NLTK names a language (`"english"` by default). It is not in `valid_rules`:
+  the rule always holds, the language is a fact of the book.
+- **Boundary:** only the cutting of the sentences follows the language. The
+  marks that tell a sentence is complete when a page breaks
+  (`TypoRuleForMerge.TERMINAL_PUNCTUATION`) are those of the Latin scripts for
+  every language. `MarkdownToDocument` (a book that is already Markdown) cuts
+  its sentences in English.
+- **Action site:** `DocumentBuilder.break_paragraph_into_sentences`, which asks
+  the rule; the rule gives the language to `SentenceBreaker`.
+- **Trap:** a language for which NLTK has no tokenizer is refused, naming it,
+  when the rule is built.
+
 ## Facts the code relies on
 
 These are not rules: the converter is built on them.

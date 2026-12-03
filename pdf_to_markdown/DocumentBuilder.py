@@ -19,7 +19,6 @@ from .StructuralInfoBase import StructuralInfoBase
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
 from .LevelBreaker import LevelBreaker
-from .SentenceBreaker import SentenceBreaker
 from .TextSanitizer import TextSanitizer
 from .ParagraphMerger import ParagraphMerger
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
@@ -30,6 +29,7 @@ from .PageFontRegistry import PageFontRegistry
 from .TableRegistry import SpanningCellText, TableRegistry
 from .typo_rules import (
     HeadingIsOnItsPrintedPage,
+    SentencesEndWhereTheEnglishTokenizerSaysSo,
     UppercaseNameSplitAcrossLinesIsOneWord,
 )
 
@@ -122,7 +122,9 @@ class DocumentBuilder(TextSanitizer, ABC):
             )
         # (The boundary apostrophes of the sentences are preserved as-is, see
         # SentenceBreaker.)
-        for new_sentence_text in SentenceBreaker.break_into_sentences(paragraph.text):
+        for new_sentence_text in self._sentence_rule().break_into_sentences(
+            paragraph.text
+        ):
             new_sentence_layout = paragraph_layout.__copy__()
             new_sentence = Sentence(new_sentence_text, new_sentence_layout)
             paragraph.add_sublevel(new_sentence)
@@ -140,6 +142,13 @@ class DocumentBuilder(TextSanitizer, ABC):
         table.rows = [[sanitize_cell(cell) for cell in row] for row in table.rows]
         if table.caption:
             table.caption = sanitize_cell(table.caption)
+
+    def _sentence_rule(self) -> SentencesEndWhereTheEnglishTokenizerSaysSo:
+        """The implicit rule SentencesEndWhereTheEnglishTokenizerSaysSo (always
+        true), from the rules of the structural information."""
+        return self.structural_info.rule_register.get(
+            "SentencesEndWhereTheEnglishTokenizerSaysSo"
+        )
 
     def _name_rule(self) -> UppercaseNameSplitAcrossLinesIsOneWord:
         """The implicit rule UppercaseNameSplitAcrossLinesIsOneWord (always true),

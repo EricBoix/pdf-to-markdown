@@ -23,6 +23,9 @@ from .NumberedItemStartingAPageIsNotAContinuation import (
     NumberedItemStartingAPageIsNotAContinuation,
 )
 from .ReadingOrderIsLineOrder import ReadingOrderIsLineOrder
+from .SentencesEndWhereTheEnglishTokenizerSaysSo import (
+    SentencesEndWhereTheEnglishTokenizerSaysSo,
+)
 from .SmileyGlyphsFoldToAnEmoticon import SmileyGlyphsFoldToAnEmoticon
 from .SpacedEllipsisIsAnEllipsis import SpacedEllipsisIsAnEllipsis
 from .TableOrHeadingBetweenInterruptsTheTextFlow import (
@@ -59,6 +62,7 @@ class TypoRuleRegister:
         diacritic_foldings: Mapping[str, str] | None = None,
         caption_maximum_lines: int = 9,
         heading_fonts: frozenset[tuple[str, int]] = frozenset(),
+        language: str = "english",
     ) -> "TypoRuleRegister":
         """All the rules of the package. The order in which the rules for the merge
         of a paragraph cut by a page break are listed is the order in which
@@ -68,7 +72,8 @@ class TypoRuleRegister:
         declares (None: the default ones). A block of more lines than
         caption_maximum_lines, set in a caption font, is no caption (see
         BoxIsATitledBlockInACaptionFont). The heading_fonts are those of the rule
-        HeadingEndingAPageIsSetInAHeadingFont."""
+        HeadingEndingAPageIsSetInAHeadingFont. The sentences are cut by the
+        tokenizer of the language (see SentencesEndWhereTheEnglishTokenizerSaysSo)."""
         return cls(
             [
                 LowercaseTailContinues(),
@@ -88,6 +93,7 @@ class TypoRuleRegister:
                 MergeNeverCrossesAChapterOrSubChapter(),
                 TableOrHeadingBetweenInterruptsTheTextFlow(),
                 UppercaseNameSplitAcrossLinesIsOneWord(),
+                SentencesEndWhereTheEnglishTokenizerSaysSo(language),
                 HeadingIsOnItsPrintedPage(),
                 TableRowIsOnItsPrintedPage(),
             ]

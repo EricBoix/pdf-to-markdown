@@ -156,35 +156,15 @@ Already carried out, they moved to [rules_configurable.md](rules_configurable.md
 `NumberedItemStartingAPageIsNotAContinuation`,
 `TableRowCutHasEmptyCellAndLowercaseStart`, `DiacriticsFoldToBaseLetters` and
 `SmileyGlyphsFoldToAnEmoticon`. The proposals to keep as a fact (`TabsAreSpaces`,
-`TypographicQuotesAndDashesFoldToAscii`) moved to
-[rules_implicit.md](rules_implicit.md).
+`TypographicQuotesAndDashesFoldToAscii`, `NewlineInTextIsLineFolding`,
+`LineEndingHyphenJoinsTheWordInTableCells`, `WordTerminalApostropheIsAmbiguous`,
+`ParagraphMayContinueOnTheNextPageUnlessDeclared`) moved to
+[rules_implicit.md](rules_implicit.md), and so did
+`TableOrHeadingBetweenInterruptsTheTextFlow`, which is a class of the package.
 
 ### Hardwired: the characters
 
 ### Hardwired: the text of a paragraph
-
-#### NewlineInTextIsLineFolding
-
-A newline inside the text of a paragraph or of a sentence is a line wrap, and
-becomes a space; runs of whitespace become one space.
-
-- **Where:** `TextSanitizer.normalize_newlines_and_multiple_whitespaces`.
-- **Status:** hardwired. The paragraph boundary is decided before, by the
-  pattern of the book (see `IndentedLineStartsParagraph`).
-- **Not the same everywhere:** a hyphen ending a line stays in the running text
-  with a space after it (the documentation of `BlockquoteDeduplicator` cites
-  "non- perceiving"), whereas the cells of a table glue the two pieces of a
-  hyphenated word (`TableLayoutParser.join_wrapped_text`, see the next entry).
-
-#### LineEndingHyphenJoinsTheWordInTableCells
-
-A table cell wrapped on many lines is one text, and a hyphen ending a piece
-glues it to the next piece without a space ("fame-" "obscurity").
-
-- **Where:** `TableLayoutParser.join_wrapped_text`.
-- **Status:** hardwired. Nothing tells a hyphen added by the typesetter from the
-  hyphen of a compound word, and both are glued.
-- **Proposal:** documentation only until a counter-example is seen.
 
 #### UppercaseNameSplitAcrossLinesIsOneWord
 
@@ -195,17 +175,6 @@ letter, is a split inside a word of a title ("GET" "TING").
 - **Status:** hardwired. Applies to titles in capitals only.
 - **Proposal:** keep as a fact of the extractor; add a trap when the glued name
   contains a word that no capital title would have.
-
-#### WordTerminalApostropheIsAmbiguous
-
-A letter followed by an apostrophe and a space, in a sentence that opens with an
-apostrophe, may be a possessive or a closing quote: the sentence is framed with
-mismatch markers instead of being guessed.
-
-- **Where:** `TextSanitizer.frame_sentences_if_unbalanced`, called by
-  `SentenceBreaker`.
-- **Status:** hardwired (the decision is *not to decide*, and to say so).
-- **Proposal:** keep: it is a trap, already.
 
 #### SentencesEndWhereTheEnglishTokenizerSaysSo
 
@@ -235,31 +204,6 @@ text, and is stripped.
   `IndentedTailStartsParagraph`. Decide them together.
 
 ### Hardwired: the page breaks and the tree
-
-#### ParagraphMayContinueOnTheNextPageUnlessDeclared
-
-A page that declares nothing may end with a paragraph (or a blockquote) that the
-next page continues. A page flagged `paragraph_fits_on_page` or
-`blockquote_fits_on_page` is the declared exception.
-
-- **Where:** `ParagraphMerger._page_requires_paragraph_continuation`,
-  `_page_requires_blockquote_continuation`. The code comment itself calls it
-  "a bit ambitious".
-- **Status:** hardwired default, declared per page. The merge rules then decide
-  whether the paragraph really continues.
-- **Proposal:** keep (the merge rules are the filter); the per-page flags are
-  data, listed below.
-
-#### TableOrHeadingBetweenInterruptsTheTextFlow
-
-When a table or a heading comes between the last paragraph of a page and the
-first of the next one, the two paragraphs are not merged.
-
-- **Where:** `ParagraphMerger._table_lies_between`.
-- **Status:** hardwired.
-- **Proposal:** keep as a fact (a sentence announcing a table is not continued
-  by the paragraph that comments it): the rule is the reason, the code is the
-  action site.
 
 #### TableColumnsAreSeparatedByGutters
 

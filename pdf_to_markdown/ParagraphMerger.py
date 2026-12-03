@@ -2,8 +2,6 @@ from .Model import (
     BlockQuoteParagraph,
     CaptionParagraph,
     Paragraph,
-    Table,
-    Heading,
     TopLevelChapter,
 )
 from .DiagnosticsReporter import DiagnosticsReporter
@@ -38,6 +36,9 @@ class ParagraphMerger:
         # The rules come from the rule register of the structural information
         self._chapter_rule = structural_info.rule_register.get(
             "MergeNeverCrossesAChapterOrSubChapter"
+        )
+        self._text_flow_rule = structural_info.rule_register.get(
+            "TableOrHeadingBetweenInterruptsTheTextFlow"
         )
         self._merge_rules: list[TypoRuleForMerge] = (
             structural_info.rule_register.merge_rules()
@@ -197,10 +198,12 @@ class ParagraphMerger:
             # nor does the running text starting a page continue a box.
             if type(ill_ending_paragraph) is not type(ill_starting_paragraph):
                 continue
+            # Rule TableOrHeadingBetweenInterruptsTheTextFlow, see
+            # docs/rules_implicit.md
             # A table between the two paragraphs interrupts the text flow
             # (e.g. a sentence announcing the table "... align:" is not
             # continued by the paragraph commenting the table).
-            if self._table_lies_between(
+            if self._text_flow_rule.lies_between(
                 top_level_chapter, ill_ending_paragraph, ill_starting_paragraph
             ):
                 continue
@@ -229,24 +232,6 @@ class ParagraphMerger:
                 page_number,
                 next_page_number,
             )
-
-    def _table_lies_between(
-        self,
-        top_level_chapter,
-        ending_paragraph: Paragraph,
-        starting_paragraph: Paragraph,
-    ) -> bool:
-        """Whether a table (or a heading) comes in between two paragraphs (in
-        reading order)."""
-        ending_paragraph_seen = False
-        for leaf in top_level_chapter.leaves_in_reading_order():
-            if leaf is starting_paragraph:
-                return False
-            if leaf is ending_paragraph:
-                ending_paragraph_seen = True
-            elif ending_paragraph_seen and isinstance(leaf, (Table, Heading)):
-                return True
-        return False
 
     def _heuristic_starts_next_numbered_list_item(
         self, ill_ending_paragraph: Paragraph, ill_starting_paragraph: Paragraph

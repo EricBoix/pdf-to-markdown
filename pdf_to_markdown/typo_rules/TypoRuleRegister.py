@@ -25,6 +25,9 @@ from .NumberedItemStartingAPageIsNotAContinuation import (
 from .ReadingOrderIsLineOrder import ReadingOrderIsLineOrder
 from .SmileyGlyphsFoldToAnEmoticon import SmileyGlyphsFoldToAnEmoticon
 from .SpacedEllipsisIsAnEllipsis import SpacedEllipsisIsAnEllipsis
+from .TableOrHeadingBetweenInterruptsTheTextFlow import (
+    TableOrHeadingBetweenInterruptsTheTextFlow,
+)
 from .TableRowCutHasEmptyCellAndLowercaseStart import (
     TableRowCutHasEmptyCellAndLowercaseStart,
 )
@@ -80,6 +83,7 @@ class TypoRuleRegister:
                 NumberedItemStartingAPageIsNotAContinuation(),
                 TableRowCutHasEmptyCellAndLowercaseStart(),
                 MergeNeverCrossesAChapterOrSubChapter(),
+                TableOrHeadingBetweenInterruptsTheTextFlow(),
                 HeadingIsOnItsPrintedPage(),
                 TableRowIsOnItsPrintedPage(),
             ]

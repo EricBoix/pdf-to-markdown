@@ -54,13 +54,43 @@ page break before it looks like.
 - **Trap:** the second site reports a merge that the typographic rules asked for
   and that this rule refused (a warning naming both pages).
 - **Not part of it:** a table or a heading standing between two paragraphs of
-  the same level also prevents the merge (`ParagraphMerger._table_lies_between`);
-  it is listed in [rules_possible.md](rules_possible.md) as
+  the same level also prevents the merge: see
   `TableOrHeadingBetweenInterruptsTheTextFlow`.
+
+## TableOrHeadingBetweenInterruptsTheTextFlow
+
+When a table or a heading comes between the last paragraph of a page and the
+first of the next one, the two paragraphs are not merged: a sentence announcing
+a table ("... align:") is not continued by the paragraph that comments it.
+
+- **Met by the code:** yes.
+- **Action site:**
+  `ParagraphMerger.reconstitute_paragraphs_spreading_over_two_pages`, which
+  asks the rule before any merge rule.
+- **Trap:** none, the rule only withholds a merge.
 
 ## Facts the code relies on
 
 These are not rules: the converter is built on them.
+
+- A newline inside the text of a paragraph or of a sentence is a line wrap and
+  becomes a space; runs of whitespace become one space
+  (`TextSanitizer.normalize_newlines_and_multiple_whitespaces`). A hyphen ending
+  a line stays in the running text with a space after it ("non- perceiving"),
+  whereas the cells of a table glue the two pieces of a hyphenated word
+  (`TableLayoutParser.join_wrapped_text`): nothing tells a hyphen added by the
+  typesetter from the hyphen of a compound word, and both are glued there. Kept
+  as documentation until a counter-example is seen.
+- A letter followed by an apostrophe and a space, in a sentence that opens with
+  an apostrophe, may be a possessive or a closing quote: the sentence is framed
+  with mismatch markers instead of being guessed
+  (`TextSanitizer.frame_sentences_if_unbalanced`, called by `SentenceBreaker`).
+  The decision is not to decide, and to say so.
+- A page that declares nothing may end with a paragraph (or a blockquote) that
+  the next page continues (`ParagraphMerger._page_requires_paragraph_continuation`,
+  `_page_requires_blockquote_continuation`). A page flagged
+  `paragraph_fits_on_page` or `blockquote_fits_on_page` is the declared
+  exception. The merge rules then decide whether the paragraph really continues.
 
 - The output markdown carries no typography (no bold, no size, no superscript).
 - A tab in the text of a page stands for a space (`TextExtractor.extract_all`).

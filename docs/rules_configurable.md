@@ -309,6 +309,44 @@ that opens a chapter has no header: the chapter name was taken out of its text.
   the conversion (`ConverterError`), naming the page, the pattern and the
   beginning of the text.
 
+## KeyPointIsAPullQuote
+
+A "key point" box, set apart on a page (a title, then a few lines), is written
+in the layout of a pull quote. Otherwise its title would be taken for a chapter
+name (all capitals) and each of its lines for a paragraph. The title becomes the
+first line of the pull quote, emphasized (which also keeps it from being taken
+for a chapter name), a title wrapped on a second line being glued back together;
+the lines of the body keep one line each.
+
+- **Declaration:** the rule in `valid_rules`, and two regular expressions in the
+  class attributes `key_point_pattern` and `key_point_title_pattern` of the
+  structural information, applied on the layout text of a page line by line. The
+  first describes the whole box and has three groups (the title, the second line
+  of the title if any, the lines of the body); the second describes the title
+  line alone.
+- **Code:** `typo_rules/KeyPointIsAPullQuote.py`; action site
+  `DocumentBreaker.break_document_into_chapters`, right before the sanitizer of
+  the book. A document that holds the rule without declaring the patterns is
+  refused.
+- **Trap:** a title line that no box includes (its body is missing, or does not
+  match) is reported with its page; its text stays as the page printed it.
+
+## Rules that a book brings
+
+A convention that only one book has (the repair of the illuminated initial of
+its chapters, for example) needs no place in this package. The book defines the
+rule as a class that derives from `TypoRule` in its own repository, and lists an
+instance in the class attribute `book_rules` of its structural information.
+
+- **Registered** with the rules of the package, so that `valid_rules` and
+  `rejected_rules` name it the same way, and `rule_if_holds` hands it over. A
+  rule of a book that takes the name of another rule is refused.
+- **Acted on** by the code of the book (its sanitizer, for example), which asks
+  `structural_info.rule_if_holds(<slug>)`: the guard test of the package only
+  concerns the rules of the package.
+- **Documented** in the repository of the book, with the same entry as the rules
+  of this file (statement, declaration, boundary, code, trap).
+
 ## Which book declares which rule
 
 Each book declares its rules in the structural information it derives from

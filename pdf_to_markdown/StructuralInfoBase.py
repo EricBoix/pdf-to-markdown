@@ -102,6 +102,24 @@ class StructuralInfoBase(ABC):
     # tokenizer of that language (rule SentencesEndWhereTheEnglishTokenizerSaysSo).
     language: str = "english"
 
+    # The key point boxes of the book, for the rule KeyPointIsAPullQuote: regular
+    # expressions on the layout text of a page, applied line by line (multiline).
+    # key_point_pattern describes a whole box with three groups (the title, the
+    # second line of the title if any, the lines of the body);
+    # key_point_title_pattern describes the title line alone (it lets the rule
+    # report a box that was not recognized). None: the book has no such box.
+    key_point_pattern: str | None = None
+    key_point_title_pattern: str | None = None
+
+    # The typographic rules that the book itself brings, instances of classes that
+    # derive from TypoRule and live in the repository of the book: a convention so
+    # specific to the book that the package has no use of it (e.g. the repair of
+    # the illuminated initial of its chapters). They are registered with the rules
+    # of the package, declared in valid_rules or rejected_rules the same way, and
+    # acted on by the code of the book, which asks rule_if_holds. See
+    # docs/rules_configurable.md.
+    book_rules: tuple[TypoRule, ...] = ()
+
     @property
     @abstractmethod
     def pages_info(self) -> dict:
@@ -243,6 +261,7 @@ class StructuralInfoBase(ABC):
             self.caption_maximum_lines,
             self.heading_fonts,
             self.language,
+            self.book_rules,
         )
         self._check_rule_declarations()
 

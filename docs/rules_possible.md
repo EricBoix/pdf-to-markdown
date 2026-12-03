@@ -229,20 +229,6 @@ the first line of a page, to recognize them at the very top of it.
 - **Status:** declared, as patterns.
 - **Proposal:** leave as patterns; mention them as the reason of the override.
 
-#### KeyPointIsAPullQuote, DropCapIsRepaired
-
-Each book may have a sanitizer (`StructuralInfoBase.sanitize_page_text`) that
-turns the key points set apart on a page into pull quotes, or repairs the drop
-cap of an illuminated initial. (`RunningHeaderIsRemovedByPattern` moved to
-[rules_configurable.md](rules_configurable.md).)
-
-- **Where:** the book hooks. The package default does nothing.
-- **Status:** declared, as code of the book.
-- **Proposal:** a rule each (the belief is typographic), declared by the books
-  that need it; the action site is the package, the book declares the pattern or
-  the data and loses its code; the trap is a page where the pattern finds
-  nothing (or finds more than once).
-
 ### Declared by the book, as data
 
 Not beliefs, so not rules: `typo_and_fix` (a regular expression and its fix, per

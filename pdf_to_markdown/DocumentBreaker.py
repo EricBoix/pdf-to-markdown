@@ -38,6 +38,7 @@ class DocumentBreaker:
         self._header_rule = structural_info.rule_if_holds(
             "RunningHeaderIsRemovedByPattern"
         )
+        self._key_point_rule = structural_info.rule_if_holds("KeyPointIsAPullQuote")
         # The rule (implicit) comes from the rule register of the structural
         # information
         self._name_rule = structural_info.rule_register.get(
@@ -96,6 +97,29 @@ class DocumentBreaker:
         The declarations of all the pages are checked when the first page is
         asked for, see StructuralInfoBase.page_info."""
         self.structural_info.page_info(page_number)
+
+    def _write_key_points_as_pull_quotes(self, extracted_page: ExtractedPage) -> None:
+        """Rule KeyPointIsAPullQuote: the key point boxes of the page are written
+        as pull quotes; a title that no box includes is reported."""
+        key_point_pattern = self.structural_info.key_point_pattern
+        key_point_title_pattern = self.structural_info.key_point_title_pattern
+        if key_point_pattern is None or key_point_title_pattern is None:
+            raise ConverterError(
+                "The rule KeyPointIsAPullQuote holds but the structural "
+                "information declares no key_point_pattern and "
+                "key_point_title_pattern."
+            )
+        for title in self._key_point_rule.titles_without_a_box(
+            extracted_page.text, key_point_pattern, key_point_title_pattern
+        ):
+            self._diagnostics.warn(
+                f"KeyPointIsAPullQuote: the key point {title!r} of page "
+                f"{extracted_page.page_number + 1} is not in a box that the "
+                f"pattern recognizes."
+            )
+        extracted_page.text = self._key_point_rule.rewrite(
+            extracted_page.text, key_point_pattern
+        )
 
     def break_document_into_chapters(
         self,
@@ -192,6 +216,9 @@ class DocumentBreaker:
                     self.structural_info.get_page_header(new_extracted_page),
                     new_extracted_page.page_number,
                 )
+            # Rule KeyPointIsAPullQuote, see docs/rules_configurable.md
+            if self._key_point_rule is not None:
+                self._write_key_points_as_pull_quotes(new_extracted_page)
             self.structural_info.sanitize_page_text(new_extracted_page)
             typo_fixes = self.structural_info.page_info(
                 new_extracted_page.page_number

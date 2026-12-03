@@ -35,6 +35,9 @@ class DocumentBreaker:
         self.structural_info = structural_info
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         self.chapter_splitter = structural_info.get_chapter_splitter()
+        self._header_rule = structural_info.rule_if_holds(
+            "RunningHeaderIsRemovedByPattern"
+        )
         # The rule (implicit) comes from the rule register of the structural
         # information
         self._name_rule = structural_info.rule_register.get(
@@ -122,7 +125,10 @@ class DocumentBreaker:
                 self.removed_first_line_indentations.get(page_number, 0)
             )
 
-            if not self.chapter_splitter.holds_new_chapter(new_extracted_page):
+            page_opens_a_chapter = self.chapter_splitter.holds_new_chapter(
+                new_extracted_page
+            )
+            if not page_opens_a_chapter:
                 # When the new extracted page is not the beginning of a chapter
                 # we must still assert that the current_chapter was previously
                 # encountered
@@ -178,6 +184,14 @@ class DocumentBreaker:
             # The tables are cut out first: the sanitizing and the typo fixing
             # of the book are meant for running text.
             self.table_extractor.extract_tables(new_extracted_page)
+            # Rule RunningHeaderIsRemovedByPattern, see docs/rules_configurable.md
+            # (a page that opens a chapter has no header)
+            if self._header_rule is not None and not page_opens_a_chapter:
+                new_extracted_page.text = self._header_rule.remove(
+                    new_extracted_page.text,
+                    self.structural_info.get_page_header(new_extracted_page),
+                    new_extracted_page.page_number,
+                )
             self.structural_info.sanitize_page_text(new_extracted_page)
             typo_fixes = self.structural_info.page_info(
                 new_extracted_page.page_number

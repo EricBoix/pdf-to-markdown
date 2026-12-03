@@ -21,6 +21,7 @@ from .NumberedItemStartingAPageIsNotAContinuation import (
     NumberedItemStartingAPageIsNotAContinuation,
 )
 from .ReadingOrderIsLineOrder import ReadingOrderIsLineOrder
+from .RunningHeaderIsRemovedByPattern import RunningHeaderIsRemovedByPattern
 from .SentencesEndWhereTheEnglishTokenizerSaysSo import (
     SentencesEndWhereTheEnglishTokenizerSaysSo,
 )

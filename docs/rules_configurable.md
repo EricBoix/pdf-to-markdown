@@ -286,6 +286,29 @@ rule removes text from the document.
   reported with its page and the share found. Each dropped page is reported
   (debug), and by its note in the markdown.
 
+## RunningHeaderIsRemovedByPattern
+
+The running header printed at the top of each page (the title of the book or of
+the chapter, the page number...) is no text of the page: it is removed. A page
+that opens a chapter has no header: the chapter name was taken out of its text.
+
+- **Declaration:** the rule in `valid_rules`, and the method `get_page_header`
+  of the structural information, which gives the header of a page as a regular
+  expression (an empty pattern: the page has no header; the default for every
+  page).
+- **Boundary:** the header is looked for at the very beginning of the page text
+  and nowhere else: an unanchored removal would also strip every "x" of the body
+  when the header is the page number "x". The whitespace that follows it is
+  removed with it. A footer, or a tag that is on some pages only, is no header:
+  it is left to the sanitizer of the book.
+- **Code:** `typo_rules/RunningHeaderIsRemovedByPattern.py`; action site
+  `DocumentBreaker.break_document_into_chapters`, which asks the rule for each
+  page that does not open a chapter, right before the sanitizer of the book.
+  Without the rule no header is removed.
+- **Trap:** a header that is not found at the beginning of the page text stops
+  the conversion (`ConverterError`), naming the page, the pattern and the
+  beginning of the text.
+
 ## Which book declares which rule
 
 Each book declares its rules in the structural information it derives from

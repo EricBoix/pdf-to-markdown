@@ -320,6 +320,13 @@ class StructuralInfoBase(ABC):
         """
         return str(page_number)
 
+    def get_page_header(self, extracted_page) -> str:
+        """The running header of the page, as a regular expression: what the rule
+        RunningHeaderIsRemovedByPattern removes from the beginning of the text of
+        a page that does not open a chapter. The default is no header (the empty
+        pattern). A derived class that holds the rule overrides it."""
+        return ""
+
     def sanitize_page_text(self, extracted_page) -> None:
         """Sanitize page text. Override in derived classes for book-specific sanitization."""
         pass

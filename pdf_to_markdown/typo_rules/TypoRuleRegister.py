@@ -24,6 +24,7 @@ from .NumberedItemStartingAPageIsNotAContinuation import (
     NumberedItemStartingAPageIsNotAContinuation,
 )
 from .ReadingOrderIsLineOrder import ReadingOrderIsLineOrder
+from .RunningHeaderIsRemovedByPattern import RunningHeaderIsRemovedByPattern
 from .SentencesEndWhereTheEnglishTokenizerSaysSo import (
     SentencesEndWhereTheEnglishTokenizerSaysSo,
 )
@@ -89,6 +90,7 @@ class TypoRuleRegister:
                 HeadingEndingAPageIsSetInAHeadingFont(heading_fonts),
                 LayoutTextCarriesIndentationAndColumns(),
                 IllustrationRepeatingBodyIsDropped(),
+                RunningHeaderIsRemovedByPattern(),
                 BlockquoteRepeatingParagraphIsDropped(),
                 NumberedItemStartingAPageIsNotAContinuation(),
                 TableRowCutHasEmptyCellAndLowercaseStart(),

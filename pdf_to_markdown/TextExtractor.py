@@ -8,10 +8,11 @@ class TextExtractor:
     Pre-extracts text from all PDF pages before chapter breaking begins.
     This separates the text extraction concern from DocumentBreaker.
 
-    The text that comes out is plain ASCII (see TextSanitizer.sanitize_characters
-    and, for a document holding the rule SpacedEllipsisIsAnEllipsis, its
-    ellipses spelled "..."): this is the only place where
-    the text of the pages is folded. Whatever reads it downstream (the regexes
+    The text that comes out is ASCII (see TextSanitizer.sanitize_characters and,
+    for a document holding the rule SpacedEllipsisIsAnEllipsis, its ellipses
+    spelled "..."), but for the characters that no folding covers: they stay in
+    the text and the trap of DiacriticsFoldToBaseLetters reports them with their
+    page. This is the only place where the text of the pages is folded. Whatever reads it downstream (the regexes
     of a StructuralInfo, the sanitizing of a book, the typos to fix...) is thus
     written against ASCII text, and nothing needs to fold the text again.
 
@@ -130,8 +131,9 @@ class TextExtractor:
                 unfolded_characters = self._diacritics_rule.unfolded_characters(text)
                 if unfolded_characters:
                     self._diagnostics.warn(
-                        f"The rule {self._diacritics_rule.name} does not fold the "
-                        f"characters {unfolded_characters} of page {page_number}."
+                        self._diacritics_rule.message_for_unfolded_characters(
+                            unfolded_characters, page_number
+                        )
                     )
             # Rule SpacedEllipsisIsAnEllipsis, see docs/rules_configurable.md
             if self._spaced_ellipsis_rule is not None:

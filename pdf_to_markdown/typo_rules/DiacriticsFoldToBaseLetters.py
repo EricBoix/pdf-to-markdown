@@ -1,3 +1,4 @@
+import unicodedata
 from typing import Mapping
 
 from .TypoRuleForCharacters import TypoRuleForCharacters
@@ -43,6 +44,25 @@ class DiacriticsFoldToBaseLetters(TypoRuleForCharacters):
         for character, base_letter in self._foldings.items():
             text = text.replace(character, base_letter)
         return text
+
+    def message_for_unfolded_characters(
+        self, unfolded_characters: list[str], page_number: int
+    ) -> str:
+        """The warning of the trap: the characters of a page that no folding
+        covers (with their code point and name), and how to fold them."""
+        described_characters = ", ".join(
+            f"{character!r} (U+{ord(character):04X} "
+            f"{unicodedata.name(character, 'UNKNOWN CHARACTER')})"
+            for character in unfolded_characters
+        )
+        return (
+            f"The rule {self.name} does not fold the characters "
+            f"{described_characters} of page {page_number + 1} (index "
+            f"{page_number}): they stay in the text. To fold one, add it to the "
+            f"class attribute diacritic_foldings of the structural information "
+            f"(a mapping from the character to its ASCII base letter); this "
+            f"changes the output of the book and its references."
+        )
 
     @staticmethod
     def unfolded_characters(text: str) -> list[str]:

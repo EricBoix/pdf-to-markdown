@@ -154,9 +154,11 @@ language, for instance) fold to the closest ASCII base letter.
   default is `DiacriticsFoldToBaseLetters.DEFAULT_FOLDINGS`). Without the rule
   nothing is folded.
 - **Trap:** a character that is still not ASCII once folded is reported with its
-  page. The output is thus not always plain ASCII: the books converted so far
-  keep a few characters (letters of another alphabet, an en space, an arrow)
-  that no folding covers.
+  page, its code point and its name, and the message says how to fold it: add it
+  to `diacritic_foldings` of the structural information (the fix changes the
+  output of the book and its references). The output is thus not always plain
+  ASCII: the books converted so far keep a few characters (letters of another
+  alphabet, an en space, an arrow) that no folding covers.
 
 ## SmileyGlyphsFoldToAnEmoticon
 

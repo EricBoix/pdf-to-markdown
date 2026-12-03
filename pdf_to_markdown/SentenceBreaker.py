@@ -6,8 +6,9 @@ from .TextSanitizer import TextSanitizer
 class SentenceBreaker:
     """Breaks the text of a paragraph into its sentences.
 
-    The text is expected to be plain ASCII already, with its ellipses spelled
-    "..." (that is what the TextExtractor produces, see there). The sentences
+    The text is expected to be ASCII already (but for the characters that no
+    folding covers, see the rule DiacriticsFoldToBaseLetters), with its ellipses
+    spelled "..." (that is what the TextExtractor produces, see there). The sentences
     come out with their newlines and multiple whitespaces collapsed, and those
     holding an ambiguous apostrophe framed (see
     TextSanitizer.frame_sentences_if_unbalanced).

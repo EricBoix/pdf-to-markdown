@@ -23,6 +23,13 @@ class TestDiacriticsFoldToBaseLetters:
             "ø",
         ]
 
+    def test_the_warning_names_the_characters_the_page_and_the_fix(self):
+        rule = DiacriticsFoldToBaseLetters()
+        message = rule.message_for_unfolded_characters(["\u2192"], 11)
+        assert "'\u2192' (U+2192 RIGHTWARDS ARROW)" in message
+        assert "page 12 (index 11)" in message
+        assert "diacritic_foldings" in message
+
 
 class TestSmileyGlyphsFoldToAnEmoticon:
     def test_both_glyphs_fold_to_an_emoticon(self):
@@ -68,4 +75,4 @@ class TestTrap:
         with caplog.at_level("WARNING", logger="pdf_to_markdown"):
             TextExtractor(reader, structural_info).extract_all()
         assert "DiacriticsFoldToBaseLetters" in caplog.text
-        assert "page 0" in caplog.text
+        assert "page 1 (index 0)" in caplog.text

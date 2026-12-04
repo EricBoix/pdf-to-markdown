@@ -106,41 +106,95 @@ about it, and its statement, the first paragraph of the documentation of its
 class). A converter typically calls it for an option such as `--rules`, which a
 tool can read.
 
+Once the document is built, `print_rule_recommendation(converter, slug)` prints
+as JSON the evidence that the conversion gives about a rule: for a rule that
+decides whether a page continues the paragraph of the page before, the number of
+page breaks where it applies, supported and contradicted (see
+`RuleRecommendation`), with examples. The page breaks are those that
+`ParagraphMerger` asked the rules about (`PageBreakSeen`), whatever the document
+declares. A converter typically calls it for an option such as
+`--rule-recommendation SLUG`.
+
 ## Model class diagram
+
+The classes of `Model.py` (the semantic document) and of the conversion. The
+levels are generic (`DocumentHierarchicalLevel~T~`): the relation labels give
+the type of their sublevels. A `SuperChapter` is the chapter of a book that has
+sub-chapters; a `TopLevelChapterOfParagraphs` is the chapter of a book that has
+none (it holds its paragraphs directly). A `Heading` is a leaf (it owns no
+paragraph), not a level.
 
 ```mermaid
 classDiagram
   namespace SemanticDocument {
+    class DocumentHierarchicalRoot {
+    }
+    class PublicationInfo {
+    }
+    class DocumentHierarchicalLevel~T~ {
+    }
+    class DocumentOfChapters~T~ {
+    }
     class Document {
     }
     class DocumentWithSubChapters {
     }
+    class TopLevelChapter {
+      pages
+    }
+    class TopLevelChapterOfParagraphs {
+    }
     class SuperChapter {
     }
-    class Chapter {
-      TopLevelChapterOfParagraphs
-      SubChapterOfParagraphs
+    class SubChapterOfParagraphs {
     }
     class Paragraph {
     }
     class BlockQuoteParagraph {
     }
+    class BoxParagraph {
+    }
+    class CaptionParagraph {
+    }
     class Table {
     }
     class Heading {
+    }
+    class PageBreak {
     }
     class Sentence {
     }
   }
 
-  Document *-- Chapter
-  DocumentWithSubChapters *-- SuperChapter
-  SuperChapter *-- Chapter
-  Chapter *-- Paragraph
-  Chapter *-- Table
-  Chapter *-- Heading
+  DocumentHierarchicalRoot <|-- DocumentOfChapters
+  DocumentHierarchicalLevel <|-- DocumentOfChapters
+  DocumentOfChapters <|-- Document : T = TopLevelChapterOfParagraphs
+  DocumentOfChapters <|-- DocumentWithSubChapters : T = SuperChapter
+  DocumentHierarchicalRoot o-- PublicationInfo
+
+  TopLevelChapter <|-- TopLevelChapterOfParagraphs
+  DocumentHierarchicalLevel <|-- TopLevelChapterOfParagraphs : T = Paragraph
+  TopLevelChapter <|-- SuperChapter
+  DocumentHierarchicalLevel <|-- SuperChapter : T = SubChapterOfParagraphs
+  DocumentHierarchicalLevel <|-- SubChapterOfParagraphs : T = Paragraph
+  DocumentHierarchicalLevel <|-- Paragraph : T = Sentence
   Paragraph <|-- BlockQuoteParagraph
+  Paragraph <|-- BoxParagraph
+  Paragraph <|-- CaptionParagraph
+
+  Document *-- TopLevelChapterOfParagraphs
+  DocumentWithSubChapters *-- SuperChapter
+  SuperChapter *-- SubChapterOfParagraphs
+  TopLevelChapterOfParagraphs *-- Paragraph
+  TopLevelChapterOfParagraphs *-- Table
+  TopLevelChapterOfParagraphs *-- Heading
+  TopLevelChapterOfParagraphs *-- PageBreak
+  SubChapterOfParagraphs *-- Paragraph
+  SubChapterOfParagraphs *-- Table
+  SubChapterOfParagraphs *-- Heading
+  SubChapterOfParagraphs *-- PageBreak
   Paragraph *-- Sentence
+  Paragraph *-- PageBreak
 
   namespace pypdf {
     class Reader {
@@ -151,7 +205,13 @@ classDiagram
   Reader *-- Page
 
   namespace Conversion {
-    class ConverterBase{
+    class TextSanitizer {
+    }
+    class DocumentBuilder {
+    }
+    class ConverterBase {
+    }
+    class DocumentBreaker {
     }
     class ExtractedPage {
     }
@@ -160,16 +220,19 @@ classDiagram
       page_number  # index of the page, from 0
     }
   }
-  Chapter o-- PageLayout
-  Paragraph o-- PageLayout
+  TextSanitizer <|-- DocumentBuilder
+  DocumentBuilder <|-- ConverterBase
+  ConverterBase ..> DocumentBreaker : creates
+  DocumentBreaker ..> ExtractedPage : creates
+  TopLevelChapter o-- ExtractedPage : pages
+  ExtractedPage --> Page : original_pdf_page
+
+  DocumentHierarchicalLevel o-- PageLayout
   Sentence o-- PageLayout
   Table o-- PageLayout
   Heading o-- PageLayout
-
-  ConverterBase *-- ExtractedPage
-  Chapter o-- ExtractedPage
-  ExtractedPage --> Page
-
+  PageBreak o-- PageLayout
+  ExtractedPage o-- PageLayout
 ```
 
 ### Diagnostics

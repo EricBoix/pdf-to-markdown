@@ -7,6 +7,7 @@ from .Model import (
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
 from .Model import Sentence
+from .PageBreakSeen import PageBreakSeen
 from .typo_rules import TypoRuleForMerge, TypoRuleVerdict
 
 
@@ -43,6 +44,9 @@ class ParagraphMerger:
         self._merge_rules: list[TypoRuleForMerge] = (
             structural_info.rule_register.merge_rules()
         )
+        # The page breaks of running text that the typographic rules were asked
+        # about (whatever the document declares): what a rule is evaluated on
+        self.page_breaks_seen: list[PageBreakSeen] = []
 
     def _continues(self, head: Sentence, tail: Sentence) -> bool:
         """Whether the tail (the first sentence of a page) continues the head (the
@@ -212,6 +216,12 @@ class ParagraphMerger:
             # parents are.
             if not ill_starting_paragraph.get_sentences():
                 continue
+            self.page_breaks_seen.append(
+                PageBreakSeen.of(
+                    ill_ending_paragraph.get_sentences()[-1],
+                    ill_starting_paragraph.get_sentences()[0],
+                )
+            )
             if not self._continues(
                 ill_ending_paragraph.get_sentences()[-1],
                 ill_starting_paragraph.get_sentences()[0],

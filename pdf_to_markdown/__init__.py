@@ -45,6 +45,8 @@ from .typo_rules import (
 )
 from .StructuralInfoBase import StructuralInfoBase
 from .RuleListing import RuleListing
+from .PageBreakSeen import PageBreakSeen
+from .RuleRecommendation import RuleRecommendation
 from .Splitter import (
     ChapterSplitter,
     SinglePatternSplitter,
@@ -76,6 +78,7 @@ from .Errors import ConverterError
 from .Traces import (
     PrintDocument,
     print_document_raw_pages,
+    print_rule_recommendation,
     print_rules,
 )
 

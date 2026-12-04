@@ -1,6 +1,7 @@
 import pypdf
 from .Errors import ConverterError
 from .RuleListing import RuleListing
+from .RuleRecommendation import RuleRecommendation
 from .Model import (
     TopLevelChapterOfParagraphs,
     SubChapterOfParagraphs,
@@ -19,6 +20,20 @@ def print_rules(structural_info) -> None:
     (see RuleListing): the answer of a converter that is asked for its rules.
     """
     print(RuleListing(structural_info).to_json())
+
+
+def print_rule_recommendation(converter, slug: str) -> None:
+    """
+    Print as JSON on the standard output the evidence that the conversion of the
+    document gives about a typographic rule (see RuleRecommendation): the answer
+    of a converter that is asked to recommend a rule. The converter is the one
+    that built the document.
+    """
+    print(
+        RuleRecommendation(
+            converter.structural_info, converter.page_breaks_seen()
+        ).to_json(slug)
+    )
 
 
 def print_document_raw_pages(pdf_filename) -> None:

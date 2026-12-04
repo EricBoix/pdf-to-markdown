@@ -23,6 +23,7 @@ from .TextSanitizer import TextSanitizer
 from .ParagraphMerger import ParagraphMerger
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
 from .PageBreakInserter import PageBreakInserter
+from .PageBreakSeen import PageBreakSeen
 from .SectionDropper import SectionDropper
 from .FontBlockMarker import FontBlockMarker
 from .PageFontRegistry import PageFontRegistry
@@ -76,6 +77,11 @@ class DocumentBuilder(TextSanitizer, ABC):
             reading_order_rule=structural_info.rule_if_holds("ReadingOrderIsLineOrder"),
             diagnostics=self._diagnostics,
         )
+
+    def page_breaks_seen(self) -> list[PageBreakSeen]:
+        """The page breaks where the typographic rules were asked whether a page
+        continues the paragraph of the page before (once the document is built)."""
+        return self._paragraph_merger.page_breaks_seen
 
     def build_document(self) -> None:
         """Build the Document object out of converter extracted chapters."""

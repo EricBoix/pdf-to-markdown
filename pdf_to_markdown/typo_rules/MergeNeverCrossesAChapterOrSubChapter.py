@@ -16,6 +16,8 @@ class MergeNeverCrossesAChapterOrSubChapter(TypoRule):
     that the typographic rules asked for and that this rule refused.
     """
 
+    configurable = False
+
     def page_break_crosses_a_chapter(self, next_page_opens_a_chapter: bool) -> bool:
         """Whether the page break before a page is a chapter boundary."""
         return next_page_opens_a_chapter

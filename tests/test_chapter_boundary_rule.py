@@ -77,3 +77,7 @@ class TestMergerUsesTheRule:
         assert "MergeNeverCrossesAChapterOrSubChapter forbids" in caplog.text
         assert "not siblings" in caplog.text
         assert [sentence.text for sentence in ending.get_sentences()] == ["It is"]
+
+
+def test_the_rule_is_implicit_a_document_never_declares_it():
+    assert MergeNeverCrossesAChapterOrSubChapter.configurable is False

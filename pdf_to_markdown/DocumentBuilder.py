@@ -64,7 +64,7 @@ class DocumentBuilder(TextSanitizer, ABC):
             structural_info, self._page_fonts, diagnostics=self._diagnostics
         )
         self._paragraph_merger = ParagraphMerger(
-            structural_info, diagnostics=self._diagnostics
+            structural_info, self._page_fonts, diagnostics=self._diagnostics
         )
         self._section_dropper = SectionDropper(
             structural_info, diagnostics=self._diagnostics

@@ -98,6 +98,10 @@ class StructuralInfoBase(ABC):
     # HeadingEndingAPageIsSetInAHeadingFont looks for at the end of a page.
     heading_fonts: frozenset[tuple[str, int]] = frozenset()
 
+    # The sizes (rounded) in which the book sets its footnote references, that the
+    # rule FootnoteReferenceIsSetInASmallerSize looks for at the end of a page.
+    footnote_reference_sizes: frozenset[int] = frozenset()
+
     # The language of the book, as NLTK names it: its sentences are cut by the
     # tokenizer of that language (rule SentencesEndWhereTheEnglishTokenizerSaysSo).
     language: str = "english"
@@ -260,6 +264,7 @@ class StructuralInfoBase(ABC):
             self.diacritic_foldings,
             self.caption_maximum_lines,
             self.heading_fonts,
+            self.footnote_reference_sizes,
             self.language,
             self.book_rules,
         )

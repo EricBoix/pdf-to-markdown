@@ -8,6 +8,7 @@ from .BlockquoteRepeatingParagraphIsDropped import BlockquoteRepeatingParagraphI
 from .BoxIsATitledBlockInACaptionFont import BoxIsATitledBlockInACaptionFont
 from .CaptionIsSetInACaptionFont import CaptionIsSetInACaptionFont
 from .DiacriticsFoldToBaseLetters import DiacriticsFoldToBaseLetters
+from .FootnoteReferenceIsSetInASmallerSize import FootnoteReferenceIsSetInASmallerSize
 from .HeadingEndingAPageIsSetInAHeadingFont import (
     HeadingEndingAPageIsSetInAHeadingFont,
 )
@@ -70,6 +71,7 @@ class TypoRuleRegister:
         diacritic_foldings: Mapping[str, str] | None = None,
         caption_maximum_lines: int = 9,
         heading_fonts: frozenset[tuple[str, int]] = frozenset(),
+        footnote_reference_sizes: frozenset[int] = frozenset(),
         language: str = "english",
         book_rules: Iterable[TypoRule] = (),
     ) -> "TypoRuleRegister":
@@ -81,7 +83,8 @@ class TypoRuleRegister:
         declares (None: the default ones). A block of more lines than
         caption_maximum_lines, set in a caption font, is no caption (see
         BoxIsATitledBlockInACaptionFont). The heading_fonts are those of the rule
-        HeadingEndingAPageIsSetInAHeadingFont. The sentences are cut by the
+        HeadingEndingAPageIsSetInAHeadingFont, the footnote_reference_sizes those of
+        the rule FootnoteReferenceIsSetInASmallerSize. The sentences are cut by the
         tokenizer of the language (see SentencesEndWhereTheEnglishTokenizerSaysSo).
 
         The book_rules are the rules that a book brings (see
@@ -99,6 +102,7 @@ class TypoRuleRegister:
                 CaptionIsSetInACaptionFont(),
                 BoxIsATitledBlockInACaptionFont(caption_maximum_lines),
                 HeadingEndingAPageIsSetInAHeadingFont(heading_fonts),
+                FootnoteReferenceIsSetInASmallerSize(footnote_reference_sizes),
                 LayoutTextCarriesIndentationAndColumns(),
                 IllustrationRepeatingBodyIsDropped(),
                 RunningHeaderIsRemovedByPattern(),

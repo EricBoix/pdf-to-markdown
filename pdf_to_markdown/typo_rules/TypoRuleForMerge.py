@@ -18,11 +18,10 @@ class TypoRuleForMerge(TypoRule):
     """
 
     # A sentence is complete when it ends with a terminal punctuation mark,
-    # possibly followed by closing quotes or brackets and by a footnote number
-    # (as in "...in the same system.11"). The trailing footnote number is fixed
-    # here: it is not a configurable rule (see docs/rules_possible.md,
-    # DigitsAfterPunctuationAreFootnotes).
-    TERMINAL_PUNCTUATION: ClassVar[re.Pattern] = re.compile(r"[.!?…][\"'”’)\]]*\d*$")
+    # possibly followed by closing quotes or brackets. A footnote number ending
+    # the last sentence of a page ("...in the same system.11") is taken away
+    # before the rules are asked (rule FootnoteReferenceIsSetInASmallerSize).
+    TERMINAL_PUNCTUATION: ClassVar[re.Pattern] = re.compile(r"[.!?…][\"'”’)\]]*$")
 
     @classmethod
     def ends_with_terminal_punctuation(cls, sentence: Sentence) -> bool:

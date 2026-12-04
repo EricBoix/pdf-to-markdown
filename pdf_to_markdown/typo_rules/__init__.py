@@ -5,6 +5,7 @@ from .BlockquoteRepeatingParagraphIsDropped import BlockquoteRepeatingParagraphI
 from .BoxIsATitledBlockInACaptionFont import BoxIsATitledBlockInACaptionFont
 from .CaptionIsSetInACaptionFont import CaptionIsSetInACaptionFont
 from .DiacriticsFoldToBaseLetters import DiacriticsFoldToBaseLetters
+from .FootnoteReferenceIsSetInASmallerSize import FootnoteReferenceIsSetInASmallerSize
 from .HeadingEndingAPageIsSetInAHeadingFont import (
     HeadingEndingAPageIsSetInAHeadingFont,
 )

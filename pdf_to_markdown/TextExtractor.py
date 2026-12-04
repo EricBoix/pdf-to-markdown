@@ -56,6 +56,8 @@ class TextExtractor:
             is not None
             or structural_info.rule_if_holds("HeadingEndingAPageIsSetInAHeadingFont")
             is not None
+            or structural_info.rule_if_holds("FootnoteReferenceIsSetInASmallerSize")
+            is not None
         )
         # For each page, the number of whitespaces that were removed from the
         # indentation of its first line (see ExtractedPage).

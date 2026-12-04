@@ -8,6 +8,7 @@ from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
 from .Model import Sentence
 from .PageBreakSeen import PageBreakSeen
+from .PageFontRegistry import PageFontRegistry
 from .typo_rules import TypoRuleForMerge, TypoRuleVerdict
 
 
@@ -30,9 +31,13 @@ class ParagraphMerger:
     """
 
     def __init__(
-        self, structural_info, diagnostics: DiagnosticsReporter | None = None
+        self,
+        structural_info,
+        page_fonts: PageFontRegistry | None = None,
+        diagnostics: DiagnosticsReporter | None = None,
     ) -> None:
         self.structural_info = structural_info
+        self._page_fonts = page_fonts if page_fonts is not None else PageFontRegistry()
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         # The rules come from the rule register of the structural information
         self._chapter_rule = structural_info.rule_register.get(
@@ -41,12 +46,40 @@ class ParagraphMerger:
         self._text_flow_rule = structural_info.rule_register.get(
             "TableOrHeadingBetweenInterruptsTheTextFlow"
         )
+        self._footnote_rule = structural_info.rule_if_holds(
+            "FootnoteReferenceIsSetInASmallerSize"
+        )
+        if (
+            self._footnote_rule is not None
+            and not self._footnote_rule.footnote_reference_sizes
+        ):
+            # Rule FootnoteReferenceIsSetInASmallerSize (its trap), see
+            # docs/rules_configurable.md
+            self._diagnostics.warn(
+                "The rule FootnoteReferenceIsSetInASmallerSize holds but the "
+                "structural information declares no size (footnote_reference_sizes): "
+                "it finds no footnote reference."
+            )
         self._merge_rules: list[TypoRuleForMerge] = (
             structural_info.rule_register.merge_rules()
         )
         # The page breaks of running text that the typographic rules were asked
         # about (whatever the document declares): what a rule is evaluated on
         self.page_breaks_seen: list[PageBreakSeen] = []
+
+    def _without_footnote_reference(self, head: Sentence, page_number: int) -> Sentence:
+        """The last sentence of a page, less the footnote reference that ends the
+        page (rule FootnoteReferenceIsSetInASmallerSize, see
+        docs/rules_configurable.md). The reference stays in the sentence of the
+        document: this is the copy that the rules are asked about."""
+        if self._footnote_rule is None:
+            return head
+        text = self._footnote_rule.without_the_reference(
+            head.text,
+            self._page_fonts.get(page_number),
+            self._page_fonts.get_sizes(page_number),
+        )
+        return Sentence(text, head.page_layout)
 
     def _continues(self, head: Sentence, tail: Sentence) -> bool:
         """Whether the tail (the first sentence of a page) continues the head (the
@@ -216,16 +249,13 @@ class ParagraphMerger:
             # parents are.
             if not ill_starting_paragraph.get_sentences():
                 continue
-            self.page_breaks_seen.append(
-                PageBreakSeen.of(
-                    ill_ending_paragraph.get_sentences()[-1],
-                    ill_starting_paragraph.get_sentences()[0],
-                )
+            head = self._without_footnote_reference(
+                ill_ending_paragraph.get_sentences()[-1], page_number
             )
-            if not self._continues(
-                ill_ending_paragraph.get_sentences()[-1],
-                ill_starting_paragraph.get_sentences()[0],
-            ):
+            self.page_breaks_seen.append(
+                PageBreakSeen.of(head, ill_starting_paragraph.get_sentences()[0])
+            )
+            if not self._continues(head, ill_starting_paragraph.get_sentences()[0]):
                 continue
             # The item of a numbered list (e.g. an endnote) starting a page
             # is not the end of the paragraph above, even when the sentence
@@ -367,7 +397,9 @@ class ParagraphMerger:
                 "\u2022"
             )
             if not starts_with_a_bullet and not self._continues(
-                ending_element.get_sentences()[-1],
+                self._without_footnote_reference(
+                    ending_element.get_sentences()[-1], page_number
+                ),
                 starting_element.get_sentences()[0],
             ):
                 continue
@@ -414,7 +446,9 @@ class ParagraphMerger:
             # A tail that does not continue the head means two distinct
             # blockquotes.
             if not self._continues(
-                ending_element.get_sentences()[-1],
+                self._without_footnote_reference(
+                    ending_element.get_sentences()[-1], page_number
+                ),
                 starting_element.get_sentences()[0],
             ):
                 continue

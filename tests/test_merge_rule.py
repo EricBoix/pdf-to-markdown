@@ -55,7 +55,6 @@ class TestContinues:
             # Terminal punctuation variants of a complete head: an uppercase tail
             # starts a new paragraph
             ("It ends.", "Next starts.", False),
-            ("It ends.11", "Next starts.", False),
             ("It ends!", "Next starts.", False),
             ("Does it end?", "Next starts.", False),
             ('He said "it ends."', "Next starts.", False),
@@ -104,7 +103,7 @@ class TestMergeRulesVerdicts:
             is TypoRuleVerdict.CONTINUES
         )
         assert (
-            rule.verdict(_sentence("It ends.12"), _sentence("and on."))
+            rule.verdict(_sentence("It ends."), _sentence("and on."))
             is TypoRuleVerdict.NO_OPINION
         )
 
@@ -182,16 +181,6 @@ def _merge(head_text, tail_text):
 
 
 class TestParagraphsAcrossAPageBreak:
-    def test_a_footnote_number_after_the_punctuation_does_not_make_the_head_incomplete(
-        self,
-    ):
-        # Regression: "...colored marks.2" then an indented paragraph starting
-        # with an uppercase letter is a new paragraph, not a continuation.
-        sublevels = _merge(
-            "It is shown with colored marks.2", "While this model differs."
-        )
-        assert len(sublevels) == 2
-
     def test_a_sentence_cut_by_the_page_break_is_reconstituted(self):
         sublevels = _merge("The mind settles into", "a deep peace.")
         assert len(sublevels) == 1

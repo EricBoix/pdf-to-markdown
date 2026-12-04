@@ -94,10 +94,9 @@ Digits right after sentence punctuation are footnote numbers (as in
 "...in the same system.11").
 
 - **Status:** documentation only, not a class and not declarable. The converter
-  does tolerate such digits after the terminal punctuation of the last sentence
-  of a page (see `TypoRuleForMerge.TERMINAL_PUNCTUATION`), for every book: it is
-  fixed there, not configured. Promoting this rule to a class moves that
-  tolerance out of the merge rules; that is left to another plan.
+  no longer tolerates such digits after the terminal punctuation of the last
+  sentence of a page: the size of the number tells a footnote reference
+  (`FootnoteReferenceIsSetInASmallerSize`).
 - **Followed:** in one of the books converted so far, 239 spans are footnote
   references: superscript, smaller than the text (size 10.8 against 14.4) and
   coloured. 160 follow `. ! ?`.
@@ -115,12 +114,36 @@ Digits right after sentence punctuation are footnote numbers (as in
 The font size, the superscript flag and the colour of a span identify a
 footnote reference, whatever the characters around it.
 
-- **Status:** not used by the code. The text extractor reads the layout text of
-  pypdf and discards size, flags and colour before any decision is made.
+- **Status:** used for the last sentence of a page, by
+  `FootnoteReferenceIsSetInASmallerSize`. The text extractor reads the layout
+  text of pypdf and discards size, flags and colour before any decision is made:
+  only the size is kept, with the fonts of the fragments.
 - **Available:** in the book of the 239 spans above.
 - **Absent after sentence punctuation:** in the two other books.
-- **Spike before any use:** carry the spans through the existing extractor, or
-  change the extraction path.
+- **Spike (done):** the visitor that `TextExtractor._keep_fonts` already passes
+  to pypdf gives the size of each span (the font size times the scale of the
+  text matrix and of the current matrix), so the extraction path need not
+  change. Digit-only spans smaller than 85% of the body size of their page, with
+  text before them, counted on the three books converted so far:
+  - first book: 239 spans (size 10.8 against 14.4, a ratio of 0.75), the same
+    239 as above. By what precedes them: 160 sentence punctuation, 23 other
+    punctuation, 20 closing quote or bracket, 34 letter, 2 digit (a source
+    reference in the notes at the end of the book, size 12, not a footnote
+    reference);
+  - second book: 111 spans (9 against 11.5, a ratio of 0.8), none of them a
+    footnote reference: the page numbers of the table of contents and of the
+    running header, after a letter, a bar or a question mark;
+  - third book: none.
+- **Size is not enough:** the table of contents of the second book is as small
+  as the footnote references of the first. The superscript flag is not
+  available: in the first book all 239 spans stand on the baseline of the text
+  before them in the text matrix that pypdf reports (the rise operator is not
+  applied), and the colour is not given to the visitor. A size rule needs the
+  structural information to name the size (as `heading_fonts` does), or a
+  position of the span in the text of the page.
+- **Done:** the rule `FootnoteReferenceIsSetInASmallerSize` (see
+  [rules_configurable.md](rules_configurable.md)) replaces the digit tolerance of
+  `TypoRuleForMerge.TERMINAL_PUNCTUATION`. The references stay in the text.
 
 ## Found by reading the converter
 

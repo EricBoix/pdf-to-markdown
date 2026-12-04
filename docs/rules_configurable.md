@@ -229,6 +229,34 @@ rule may drop or condense, and for the time being it is read like any paragraph.
 - **Trap:** each box found is reported with its page and what made it a box
   (debug), to be compared with the pages.
 
+## FootnoteReferenceIsSetInASmallerSize
+
+The number that ends the last sentence of a page is a footnote reference, not
+part of the sentence, when it is set in a size that the book reserves for such
+references. A
+reference hides the end of the sentence from the rules that decide whether the
+next page continues it ("years,2" does not end with a comma; "costs 3.5" ends
+with a digit that belongs to the sentence). The reference stays in the text: the
+merge rules are asked about the sentence without it.
+
+- **Declaration:** the rule in `valid_rules`, and the class attribute
+  `footnote_reference_sizes` of the structural information: the set of the sizes
+  (rounded) of the references of the book.
+- **Boundary:** only the last sentence of a page is looked at, and only when it
+  ends with digits that the page holds as a fragment of digits alone, in a
+  declared size, right after the text of the sentence (a pull quote or a box may
+  end the page after it). The superscript flag and the colour of a span are not
+  available from the extractor, and a size alone would take for references the
+  small page numbers of a table of contents: a book declares the rule only where
+  the sizes are those of its footnotes.
+- **Code:** `typo_rules/FootnoteReferenceIsSetInASmallerSize.py`; the sizes of the
+  fragments are kept with their fonts (`PageFontRegistry`); action site
+  `ParagraphMerger`, which hands the rules a copy of the last sentence of the
+  page without its reference. It replaces the digits that
+  `TypoRuleForMerge.TERMINAL_PUNCTUATION` used to accept after the punctuation,
+  for every book.
+- **Trap:** a rule that holds without any declared size.
+
 ## HeadingEndingAPageIsSetInAHeadingFont
 
 A line that ends a page is a heading when it is set in a font and a size that

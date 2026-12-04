@@ -9,7 +9,7 @@ from pdf_to_markdown import (
     ParagraphMerger,
     Sentence,
     StructuralInfoBase,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
 )
 
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
@@ -42,7 +42,7 @@ class _StructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
 
 
 def _merge(structural_info, page_numbers, *paragraphs):
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     for page_number in page_numbers:
         chapter.add_page(
             ExtractedPage(page_number, PageLayout(page_number + 1, page_number), None)
@@ -108,7 +108,7 @@ def test_blockquote_is_merged_across_a_skipped_page():
 
 
 def _merge_captions(structural_info, page_numbers, *paragraphs):
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     for page_number in page_numbers:
         chapter.add_page(
             ExtractedPage(page_number, PageLayout(page_number + 1, page_number), None)

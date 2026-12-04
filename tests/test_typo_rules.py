@@ -11,7 +11,7 @@ from pdf_to_markdown import (
     TypoRuleStatus,
 )
 from pdf_to_markdown.typo_rules import (
-    HeadingIsOnItsPrintedPage,
+    LevelIsOnItsPrintedPage,
     LowercaseTailContinues,
     UnpunctuatedHeadContinues,
 )
@@ -91,7 +91,7 @@ class TestRuleStatus:
         assert not structural_info.rule_holds("LowercaseTailContinues")
 
     def test_an_implicit_rule_always_holds(self):
-        assert _structural_info().rule_holds(HeadingIsOnItsPrintedPage.name)
+        assert _structural_info().rule_holds(LevelIsOnItsPrintedPage.name)
 
     def test_the_status_of_an_unknown_rule_name_raises(self):
         with pytest.raises(ConverterError, match="Unknown typographic rule"):
@@ -110,4 +110,4 @@ class TestRuleStatus:
 
     def test_declaring_an_implicit_rule_raises(self):
         with pytest.raises(ConverterError, match="implicit"):
-            _structural_info(valid_rules={HeadingIsOnItsPrintedPage.name})
+            _structural_info(valid_rules={LevelIsOnItsPrintedPage.name})

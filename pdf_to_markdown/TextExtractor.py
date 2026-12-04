@@ -54,7 +54,7 @@ class TextExtractor:
             structural_info.rule_if_holds("CaptionIsSetInACaptionFont") is not None
             or structural_info.rule_if_holds("BoxIsATitledBlockInACaptionFont")
             is not None
-            or structural_info.rule_if_holds("HeadingEndingAPageIsSetInAHeadingFont")
+            or structural_info.rule_if_holds("TitleEndingAPageIsSetInATitleFont")
             is not None
             or structural_info.rule_if_holds("FootnoteReferenceIsSetInASmallerSize")
             is not None
@@ -147,7 +147,7 @@ class TextExtractor:
                     )
                 text = self._spaced_ellipsis_rule.normalize(text)
             # Rules CaptionIsSetInACaptionFont, BoxIsATitledBlockInACaptionFont
-            # and HeadingEndingAPageIsSetInAHeadingFont, see
+            # and TitleEndingAPageIsSetInATitleFont, see
             # docs/rules_configurable.md
             if self._fonts_are_needed:
                 self._keep_fonts(page_number, original_page)

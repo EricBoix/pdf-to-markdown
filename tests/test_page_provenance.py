@@ -14,7 +14,7 @@ from pdf_to_markdown import (
     ParagraphMerger,
     Sentence,
     StructuralInfoBase,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
 )
 
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
@@ -45,7 +45,7 @@ class _StructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
 def _merge_paragraphs(structural_info, pages, *paragraphs):
     """The paragraphs merged across the page breaks of the given pages, each
     page being a (reader_page_number, page_number) pair."""
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     for reader_page_number, page_number in pages:
         chapter.add_page(
             ExtractedPage(

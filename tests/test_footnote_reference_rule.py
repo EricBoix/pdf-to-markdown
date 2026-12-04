@@ -12,7 +12,7 @@ from pdf_to_markdown import (
     ParagraphMerger,
     Sentence,
     StructuralInfoBase,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
 )
 from pdf_to_markdown.typo_rules import FootnoteReferenceIsSetInASmallerSize
 
@@ -51,7 +51,7 @@ def _page_fonts(
 
 
 def _merge(head_text, tail_text, page_fonts, structural_info_class=_StructuralInfo):
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     for page_number in (1, 2):
         chapter.add_page(
             ExtractedPage(page_number, PageLayout(page_number + 1, page_number), None)

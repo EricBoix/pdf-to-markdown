@@ -12,7 +12,7 @@ from pdf_to_markdown import (
     ParagraphMerger,
     Sentence,
     StructuralInfoBase,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
 )
 from pdf_to_markdown.typo_rules import (
     CompleteHeadUppercaseTailStartsParagraph,
@@ -167,7 +167,7 @@ def _paragraph(page_number, *sentence_texts):
 
 
 def _merge(head_text, tail_text):
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     for page_number in (1, 2):
         chapter.add_page(
             ExtractedPage(page_number, PageLayout(page_number + 1, page_number), None)

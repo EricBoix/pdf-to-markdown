@@ -9,10 +9,10 @@ from .BoxIsATitledBlockInACaptionFont import BoxIsATitledBlockInACaptionFont
 from .CaptionIsSetInACaptionFont import CaptionIsSetInACaptionFont
 from .DiacriticsFoldToBaseLetters import DiacriticsFoldToBaseLetters
 from .FootnoteReferenceIsSetInASmallerSize import FootnoteReferenceIsSetInASmallerSize
-from .HeadingEndingAPageIsSetInAHeadingFont import (
-    HeadingEndingAPageIsSetInAHeadingFont,
+from .TitleEndingAPageIsSetInATitleFont import (
+    TitleEndingAPageIsSetInATitleFont,
 )
-from .HeadingIsOnItsPrintedPage import HeadingIsOnItsPrintedPage
+from .LevelIsOnItsPrintedPage import LevelIsOnItsPrintedPage
 from .IllustrationRepeatingBodyIsDropped import IllustrationRepeatingBodyIsDropped
 from .KeyPointIsAPullQuote import KeyPointIsAPullQuote
 from .LayoutTextCarriesIndentationAndColumns import (
@@ -32,8 +32,8 @@ from .SentencesEndWhereTheEnglishTokenizerSaysSo import (
 )
 from .SmileyGlyphsFoldToAnEmoticon import SmileyGlyphsFoldToAnEmoticon
 from .SpacedEllipsisIsAnEllipsis import SpacedEllipsisIsAnEllipsis
-from .TableOrHeadingBetweenInterruptsTheTextFlow import (
-    TableOrHeadingBetweenInterruptsTheTextFlow,
+from .TableBetweenInterruptsTheTextFlow import (
+    TableBetweenInterruptsTheTextFlow,
 )
 from .TableRowCutHasEmptyCellAndLowercaseStart import (
     TableRowCutHasEmptyCellAndLowercaseStart,
@@ -70,7 +70,7 @@ class TypoRuleRegister:
         cls,
         diacritic_foldings: Mapping[str, str] | None = None,
         caption_maximum_lines: int = 9,
-        heading_fonts: frozenset[tuple[str, int]] = frozenset(),
+        title_fonts: frozenset[tuple[str, int]] = frozenset(),
         footnote_reference_sizes: frozenset[int] = frozenset(),
         language: str = "english",
         book_rules: Iterable[TypoRule] = (),
@@ -82,8 +82,8 @@ class TypoRuleRegister:
         The diacritics that DiacriticsFoldToBaseLetters folds are those a document
         declares (None: the default ones). A block of more lines than
         caption_maximum_lines, set in a caption font, is no caption (see
-        BoxIsATitledBlockInACaptionFont). The heading_fonts are those of the rule
-        HeadingEndingAPageIsSetInAHeadingFont, the footnote_reference_sizes those of
+        BoxIsATitledBlockInACaptionFont). The title_fonts are those of the rule
+        TitleEndingAPageIsSetInATitleFont, the footnote_reference_sizes those of
         the rule FootnoteReferenceIsSetInASmallerSize. The sentences are cut by the
         tokenizer of the language (see SentencesEndWhereTheEnglishTokenizerSaysSo).
 
@@ -101,7 +101,7 @@ class TypoRuleRegister:
                 SmileyGlyphsFoldToAnEmoticon(),
                 CaptionIsSetInACaptionFont(),
                 BoxIsATitledBlockInACaptionFont(caption_maximum_lines),
-                HeadingEndingAPageIsSetInAHeadingFont(heading_fonts),
+                TitleEndingAPageIsSetInATitleFont(title_fonts),
                 FootnoteReferenceIsSetInASmallerSize(footnote_reference_sizes),
                 LayoutTextCarriesIndentationAndColumns(),
                 IllustrationRepeatingBodyIsDropped(),
@@ -111,10 +111,10 @@ class TypoRuleRegister:
                 NumberedItemStartingAPageIsNotAContinuation(),
                 TableRowCutHasEmptyCellAndLowercaseStart(),
                 MergeNeverCrossesAChapterOrSubChapter(),
-                TableOrHeadingBetweenInterruptsTheTextFlow(),
+                TableBetweenInterruptsTheTextFlow(),
                 UppercaseNameSplitAcrossLinesIsOneWord(),
                 SentencesEndWhereTheEnglishTokenizerSaysSo(language),
-                HeadingIsOnItsPrintedPage(),
+                LevelIsOnItsPrintedPage(),
                 TableRowIsOnItsPrintedPage(),
             ]
         )

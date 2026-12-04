@@ -1,9 +1,9 @@
-from ..Model import Heading, Paragraph, Table, TopLevelChapter
+from ..Model import Paragraph, Table, TopLevelChapter
 from .TypoRule import TypoRule
 
 
-class TableOrHeadingBetweenInterruptsTheTextFlow(TypoRule):
-    """A table or a heading standing between two paragraphs interrupts the text
+class TableBetweenInterruptsTheTextFlow(TypoRule):
+    """A table standing between two paragraphs interrupts the text
     flow: the two paragraphs are not merged, whatever the page break between them
     looks like (a sentence announcing a table, "... align:", is not continued by
     the paragraph that comments it).
@@ -23,14 +23,13 @@ class TableOrHeadingBetweenInterruptsTheTextFlow(TypoRule):
         ending_paragraph: Paragraph,
         starting_paragraph: Paragraph,
     ) -> bool:
-        """Whether a table (or a heading) comes in between two paragraphs (in
-        reading order)."""
+        """Whether a table comes in between two paragraphs (in reading order)."""
         ending_paragraph_seen = False
         for leaf in top_level_chapter.leaves_in_reading_order():
             if leaf is starting_paragraph:
                 return False
             if leaf is ending_paragraph:
                 ending_paragraph_seen = True
-            elif ending_paragraph_seen and isinstance(leaf, (Table, Heading)):
+            elif ending_paragraph_seen and isinstance(leaf, Table):
                 return True
         return False

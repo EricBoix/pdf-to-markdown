@@ -13,7 +13,7 @@ from pdf_to_markdown import (
     PageLayout,
     Paragraph,
     Sentence,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
 )
 
 
@@ -56,7 +56,7 @@ class TestSentence:
 class TestDocumentHierarchicalLevel:
     def _chapter_with_doc(self):
         doc = Document("Test")
-        chapter = TopLevelChapterOfParagraphs("Chapter")
+        chapter = TopLevelChapter("Chapter")
         doc.add_chapter(chapter)
         return chapter
 

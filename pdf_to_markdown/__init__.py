@@ -10,13 +10,10 @@ from .Model import (
     BoxParagraph,
     CaptionParagraph,
     Table,
-    Heading,
     PageBreak,
-    TopLevelChapterOfParagraphs,
-    SubChapterOfParagraphs,
-    SuperChapter,
+    TopLevelChapter,
+    MesoChapter,
     DocumentHierarchicalRoot,
-    DocumentWithSubChapters,
     Document,
     PublicationInfo,
 )
@@ -63,7 +60,7 @@ from .TableExtractor import TableExtractor
 from .TableLayoutParser import TableLayoutParser
 from .BoxPlaceholder import BoxPlaceholder
 from .CaptionPlaceholder import CaptionPlaceholder
-from .HeadingPlaceholder import HeadingPlaceholder
+from .TitlePlaceholder import TitlePlaceholder
 from .FontBlockFinder import FontBlock, FontBlockFinder
 from .FontBlockMarker import FontBlockMarker
 from .PageFontRegistry import PageFontRegistry

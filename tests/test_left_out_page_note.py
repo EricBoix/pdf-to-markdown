@@ -13,7 +13,7 @@ from pdf_to_markdown import (
     PageMarker,
     Paragraph,
     Sentence,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
 )
 from pdf_to_markdown.Model import DocumentHierarchicalLevel
 
@@ -32,7 +32,7 @@ def _paragraph(*sentences):
 
 
 def _lines(leaves, left_out_pages, page_markers=True, diagnostics=None):
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     chapter.page_layout = PAGE_IV
     for leaf in leaves:
         chapter.add_sublevel(leaf)
@@ -97,7 +97,7 @@ class TestInserter:
         assert not any("<!--" in line for line in lines)
 
     def test_the_pages_of_the_notes_come_in_the_order_of_the_pages(self):
-        chapter = TopLevelChapterOfParagraphs("Chapter")
+        chapter = TopLevelChapter("Chapter")
         chapter.page_layout = PAGE_IV
         chapter.add_sublevel(_paragraph(("First.", PAGE_IV)))
         chapter.add_sublevel(_paragraph(("Last.", PageLayout(9, 8))))

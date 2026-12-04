@@ -9,23 +9,25 @@ The rules that depend on the book are in
 [rules_configurable.md](rules_configurable.md) and
 [rules_possible.md](rules_possible.md).
 
-## HeadingIsOnItsPrintedPage
+## LevelIsOnItsPrintedPage
 
-A heading belongs to the page where the PDF prints it, never to the page of its
-body. A reader who cites a heading must land on its exact page.
+A level (a chapter, a sub-chapter, a section...) belongs to the page where the
+PDF prints its name, never to the page of its body. A reader who cites a level
+must land on its exact page.
 
 - **Met by the code:** yes. When the name of a level is the last line of a page,
   the level breaker carries it over to the next page to break the text it names
-  (`LevelBreaker.break_into_sublevels`); the level is then given the page where
-  its name is printed, and its text keeps the page it is printed on. A
-  `Heading` (a sub-title that no level stands for) is created with the page of
-  the text it was cut from, which is the page where it is printed.
+  (`LevelBreaker.break_into_sublevels`, at every depth of the hierarchy of the
+  book: a level that is not the top one hands the name back to the level that
+  holds it, which prepends it to the text of the next page); the level is then
+  given the page where its name is printed, and its text keeps the page it is
+  printed on.
 - **Action site:** `LevelBreaker.break_into_sublevels` asks the rule
-  (`HeadingIsOnItsPrintedPage.page_of_level`) for the page of the level; the rule
+  (`LevelIsOnItsPrintedPage.page_of_level`) for the page of the level; the rule
   comes from the rule register of the structural information.
-- **Trap:** `HeadingIsOnItsPrintedPage.contradicted_by` warns when the level is
+- **Trap:** `LevelIsOnItsPrintedPage.contradicted_by` warns when the level is
   not on the page of its name. It runs where the rule acts: it cannot see a
-  heading that other code put on a wrong page (only the oracle can, partially).
+  level that other code put on a wrong page (only the oracle can, partially).
 
 ## TableRowIsOnItsPrintedPage
 
@@ -53,13 +55,13 @@ page break before it looks like.
   `MergeNeverCrossesAChapterOrSubChapter`.
 - **Trap:** the second site reports a merge that the typographic rules asked for
   and that this rule refused (a warning naming both pages).
-- **Not part of it:** a table or a heading standing between two paragraphs of
+- **Not part of it:** a table standing between two paragraphs of
   the same level also prevents the merge: see
-  `TableOrHeadingBetweenInterruptsTheTextFlow`.
+  `TableBetweenInterruptsTheTextFlow`.
 
-## TableOrHeadingBetweenInterruptsTheTextFlow
+## TableBetweenInterruptsTheTextFlow
 
-When a table or a heading comes between the last paragraph of a page and the
+When a table comes between the last paragraph of a page and the
 first of the next one, the two paragraphs are not merged: a sentence announcing
 a table ("... align:") is not continued by the paragraph that comments it.
 
@@ -78,8 +80,8 @@ not glued to the word above it.
 
 - **Met by the code:** yes. None of the three books converted so far holds such
   a name: the rule is kept as a fact of the extractor and watched by its trap.
-- **Action sites:** `LevelBreaker` (the names of the sub-levels and the
-  headings) and `DocumentBreaker` (the names of the chapters), through
+- **Action sites:** `LevelBreaker` (the names of the sub-levels) and
+  `DocumentBreaker` (the names of the chapters), through
   `TextSanitizer.normalize_chapter_name`, which asks the rule.
 - **Trap:** a glued word longer than 20 letters, which no word of a title is
   expected to be, is reported with the name it stands in: two words that stood on

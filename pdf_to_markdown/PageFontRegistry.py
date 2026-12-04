@@ -9,7 +9,7 @@ class PageFontRegistry:
     the TextExtractor keeps for each page the fragments of its text with the name
     of their font (the text itself is left as it is), and the FontBlockMarker
     reads them when the text of a page reaches the splitter of paragraphs, after
-    the chapters, the sub-chapters and the headings were found in it.
+    the chapters, the sub-chapters and the sections were found in it.
     """
 
     def __init__(self) -> None:

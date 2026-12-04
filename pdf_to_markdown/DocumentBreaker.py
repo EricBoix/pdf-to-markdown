@@ -121,10 +121,7 @@ class DocumentBreaker:
             extracted_page.text, key_point_pattern
         )
 
-    def break_document_into_chapters(
-        self,
-        ChapterDerived: type[TopLevelChapter] = None,
-    ) -> None:
+    def break_document_into_chapters(self) -> None:
         current_chapter = None
         # The page number of the page that opened the current chapter (the
         # page layout of a chapter is only known once its first page is added)
@@ -188,7 +185,10 @@ class DocumentBreaker:
                     self._name_rule,
                     self.structural_info.character_folding_rules(),
                 )
-                current_chapter = ChapterDerived(sanitized_new_chapter_name)
+                current_chapter = TopLevelChapter(
+                    sanitized_new_chapter_name,
+                    label=self.structural_info.level_names[0],
+                )
                 current_chapter_page_number = new_extracted_page.page_number
                 self.document.add_chapter(current_chapter)
                 # Remove chapter name from page text

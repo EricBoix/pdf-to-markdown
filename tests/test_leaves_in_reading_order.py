@@ -1,4 +1,4 @@
-"""leaves_in_reading_order: the paragraphs, tables and headings under a level."""
+"""leaves_in_reading_order: the paragraphs and tables under a level."""
 
 import pytest
 
@@ -6,16 +6,14 @@ from pdf_to_markdown import (
     BlockQuoteParagraph,
     ConverterError,
     ExtractedPage,
-    Heading,
     PageLayout,
     Paragraph,
     ParagraphMerger,
     Sentence,
     StructuralInfoBase,
-    SubChapterOfParagraphs,
-    SuperChapter,
+    MesoChapter,
     Table,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
 )
 
 
@@ -33,40 +31,32 @@ def _table():
     return Table(_layout(), "a table", None, False, [["cell"]])
 
 
-def _heading():
-    return Heading(_layout(), "A Title")
-
-
 def test_leaves_of_a_chapter_come_in_reading_order():
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     first = _paragraph()
     quote = _paragraph(BlockQuoteParagraph)
     table = _table()
-    heading = _heading()
     last = _paragraph()
-    for leaf in (first, quote, table, heading, last):
+    for leaf in (first, quote, table, last):
         chapter.add_sublevel(leaf)
     assert list(chapter.leaves_in_reading_order()) == [
         first,
         quote,
         table,
-        heading,
         last,
     ]
 
 
 def test_leaves_are_found_whatever_their_depth():
-    super_chapter = SuperChapter("Super chapter")
+    super_chapter = TopLevelChapter("Super chapter")
     direct = _paragraph()
-    first_sub_chapter = SubChapterOfParagraphs("First")
+    first_sub_chapter = MesoChapter("First")
     in_first = _paragraph()
     table = _table()
     first_sub_chapter.add_sublevel(in_first)
     first_sub_chapter.add_sublevel(table)
-    second_sub_chapter = SubChapterOfParagraphs("Second")
-    heading = _heading()
+    second_sub_chapter = MesoChapter("Second")
     quote = _paragraph(BlockQuoteParagraph)
-    second_sub_chapter.add_sublevel(heading)
     second_sub_chapter.add_sublevel(quote)
     for sublevel in (direct, first_sub_chapter, second_sub_chapter):
         super_chapter.add_sublevel(sublevel)
@@ -74,13 +64,12 @@ def test_leaves_are_found_whatever_their_depth():
         direct,
         in_first,
         table,
-        heading,
         quote,
     ]
 
 
 def test_a_paragraph_is_a_leaf_whose_sentences_are_not_visited():
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     chapter.add_sublevel(_paragraph())
     assert all(
         not isinstance(leaf, Sentence) for leaf in chapter.leaves_in_reading_order()
@@ -88,15 +77,15 @@ def test_a_paragraph_is_a_leaf_whose_sentences_are_not_visited():
 
 
 def test_level_without_sublevel_has_no_leaf():
-    assert list(SuperChapter("Empty").leaves_in_reading_order()) == []
-    sub_chapter_without_content = SubChapterOfParagraphs("Empty")
-    super_chapter = SuperChapter("Super chapter")
+    assert list(TopLevelChapter("Empty").leaves_in_reading_order()) == []
+    sub_chapter_without_content = MesoChapter("Empty")
+    super_chapter = TopLevelChapter("Super chapter")
     super_chapter.add_sublevel(sub_chapter_without_content)
     assert list(super_chapter.leaves_in_reading_order()) == []
 
 
 def test_something_else_than_a_level_or_a_leaf_is_reported():
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     chapter.add_sublevel(Sentence("Not expected here.", _layout()))
     with pytest.raises(ConverterError, match="Sentence found among the sublevels"):
         list(chapter.leaves_in_reading_order())
@@ -110,7 +99,7 @@ class _StructuralInfo(StructuralInfoBase):
 def test_chapter_without_content_is_left_alone_by_the_merger(caplog):
     # The walkers of the merger used to fail on a chapter that holds no
     # sublevel at all ('NoneType' object is not iterable).
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     for page_number in (1, 2):
         chapter.add_page(ExtractedPage(page_number, _layout(page_number), None))
     merger = ParagraphMerger(_StructuralInfo())

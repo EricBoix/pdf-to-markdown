@@ -27,7 +27,7 @@ from pdf_to_markdown import (
     TablePlaceholder,
     Part,
     PartKind,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
 )
 
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
@@ -382,7 +382,7 @@ class _MergerStructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
 
 class TestTableInterruptsTheTextFlow:
     def _chapter_with(self, *leaves):
-        chapter = TopLevelChapterOfParagraphs("Chapter")
+        chapter = TopLevelChapter("Chapter")
         for page_number in (1, 2):
             chapter.add_page(
                 ExtractedPage(page_number, PageLayout(page_number, page_number), None)

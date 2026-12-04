@@ -3,12 +3,10 @@ from .Errors import ConverterError
 from .RuleListing import RuleListing
 from .RuleRecommendation import RuleRecommendation
 from .Model import (
-    TopLevelChapterOfParagraphs,
-    SubChapterOfParagraphs,
-    SuperChapter,
+    TopLevelChapter,
+    MesoChapter,
     Paragraph,
     Table,
-    Heading,
 )
 
 # A set of debugging utilities.
@@ -112,56 +110,25 @@ class PrintDocument:
         print("############### DOCUMENT DOWN TO THE SENTENCES ###########")
         print("##########################################################")
         print("##########################################################\n")
-        for superchapter in self._document.get_chapters():
-            print("###################################################################")
-            print("################## Super Chapter name: ", superchapter.name)
-            print("###################################################################")
-            for sublevel in superchapter.get_sublevels():
-                if isinstance(
-                    sublevel, (TopLevelChapterOfParagraphs, SubChapterOfParagraphs)
-                ):
-                    self._print_chapter(sublevel)
-                elif isinstance(sublevel, (Paragraph, Table, Heading)):
-                    self._print_paragraph_and_sentences(sublevel)
+        for chapter in self._document.get_chapters():
+            self._print_chapter(chapter)
 
     def _print_chapter(self, chapter) -> None:
-        if isinstance(chapter, SuperChapter):
-            self._print_super_chapter(chapter)
-            return
-        if isinstance(chapter, (TopLevelChapterOfParagraphs, SubChapterOfParagraphs)):
-            self._print_chapter_of_paragraphs(chapter)
-
-    def _print_super_chapter(self, super_chapter) -> None:
-        if not isinstance(super_chapter, SuperChapter):
-            raise ConverterError(f"Chapter {super_chapter.name} is not a SuperChapter.")
+        """A chapter of any level: its name, then its sublevels (the chapters
+        recursively, the paragraphs with their sentences)."""
+        if not isinstance(chapter, (TopLevelChapter, MesoChapter)):
+            raise ConverterError(f"Chapter {chapter.name} is not a chapter.")
         print("###################################################################")
-        print("################## Super Chapter name: ", super_chapter.name)
+        print(f"################## {chapter.label} name: ", chapter.name)
         print("###################################################################")
-        for sublevel in super_chapter.get_sublevels():
-            if isinstance(
-                sublevel, (TopLevelChapterOfParagraphs, SubChapterOfParagraphs)
-            ):
-                self._print_chapter_of_paragraphs(sublevel)
+        for sublevel in chapter.get_sublevels():
+            if isinstance(sublevel, (TopLevelChapter, MesoChapter)):
+                self._print_chapter(sublevel)
                 continue
-            if isinstance(sublevel, (Paragraph, Table, Heading)):
+            if isinstance(sublevel, (Paragraph, Table)):
                 self._print_paragraph_and_sentences(sublevel)
                 continue
-            raise ConverterError(
-                f"Chapter {super_chapter.name} sublevel is of unknown type."
-            )
-
-    def _print_chapter_of_paragraphs(self, chapter) -> None:
-        if not isinstance(
-            chapter, (TopLevelChapterOfParagraphs, SubChapterOfParagraphs)
-        ):
-            raise ConverterError(
-                f"Chapter {chapter.name} is not a ChapterOfParagraphs."
-            )
-        print("###################################################################")
-        print("################## Chapter name: ", chapter.name)
-        print("###################################################################")
-        for paragraph in chapter.get_sublevels():
-            self._print_paragraph_and_sentences(paragraph)
+            raise ConverterError(f"Chapter {chapter.name} sublevel is of unknown type.")
 
     def _print_paragraph_and_sentences(self, paragraph) -> None:
         print("###", paragraph.get_document_reference_long())

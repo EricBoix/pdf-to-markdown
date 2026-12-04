@@ -27,6 +27,9 @@ from .TableRegistry import SpanningCellText
 
 # Type variable for sublevel types in DocumentHierarchicalLevel
 T = TypeVar("T", bound="DocumentHierarchicalLevel | None")
+# Type variable for the leaves that a DocumentHierarchicalLevel holds directly
+# (see ParagraphLeaf and ChapterLeaf)
+L = TypeVar("L")
 
 
 class Numbered:
@@ -97,10 +100,11 @@ class Sentence(Numbered, Parent):
         return f"Source document: {self.hierarchical_toplevel.get_title()}, Chapter: {owner_name}, paragraph number {paragraph_number}, sentence number {self._number} on page {page_reader}"
 
 
-class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
+class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
     """
     A chapter, a sub-chapter, a sub-sub-chapter, with an optional list of sublevels.
-    The type parameter T specifies the allowed sublevel type.
+    The type parameter T specifies the allowed sublevel type (a level) and the
+    type parameter L the leaves that this level holds directly.
     """
 
     # Trailing punctuation characters that markdownlint rule MD026 rejects in
@@ -125,7 +129,7 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
         # intermediate level titles (e.g. chapter title)
         self.text: str = None
         # The optional sub-hierarchical levels of this one
-        self.sublevels: list[T] | None = None
+        self.sublevels: list[T | L] | None = None
         # The page where this Hierarchical level is encountered within the
         # original document
         self.page_layout: PageLayout | None = None
@@ -136,13 +140,13 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
         # a text and a layout_page attribute.
         return [self]
 
-    def add_sublevel(self, sublevel: T) -> None:
+    def add_sublevel(self, sublevel: T | L) -> None:
         if not self.sublevels:
             self.sublevels = list()
         self.sublevels.append(sublevel)
         sublevel.set_owning_hierarchical_level(self)
 
-    def get_sublevel(self, index: int) -> T:
+    def get_sublevel(self, index: int) -> T | L:
         sublevels = self.get_sublevels()
         if not sublevels or index >= len(sublevels):
             raise ConverterError(
@@ -150,14 +154,14 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
             )
         return sublevels[index]
 
-    def get_last_sublevel(self) -> T | None:
+    def get_last_sublevel(self) -> T | L | None:
         sublevels = self.get_sublevels()
         if not sublevels:
             self._logger.warning("No sublevels found.")
             return None
         return sublevels[-1]
 
-    def remove_sublevel(self, sublevel: T) -> None:
+    def remove_sublevel(self, sublevel: T | L) -> None:
         """
         Remove a sublevel from this hierarchical level.
         """
@@ -166,7 +170,7 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
         else:
             raise ValueError("Sublevel not found.")
 
-    def get_sublevels(self) -> list[T] | None:
+    def get_sublevels(self) -> list[T | L] | None:
         """The elements of the document that this level holds (the page breaks,
         that are no element, are left aside; see get_sublevels_with_page_breaks).
         None when it has no sublevel at all."""
@@ -186,13 +190,13 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
         return self.sublevels
 
     def leaves_in_reading_order(self):
-        """The paragraphs (the blockquotes among them), tables, headings and
-        page breaks under this level, whatever their depth, in reading order.
+        """The paragraphs (the blockquotes among them), tables and page breaks
+        under this level, whatever their depth, in reading order.
 
         A level with no sublevel has no leaf.
         """
         for sublevel in self.get_sublevels_with_page_breaks() or []:
-            if isinstance(sublevel, (Paragraph, Table, Heading, PageBreak)):
+            if isinstance(sublevel, (Paragraph, Table, PageBreak)):
                 yield sublevel
             elif isinstance(sublevel, DocumentHierarchicalLevel):
                 yield from sublevel.leaves_in_reading_order()
@@ -200,7 +204,7 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
                 raise ConverterError(
                     f"{type(sublevel).__name__} found among the sublevels of "
                     f"{self.name!r}: expected a level or a leaf (a Paragraph, a "
-                    "Table, a Heading or a PageBreak)."
+                    "Table or a PageBreak)."
                 )
 
     def set_name(self, name: str) -> None:
@@ -249,7 +253,7 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
             + ")"
         )
 
-    def get_first_sublevel_of_given_page(self, page_number) -> T | None:
+    def get_first_sublevel_of_given_page(self, page_number) -> T | L | None:
         for sublevel in self.sublevels:
             if isinstance(sublevel, PageBreak):
                 continue
@@ -260,7 +264,7 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
         )
         return None
 
-    def get_last_sublevel_of_given_page(self, page_number) -> T | None:
+    def get_last_sublevel_of_given_page(self, page_number) -> T | L | None:
         sublevel_of_that_page = None
         for sublevel in self.sublevels:
             if isinstance(sublevel, PageBreak):
@@ -287,9 +291,9 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
                 # We should inquire further but we are probably in the case
                 # where:
                 #  - self and other are both paragraphs
-                #  - type(parent(self)) is a SuperChapter
-                #  - type(parent(other)) is a ChapterOfParagraph (that belongs
-                #    to the same SuperChapter)
+                #  - type(parent(self)) is a TopLevelChapter
+                #  - type(parent(other)) is a MesoChapter (that belongs
+                #    to the same TopLevelChapter)
                 # Although the paragraphs follow themselves, they do not share
                 # the same parent (but the same grand-parent).
                 self._logger.warning(
@@ -343,7 +347,7 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
         # (The page breaks are no sublevel of the document: get_sublevels leaves
         # them aside.)
         if self.get_sublevels() and not isinstance(
-            self.get_sublevels()[0], (Paragraph, Table, Heading)
+            self.get_sublevels()[0], (Paragraph, Table)
         ):
             # A sub header (unlike a paragraph) does not start with a blank
             # line of its own: provide the blank line separating the headers.
@@ -353,7 +357,18 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
             self.write_sublevels_to_markdown(
                 md_file, self.get_sublevels_with_page_breaks(), level + 1, page_markers
             )
-        md_file.new_line()
+        self._end_with_a_newline(md_file)
+
+    @staticmethod
+    def _end_with_a_newline(md_file: MdUtils) -> None:
+        """A level ends with a newline, but the text never ends with more than a
+        blank line: the levels that end together (the last section of the last
+        sub-chapter of a chapter) must not stack their newlines (markdownlint rule
+        MD012)."""
+        previous_text = md_file.file_data_text
+        trailing_newlines = len(previous_text) - len(previous_text.rstrip("\n"))
+        if trailing_newlines < 2:
+            md_file.new_line()
 
     @staticmethod
     def write_sublevels_to_markdown(
@@ -411,14 +426,16 @@ class DocumentHierarchicalLevel(ABC, Generic[T], Numbered, Parent):
             return sublevel.get_markdown_text()
         if isinstance(sublevel, Table):
             return NumberedListAnnotator.TABLE_SIBLING
-        # Any other sibling (e.g. a heading) ends the lists.
+        # Any other sibling (e.g. a sub-chapter) ends the lists.
         return None
 
 
-class Paragraph(DocumentHierarchicalLevel[Sentence]):
+class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
     """
     A list of sentences. Lowest level in the document hierarchy.
     Sentence is a leaf and not a DocumentHierarchicalLevel.
+    A paragraph holds no level (T is None) but leaves (see ParagraphLeaf, defined
+    once PageBreak is: hence the forward reference).
     """
 
     def __init__(self, layout: PageLayout) -> None:
@@ -683,46 +700,13 @@ class Table(Numbered, Parent):
         return "|" + "|".join(formatted_cells) + "|"
 
 
-class Heading(Numbered, Parent):
-    """The title of a sub-section that the hierarchy of levels has no level for
-    (e.g. a centered sub-title within the notes of a book), a leaf of the
-    hierarchy like a Table or a Paragraph.
-
-    It is a flat marker: it does not own the paragraphs that follow it, which
-    remain siblings. It is written as a markdown header one level below the
-    level holding it.
-    """
-
-    def __init__(self, layout: PageLayout, name: str) -> None:
-        Numbered.__init__(self)
-        Parent.__init__(self)
-        self.name = name
-        self.page_layout = layout
-        # A heading has no text of its own, refer to Paragraph.text.
-        self.text = None
-
-    def get_sentences(self) -> None:
-        """A heading has no sentences (this is for the callers walking paragraphs)."""
-        return None
-
-    def get_document_reference_long(self) -> str:
-        page_reader = self.page_layout.reader_page_number if self.page_layout else "?"
-        return f"Heading {self.name!r} (page {page_reader})"
-
-    def to_markdown(self, md_file: MdUtils, level, page_markers: bool = False) -> None:
-        """Add this heading to the given MdUtils object."""
-        md_file.new_paragraph(
-            DocumentHierarchicalLevel.get_header_line(self.name, level)
-        )
-
-
 class PageBreak(Parent):
     """Where the document goes on to another page of the original document.
 
-    A page break is a leaf of the hierarchy, like a Table or a Heading, but it is
+    A page break is a leaf of the hierarchy, like a Table, but it is
     no element of the document: it is not numbered and it holds no text. It is
     put in the document by the PageBreakInserter, once the document is built:
-    - before a level, a paragraph, a table or a heading that is not on the page
+    - before a level, a paragraph or a table that is not on the page
       of what precedes it;
     - in the paragraph, before a sentence that is not on the page of the
       previous one (a sentence that a page break cuts belongs to the page where
@@ -774,7 +758,6 @@ class PageBreak(Parent):
           does not end the numbered list that the paragraph belongs to (see
           NumberedListAnnotator.indentation_of_comment_before);
         - a table: indented like the table;
-        - a heading: a paragraph of its own;
         - a level: like its header, whatever precedes it (a level ends with a
           newline): never two blank lines (markdownlint rule MD012).
         """
@@ -788,14 +771,32 @@ class PageBreak(Parent):
         elif isinstance(following, Table):
             indentation = " " * following.numbered_list_placement.indentation
             md_file.new_paragraph(indentation + self.comment)
-        elif isinstance(following, Heading):
-            md_file.new_paragraph(self.comment)
         else:
             DocumentHierarchicalLevel._write_after_blank_line(md_file, self.comment)
 
 
-class TopLevelChapter:
-    def __init__(self) -> None:
+# The leaves that a paragraph holds directly, and those that a chapter (of any
+# depth) and the document hold directly.
+ParagraphLeaf = Sentence | PageBreak
+ChapterLeaf = Table | PageBreak
+
+
+class TopLevelChapter(DocumentHierarchicalLevel[T, ChapterLeaf]):
+    """The chapter that is a direct child of the Document: the only level that owns
+    pages (the original pages of the document constituting it, that are broken
+    into its sublevels).
+
+    The type parameter T is what it holds: Paragraph for a book whose chapters
+    hold paragraphs (T = Paragraph), a Paragraph and/or a MesoChapter for a book
+    that has sub-chapters (see StructuralInfoBase.level_names).
+    """
+
+    depth = 1
+
+    def __init__(self, name: str, label: str = "Chapter") -> None:
+        DocumentHierarchicalLevel.__init__(self, name)
+        # How the book calls this level (e.g. "Chapter"), for the references
+        self.label = label
         # The original pages of the document constituting this chapter
         self.pages: list[str] = list()
 
@@ -807,60 +808,44 @@ class TopLevelChapter:
     def get_text_with_layout(self) -> list:
         return self.pages
 
-
-class TopLevelChapterOfParagraphs(
-    TopLevelChapter, DocumentHierarchicalLevel[Paragraph]
-):
-    """Chapter with pages, used as direct children of Document."""
-
-    def __init__(self, name: str) -> None:
-        DocumentHierarchicalLevel.__init__(self, name)
-        TopLevelChapter.__init__(self)
-
-    def get_text_with_layout(self) -> list:
-        return self.pages
-
     def get_document_reference_long(self) -> str:
         """A reference within the document for human consumption."""
         return self._get_document_reference_long_of_owned_level(
-            "Chapter " + str(self._number)
+            self.label + " " + str(self._number)
         )
-
-
-class SubChapterOfParagraphs(DocumentHierarchicalLevel[Paragraph]):
-    """Sub-chapter with text, used as children of SuperChapter."""
-
-    def __init__(self, name: str) -> None:
-        DocumentHierarchicalLevel.__init__(self, name)
-
-    def get_text_with_layout(self) -> list:
-        return [self]
-
-    def get_document_reference_long(self) -> str:
-        """A reference within the document for human consumption."""
-        return self._get_document_reference_long_of_owned_level(
-            "SubChapter " + str(self._number)
-        )
-
-
-class SuperChapter(TopLevelChapter, DocumentHierarchicalLevel[SubChapterOfParagraphs]):
-    def __init__(self, name: str) -> None:
-        DocumentHierarchicalLevel.__init__(self, name)
-        TopLevelChapter.__init__(self)
 
     add_chapter = DocumentHierarchicalLevel.add_sublevel
     remove_chapter = DocumentHierarchicalLevel.remove_sublevel
     get_chapters = DocumentHierarchicalLevel.get_sublevels
     renumber_chapters = DocumentHierarchicalLevel.renumber_sublevels
 
-    def is_SuperChapterOfParagraph(self) -> bool:
-        if not self.get_sublevels():
-            # We can not really decide.
-            return False
-        some_sublevel = self.get_last_sublevel()
-        if isinstance(some_sublevel, Paragraph):
-            return True
-        return False
+
+class MesoChapter(DocumentHierarchicalLevel[T, ChapterLeaf]):
+    """A chapter that stands between the top level chapter and the paragraphs
+    (a sub-chapter, a section...): it owns no page, its text is its own.
+
+    The depth is the one of the level in the hierarchy of the book (see
+    StructuralInfoBase.level_names): 1 is the top level chapter, hence a meso
+    chapter has a depth of 2 or more. The type parameter T is what it holds: a
+    Paragraph and/or another MesoChapter.
+    """
+
+    def __init__(self, name: str, depth: int = 2, label: str = "SubChapter") -> None:
+        DocumentHierarchicalLevel.__init__(self, name)
+        self.depth = depth
+        # How the book calls this level (e.g. "SubChapter"), for the references
+        self.label = label
+
+    def get_document_reference_long(self) -> str:
+        """A reference within the document for human consumption."""
+        return self._get_document_reference_long_of_owned_level(
+            self.label + " " + str(self._number)
+        )
+
+    add_chapter = DocumentHierarchicalLevel.add_sublevel
+    remove_chapter = DocumentHierarchicalLevel.remove_sublevel
+    get_chapters = DocumentHierarchicalLevel.get_sublevels
+    renumber_chapters = DocumentHierarchicalLevel.renumber_sublevels
 
 
 class PublicationInfo:
@@ -937,10 +922,13 @@ class DocumentHierarchicalRoot:
         md_file.create_md_file()
 
 
-class DocumentOfChapters(DocumentHierarchicalRoot, DocumentHierarchicalLevel[T]):
-    """A document whose chapters are of the type parameter T."""
+class Document(
+    DocumentHierarchicalRoot, DocumentHierarchicalLevel[TopLevelChapter, ChapterLeaf]
+):
+    """A document whose chapters are TopLevelChapters, whatever the depth of the
+    hierarchy of the book (see StructuralInfoBase.level_names)."""
 
-    DOCUMENT_LEVEL_NAME: str
+    DOCUMENT_LEVEL_NAME = "Document"
 
     def __init__(
         self, title: str, publication_info: "PublicationInfo | None" = None
@@ -953,11 +941,3 @@ class DocumentOfChapters(DocumentHierarchicalRoot, DocumentHierarchicalLevel[T])
     get_chapters_with_page_breaks = (
         DocumentHierarchicalLevel.get_sublevels_with_page_breaks
     )
-
-
-class Document(DocumentOfChapters[TopLevelChapterOfParagraphs]):
-    DOCUMENT_LEVEL_NAME = "Document"
-
-
-class DocumentWithSubChapters(DocumentOfChapters[SuperChapter]):
-    DOCUMENT_LEVEL_NAME = "DocumentWithSubChapters"

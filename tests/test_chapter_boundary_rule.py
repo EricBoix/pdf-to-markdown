@@ -6,8 +6,8 @@ from pdf_to_markdown import (
     ParagraphMerger,
     Sentence,
     StructuralInfoBase,
-    SubChapterOfParagraphs,
-    TopLevelChapterOfParagraphs,
+    MesoChapter,
+    TopLevelChapter,
 )
 from pdf_to_markdown.typo_rules import MergeNeverCrossesAChapterOrSubChapter
 
@@ -29,7 +29,7 @@ def _paragraph(owner, page_number, text):
 
 class TestBoundaryBetween:
     def test_nothing_prevents_two_paragraphs_of_the_same_level(self):
-        chapter = TopLevelChapterOfParagraphs("Chapter")
+        chapter = TopLevelChapter("Chapter")
         rule = MergeNeverCrossesAChapterOrSubChapter()
         assert (
             rule.boundary_between(
@@ -39,9 +39,9 @@ class TestBoundaryBetween:
         )
 
     def test_two_sub_chapters_are_a_boundary(self):
-        chapter = TopLevelChapterOfParagraphs("Chapter")
-        first = SubChapterOfParagraphs("First")
-        second = SubChapterOfParagraphs("Second")
+        chapter = TopLevelChapter("Chapter")
+        first = MesoChapter("First")
+        second = MesoChapter("Second")
         rule = MergeNeverCrossesAChapterOrSubChapter()
         reason = rule.boundary_between(
             _paragraph(first, 0, "It is"), _paragraph(second, 1, "calm.")
@@ -50,8 +50,8 @@ class TestBoundaryBetween:
         assert chapter is not None
 
     def test_a_chapter_and_a_sub_chapter_are_a_boundary(self):
-        chapter = TopLevelChapterOfParagraphs("Chapter")
-        sub_chapter = SubChapterOfParagraphs("Sub")
+        chapter = TopLevelChapter("Chapter")
+        sub_chapter = MesoChapter("Sub")
         rule = MergeNeverCrossesAChapterOrSubChapter()
         reason = rule.boundary_between(
             _paragraph(chapter, 0, "It is"), _paragraph(sub_chapter, 1, "calm.")
@@ -66,8 +66,8 @@ class TestBoundaryBetween:
 
 class TestMergerUsesTheRule:
     def test_the_refused_merge_is_reported_with_the_rule(self, caplog):
-        first = SubChapterOfParagraphs("First")
-        second = SubChapterOfParagraphs("Second")
+        first = MesoChapter("First")
+        second = MesoChapter("Second")
         ending = _paragraph(first, 0, "It is")
         starting = _paragraph(second, 1, "calm.")
         with caplog.at_level("WARNING", logger="pdf_to_markdown"):

@@ -12,7 +12,7 @@ class UppercaseNameSplitAcrossLinesIsOneWord(TypoRule):
     go on with a capital letter, otherwise a capitalized word starting a new line
     ("INTERLUDE\\nConscious") would be glued to the previous word.
 
-    Action sites: LevelBreaker (the names of the sub-levels and the headings) and
+    Action sites: LevelBreaker (the names of the sub-levels) and
     DocumentBreaker (the names of the chapters), through
     TextSanitizer.normalize_chapter_name.
     Trap: a glued word longer than any word of a title can be is reported with its

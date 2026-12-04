@@ -11,8 +11,11 @@ class FontBlockMarker:
 
     This happens when the text of a page reaches the splitter of paragraphs
     (LevelBreaker), not when the page is extracted: the chapters, the
-    sub-chapters and the headings are found in the text as the page printed it,
-    and nothing that this marker adds can disturb their patterns.
+    sub-chapters and the sections are found in the text as the page printed it,
+    and nothing that this marker adds can disturb their patterns. The one
+    exception is the title that ends a page (rule
+    TitleEndingAPageIsSetInATitleFont, see mark_ending_title), that no pattern can
+    find: it is marked before the text is split into the levels that it names.
     """
 
     def __init__(
@@ -29,19 +32,19 @@ class FontBlockMarker:
         self._box_rule = structural_info.rule_if_holds(
             "BoxIsATitledBlockInACaptionFont"
         )
-        self._heading_rule = structural_info.rule_if_holds(
-            "HeadingEndingAPageIsSetInAHeadingFont"
+        self._title_rule = structural_info.rule_if_holds(
+            "TitleEndingAPageIsSetInATitleFont"
         )
         self._finder = FontBlockFinder(structural_info.caption_fonts)
         # For each page, the runs that were read in the text of the page, as the
         # text reaches the splitter in pieces
         self._runs_read: dict[int, set[int]] = {}
-        if self._heading_rule is not None and not self._heading_rule.heading_fonts:
-            # Rule HeadingEndingAPageIsSetInAHeadingFont (its trap), see
+        if self._title_rule is not None and not self._title_rule.title_fonts:
+            # Rule TitleEndingAPageIsSetInATitleFont (its trap), see
             # docs/rules_configurable.md
             self._diagnostics.warn(
-                "The rule HeadingEndingAPageIsSetInAHeadingFont holds but the "
-                "structural information declares no heading font (heading_fonts): "
+                "The rule TitleEndingAPageIsSetInATitleFont holds but the "
+                "structural information declares no title font (title_fonts): "
                 "nothing can be recognized."
             )
         if (
@@ -60,7 +63,7 @@ class FontBlockMarker:
         return (
             self._caption_rule is not None
             or self._box_rule is not None
-            or self._heading_rule is not None
+            or self._title_rule is not None
         )
 
     def mark(self, text: str, page_number: int, title_above: str = "") -> str:
@@ -108,22 +111,43 @@ class FontBlockMarker:
                 )
             else:
                 marked_lines.extend(block.lines)
-        if self._heading_rule is not None and self._ends_in_a_heading(
-            marked_lines, page_number
-        ):
-            # Rule HeadingEndingAPageIsSetInAHeadingFont, see
-            # docs/rules_configurable.md
-            last_line_index = max(
-                index for index, line in enumerate(marked_lines) if line.strip()
-            )
-            marked_lines[last_line_index] = self._heading_rule.placeholder_for(
-                marked_lines[last_line_index]
-            )
-        return "\n".join(marked_lines)
+        return "\n".join(self._with_the_ending_title_marked(marked_lines, page_number))
 
-    def _ends_in_a_heading(self, lines: list[str], page_number: int) -> bool:
+    def mark_ending_title(self, text: str, page_number: int) -> str:
+        """The text (of a page, or a piece of it) with its last line replaced by the
+        placeholder of a title when it is one (rule
+        TitleEndingAPageIsSetInATitleFont): the text is not marked otherwise.
+
+        A title that ends a page has no blank line after it, hence it cannot be
+        found by a pattern: the splitter of the level that the title names reads
+        the placeholder instead (see TitlePlaceholder)."""
+        if self._title_rule is None:
+            return text
+        return "\n".join(
+            self._with_the_ending_title_marked(text.split("\n"), page_number)
+        )
+
+    def _with_the_ending_title_marked(
+        self, lines: list[str], page_number: int
+    ) -> list[str]:
+        """The lines, the last one replaced by the placeholder of a title when it
+        is one."""
+        if self._title_rule is None or not self._ends_in_a_title(lines, page_number):
+            return lines
+        # Rule TitleEndingAPageIsSetInATitleFont, see
+        # docs/rules_configurable.md
+        marked_lines = list(lines)
+        last_line_index = max(
+            index for index, line in enumerate(marked_lines) if line.strip()
+        )
+        marked_lines[last_line_index] = self._title_rule.placeholder_for(
+            marked_lines[last_line_index]
+        )
+        return marked_lines
+
+    def _ends_in_a_title(self, lines: list[str], page_number: int) -> bool:
         """Whether the last line of the text is the last text of the page and is
-        set in a font and a size of the headings."""
+        set in a font and a size of the titles."""
         fragments = self._page_fonts.get(page_number)
         sizes = self._page_fonts.get_sizes(page_number)
         non_blank_lines = [line for line in lines if line.strip()]
@@ -137,7 +161,7 @@ class FontBlockMarker:
             if not fragment_letters:
                 continue
             return fragment_letters == last_line_letters and (
-                self._heading_rule.is_set_in_a_heading_font(
+                self._title_rule.is_set_in_a_title_font(
                     FontBlockFinder.base_font_name(font_name), size
                 )
             )

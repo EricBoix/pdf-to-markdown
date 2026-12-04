@@ -11,7 +11,7 @@ from pdf_to_markdown import (
     PageLayout,
     Paragraph,
     Sentence,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
 )
 from pdf_to_markdown.Model import DocumentHierarchicalLevel
 from pdf_to_markdown.typo_rules import BlockquoteRepeatingParagraphIsDropped
@@ -29,7 +29,7 @@ def _paragraph(paragraph_class, page_number, *sentence_texts):
 
 
 def _markdown_lines(*paragraphs, page_markers=True):
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     chapter.page_layout = PageLayout(1, 0)
     for paragraph in paragraphs:
         chapter.add_sublevel(paragraph)

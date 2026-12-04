@@ -1,5 +1,4 @@
 from .DiagnosticsReporter import DiagnosticsReporter
-from .Model import TopLevelChapter
 from .DocumentBuilder import DocumentBuilder
 from .DocumentBreaker import DocumentBreaker
 
@@ -29,10 +28,7 @@ class ConverterBase(DocumentBuilder):
         DocumentBuilder.__init__(self, document, structural_info, diagnostics)
         self.build_document()
 
-    def break_document_into_chapters(
-        self,
-        ChapterDerived: type[TopLevelChapter] = None,
-    ) -> None:
+    def break_document_into_chapters(self) -> None:
         document_breaker = DocumentBreaker(
             self.pdf_filename,
             self.document,
@@ -41,7 +37,7 @@ class ConverterBase(DocumentBuilder):
             self._page_fonts,
             diagnostics=self._diagnostics,
         )
-        document_breaker.break_document_into_chapters(ChapterDerived)
+        document_breaker.break_document_into_chapters()
 
     def get_document(self):
         return self.document

@@ -9,7 +9,6 @@ from pdf_to_markdown import (
     BlockQuoteParagraph,
     ConverterError,
     Document,
-    Heading,
     PageBreak,
     PageBreakInserter,
     PageLayout,
@@ -17,7 +16,7 @@ from pdf_to_markdown import (
     Paragraph,
     Sentence,
     Table,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
 )
 from pdf_to_markdown.Model import DocumentHierarchicalLevel
 from pdf_to_markdown.typo_rules import ReadingOrderIsLineOrder
@@ -46,7 +45,7 @@ def _paragraph(*sentences, paragraph_class=Paragraph):
 
 
 def _chapter(*leaves, layout=PAGE_IV):
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     chapter.page_layout = layout
     for leaf in leaves:
         chapter.add_sublevel(leaf)
@@ -130,7 +129,7 @@ class TestPageBreakInserter:
             _paragraph(("Third.", PAGE_V)),
         )
         document = _document(chapter)
-        assert _kinds(document) == ["PageBreak", "TopLevelChapterOfParagraphs"]
+        assert _kinds(document) == ["PageBreak", "TopLevelChapter"]
         assert _kinds(chapter) == ["Paragraph", "PageBreak", "Paragraph", "Paragraph"]
         assert [
             page_break.page_layout.page_number
@@ -180,7 +179,7 @@ class TestPageBreakInserter:
         document = _document(chapter)
         # The first page is the one of the first paragraph: the page break stands
         # inside the chapter, after its header.
-        assert _kinds(document) == ["TopLevelChapterOfParagraphs"]
+        assert _kinds(document) == ["TopLevelChapter"]
         assert _kinds(chapter) == ["PageBreak", "Paragraph"]
 
     def test_paragraph_without_sentences_and_table_without_rows_leave_the_page_alone(
@@ -376,20 +375,6 @@ class TestMarkersOfTheLevelsAndTheLeaves:
             "> Goes on.",
         ]
 
-    def test_heading_is_preceded_by_the_marker_of_its_page(self):
-        chapter = _chapter(
-            _paragraph(("Before.", PAGE_IV)),
-            Heading(PAGE_V, "A Title"),
-            _paragraph(("After.", PAGE_V)),
-        )
-        assert _lines(chapter)[-5:] == [
-            "<!-- page reader=v pdf=5 -->",
-            "",
-            "### A Title",
-            "",
-            "After.",
-        ]
-
     def test_marker_goes_before_a_table_never_between_its_rows(self):
         table = Table(PAGE_V, "a table", None, True, [["H1", "H2"], ["a", "b"]])
         chapter = _chapter(_paragraph(("Before.", PAGE_IV)), table)
@@ -406,7 +391,7 @@ class TestMarkersOfTheLevelsAndTheLeaves:
         assert _lines(chapter)[:2] == ["## Chapter", ""]
 
     def test_marker_before_a_sub_chapter_is_before_its_header(self):
-        sub_chapter = TopLevelChapterOfParagraphs("Sub chapter")
+        sub_chapter = TopLevelChapter("Sub chapter")
         sub_chapter.page_layout = PAGE_V
         sub_chapter.add_sublevel(_paragraph(("Deep text.", PAGE_V)))
         sub_chapter.renumber_sublevels()
@@ -424,7 +409,7 @@ class TestLevelNamedOnThePageBeforeItsText:
             _paragraph(("First.", PAGE_IV)),
             layout=PAGE_IV,
         )
-        sub_chapter = TopLevelChapterOfParagraphs("Named at the end of a page")
+        sub_chapter = TopLevelChapter("Named at the end of a page")
         sub_chapter.page_layout = PAGE_IV
         sub_chapter.add_sublevel(_paragraph(("Its text.", PAGE_V)))
         sub_chapter.renumber_sublevels()

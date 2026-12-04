@@ -3,12 +3,9 @@
 from pdf_to_markdown import (
     ConverterBase,
     Document,
-    DocumentWithSubChapters,
     NameLessSinglePatternSplitter,
     SinglePatternSplitter,
     StructuralInfoBase,
-    SuperChapter,
-    TopLevelChapterOfParagraphs,
 )
 from pdf_to_markdown.typo_rules import (
     CompleteHeadUppercaseTailStartsParagraph,
@@ -53,6 +50,9 @@ class FixtureStructuralInfo(StructuralInfoBase):
             # chapter page contributes no body-paragraph content.
             extracted_page.text = extracted_page.text.lstrip(chapter_name)
 
+    level_names = ("Chapter",)
+    level_splitters = (chapter_splitter,)
+
     @property
     def pages_info(self) -> dict:
         return {
@@ -64,7 +64,7 @@ class FixtureStructuralInfo(StructuralInfoBase):
     def total_page_number(self) -> int:
         return 4
 
-    def chapter_to_paragraph_splitter(self):
+    def lowest_level_to_paragraph_splitter(self):
         # Pattern "\n    " (newline + 4 spaces) marks paragraph boundaries in
         # the real books; the fixture body text never contains this sequence,
         # so each page becomes a single unbroken paragraph.
@@ -73,12 +73,6 @@ class FixtureStructuralInfo(StructuralInfoBase):
 
 class FixtureConverter(ConverterBase):
     """Concrete converter for the 4-page fixture PDF."""
-
-    def break_document_into_chapters(self):
-        # ConverterBase.break_document_into_chapters requires the concrete
-        # chapter class to instantiate; pass TopLevelChapterOfParagraphs
-        # because the fixture uses a flat Document (no SuperChapter).
-        ConverterBase.break_document_into_chapters(self, TopLevelChapterOfParagraphs)
 
 
 def build_fixture_document(pdf_path: str) -> Document:
@@ -104,21 +98,63 @@ class SuperChapterFixtureStructuralInfo(FixtureStructuralInfo):
     def total_page_number(self) -> int:
         return 5
 
-    def superchapter_to_chapter_splitter(self):
-        # A sub-chapter starts with e.g. "1. Alpha" followed by blank lines.
-        return SinglePatternSplitter(r"\d+\. [A-Za-z ]+\n+", r"[A-Za-z ]+")
+    class sub_chapter_splitter(SinglePatternSplitter):
+        def __init__(self):
+            # A sub-chapter starts with e.g. "1. Alpha" followed by blank lines.
+            SinglePatternSplitter.__init__(self, r"\d+\. [A-Za-z ]+\n+", r"[A-Za-z ]+")
+
+    level_names = ("Chapter", "SubChapter")
+    level_splitters = (FixtureStructuralInfo.chapter_splitter, sub_chapter_splitter)
 
 
 class SuperChapterFixtureConverter(ConverterBase):
     """Concrete converter for the 5-page super chapter fixture PDF."""
 
-    def break_document_into_chapters(self):
-        ConverterBase.break_document_into_chapters(self, SuperChapter)
 
-
-def build_superchapter_fixture_document(pdf_path: str) -> DocumentWithSubChapters:
+def build_superchapter_fixture_document(pdf_path: str) -> Document:
     """Run the full pipeline on the super chapter fixture PDF."""
-    document = DocumentWithSubChapters("Fixture Document")
+    document = Document("Fixture Document")
     structural_info = SuperChapterFixtureStructuralInfo()
     SuperChapterFixtureConverter(pdf_path, document, structural_info)
+    return document
+
+
+class SectionFixtureStructuralInfo(SuperChapterFixtureStructuralInfo):
+    """5-page fixture of three levels of chapters: page 0 is the part heading,
+    the pages after it hold numbered chapters ("1. Alpha" ...) that hold
+    sections ("Section Red" ...)."""
+
+    @property
+    def pages_info(self) -> dict:
+        return {
+            0: {"type": "chapter", "chapter_info": {"name": "Part One"}},
+        }
+
+    class section_splitter(SinglePatternSplitter):
+        def __init__(self):
+            # A section starts with e.g. "Section Red" followed by blank lines,
+            # or ending the text of a page.
+            SinglePatternSplitter.__init__(
+                self,
+                r"Section [A-Za-z]+(?:\n+|\Z)",
+                r"(?<=Section )[A-Za-z]+",
+            )
+
+    level_names = ("Part", "Chapter", "Section")
+    level_splitters = (
+        FixtureStructuralInfo.chapter_splitter,
+        SuperChapterFixtureStructuralInfo.sub_chapter_splitter,
+        section_splitter,
+    )
+
+
+class SectionFixtureConverter(ConverterBase):
+    """Concrete converter for the 5-page section fixture PDF."""
+
+
+def build_section_fixture_document(pdf_path: str) -> Document:
+    """Run the full pipeline on the section fixture PDF."""
+    document = Document("Fixture Document")
+    structural_info = SectionFixtureStructuralInfo()
+    SectionFixtureConverter(pdf_path, document, structural_info)
     return document

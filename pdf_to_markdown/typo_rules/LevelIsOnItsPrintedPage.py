@@ -3,12 +3,12 @@ from ..PageLayout import PageLayout
 from .TypoRule import TypoRule
 
 
-class HeadingIsOnItsPrintedPage(TypoRule):
-    """A heading belongs to the page where the PDF prints it, never to the page
-    of its body.
+class LevelIsOnItsPrintedPage(TypoRule):
+    """A level (a chapter, a sub-chapter, a section...) belongs to the page where
+    the PDF prints its name, never to the page of its body.
 
     Implicit rule: a design choice of pdf-to-markdown, always true. A reader who
-    cites a heading must land on its exact page.
+    cites a level must land on its exact page.
 
     It acts in LevelBreaker.break_into_sublevels, where the name of a level may be
     printed on a page and the text it names start on the next one.
@@ -32,7 +32,7 @@ class HeadingIsOnItsPrintedPage(TypoRule):
         """Whether the level is not on the page where its name is printed.
 
         A trap, not a decision. It only runs where the rule acts: it cannot see
-        a heading that other code put on a wrong page."""
+        a level that other code put on a wrong page."""
         if name_layout is None:
             return False
         return level.page_layout.page_number != name_layout.page_number

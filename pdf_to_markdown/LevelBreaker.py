@@ -6,10 +6,9 @@ from .Model import (
     BoxParagraph,
     CaptionParagraph,
     DocumentHierarchicalLevel,
-    SubChapterOfParagraphs,
+    MesoChapter,
     Paragraph,
     Table,
-    Heading,
 )
 from .PageLayout import PageLayout
 from .Part import Part, PartKind
@@ -19,7 +18,7 @@ from .TextSanitizer import TextSanitizer
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
 from .typo_rules import (
-    HeadingIsOnItsPrintedPage,
+    LevelIsOnItsPrintedPage,
     UppercaseNameSplitAcrossLinesIsOneWord,
 )
 
@@ -53,6 +52,10 @@ class TextWithLayout:
 
     text: str
     page_layout: PageLayout
+    # The page where the name that starts the text is printed, when the name was
+    # carried over from the page before (see LevelBreaker.break_into_sublevels):
+    # None when the text does not start with such a name.
+    name_page_layout: PageLayout | None = None
 
 
 class LevelBreaker:
@@ -66,19 +69,34 @@ class LevelBreaker:
         level: DocumentHierarchicalLevel,
         level_splitter: Splitter,
         sublevel_factory: Callable[[PageLayout | None], DocumentHierarchicalLevel],
-        break_level_callback: Callable[[DocumentHierarchicalLevel], None],
+        break_level_callback: Callable[
+            [DocumentHierarchicalLevel], "TextWithLayout | None"
+        ],
         break_paragraphs_callback: Callable[
             [DocumentHierarchicalLevel, list[ContentWithLayout] | None], None
         ],
-        heading_rule: HeadingIsOnItsPrintedPage,
+        level_page_rule: LevelIsOnItsPrintedPage,
         name_rule: UppercaseNameSplitAcrossLinesIsOneWord,
         diagnostics: DiagnosticsReporter | None = None,
         table_registry: TableRegistry | None = None,
         font_block_marker: FontBlockMarker | None = None,
+        continue_callback: (
+            Callable[
+                [DocumentHierarchicalLevel, list[ContentWithLayout]],
+                "TextWithLayout | None",
+            ]
+            | None
+        ) = None,
+        carries_trailing_name_out: bool = False,
+        sublevel_kind: type | None = None,
     ) -> None:
+        # The class of the sublevels that this breaker creates (Paragraph or
+        # MesoChapter). When it is not given the factory is asked for one, a
+        # level that is then thrown away.
+        self._sublevel_kind = sublevel_kind
         # The rule (implicit) comes from the rule register of the structural
         # information of the document
-        self._heading_rule = heading_rule
+        self._level_page_rule = level_page_rule
         self._name_rule = name_rule
         self.level = level
         self.level_splitter = level_splitter
@@ -88,11 +106,28 @@ class LevelBreaker:
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         self._table_registry = table_registry
         self._font_block_marker = font_block_marker
+        # What breaks the text that goes on in a sublevel that was already
+        # broken (None: the text goes to the paragraph breaker), see
+        # _handle_unbreakable_text. It may answer a name that ends the text.
+        self.continue_level = continue_callback
+        # Whether a name that is the last line of the text of this level (that
+        # goes on in a following text that this breaker does not see) is handed
+        # back to the caller, instead of being taken for text: true for a level
+        # that is not the top one, whose text is cut by the pages.
+        self._carries_trailing_name_out = carries_trailing_name_out
+        # The name of a deeper level that ended a page, with the page it is
+        # printed on, until the text of the next page is broken
+        self._deeper_pending: TextWithLayout | None = None
+        self._carried_name_layout: PageLayout | None = None
 
     def break_into_sublevels(
         self, contents: list[ContentWithLayout] | None = None
-    ) -> None:
-        """Break a hierarchical level into sublevels using the provided splitter."""
+    ) -> "TextWithLayout | None":
+        """Break a hierarchical level into sublevels using the provided splitter.
+
+        Returns the name of a level that ends the text and that has no text yet,
+        when this breaker carries it out (see carries_trailing_name_out): the
+        caller prepends it to the text that follows. None otherwise."""
         self._diagnostics.debug(
             f"########### break_into_sublevels, level: {self.level}"
         )
@@ -112,7 +147,7 @@ class LevelBreaker:
         pending_name_text = ""
         # The page the carried over name is printed on (a name belongs to the
         # page where it is printed, whereas the text it names starts on the next
-        # one, see HeadingIsOnItsPrintedPage).
+        # one, see LevelIsOnItsPrintedPage).
         pending_name_layout: PageLayout | None = None
         for level_content in contents:
             content_text = level_content.text or ""
@@ -121,7 +156,9 @@ class LevelBreaker:
                 # The newline is the one that ended the name on its page.
                 content_text = pending_name_text + "\n" + content_text
             else:
-                name_layout = None
+                # (The text that a caller continues may start with a name that
+                # a deeper level carried over: see name_page_layout.)
+                name_layout = getattr(level_content, "name_page_layout", None)
             pending_name_text = ""
             pending_name_layout = None
             self._diagnostics.debug(
@@ -137,10 +174,20 @@ class LevelBreaker:
             # Rules CaptionIsSetInACaptionFont and BoxIsATitledBlockInACaptionFont,
             # see docs/rules_configurable.md
             # Only the text that is about to be split into paragraphs holds
-            # captions and boxes: the chapters, the sub-chapters and the headings
+            # captions and boxes: the chapters, the sub-chapters and the sections
             # were found in the text as the page printed it.
             if self._font_block_marker is not None and (
-                type(self.sublevel_factory(None)) == Paragraph
+                self._kind_of_sublevels() == MesoChapter
+            ):
+                # Rule TitleEndingAPageIsSetInATitleFont, see
+                # docs/rules_configurable.md
+                # A title that ends the page names a level that the text goes
+                # on in: the splitter of the level reads its placeholder.
+                content_text = self._font_block_marker.mark_ending_title(
+                    content_text, content_layout.page_number
+                )
+            if self._font_block_marker is not None and (
+                self._kind_of_sublevels() == Paragraph
             ):
                 content_text = self._font_block_marker.mark(
                     content_text,
@@ -148,6 +195,8 @@ class LevelBreaker:
                     title_above=self._name_above_the_text_of(content_layout),
                 )
             parts = self.level_splitter.split(content_text)
+            if self._deeper_pending is not None:
+                parts = self._with_the_deeper_name_carried_over(parts)
             while parts:
                 self._diagnostics.debug(
                     f"### break_into_sublevels, ({len(parts)}) parts: {parts}"
@@ -160,16 +209,16 @@ class LevelBreaker:
 
                 new_sublevel, parts = self._try_create_sublevel(new_layout, parts)
                 if new_sublevel:
-                    # Rule HeadingIsOnItsPrintedPage, see docs/rules_implicit.md
+                    # Rule LevelIsOnItsPrintedPage, see docs/rules_implicit.md
                     # The text of the sub-level was broken with the page it is
                     # printed on (_try_create_sublevel), the sub-level itself
                     # is on the page of its name.
-                    new_sublevel.page_layout = self._heading_rule.page_of_level(
+                    new_sublevel.page_layout = self._level_page_rule.page_of_level(
                         name_layout, new_layout
                     )
-                    if self._heading_rule.contradicted_by(new_sublevel, name_layout):
+                    if self._level_page_rule.contradicted_by(new_sublevel, name_layout):
                         self._diagnostics.warn(
-                            f"The rule {self._heading_rule.name} does not hold for "
+                            f"The rule {self._level_page_rule.name} does not hold for "
                             f"{new_sublevel}: it is not on the page of its name."
                         )
                     name_layout = None
@@ -182,6 +231,43 @@ class LevelBreaker:
                 )
                 if should_break:
                     break
+        return self._name_to_carry_out(pending_name_text, pending_name_layout)
+
+    def _name_to_carry_out(
+        self, pending_name_text: str, pending_name_layout: PageLayout | None
+    ) -> "TextWithLayout | None":
+        """What this breaker hands back to its caller once its texts are broken:
+        the name that ends the last text, if any and if this breaker carries
+        names out (see carries_trailing_name_out)."""
+        if self._deeper_pending is not None:
+            if self._carries_trailing_name_out and not pending_name_text:
+                return self._deeper_pending
+            self._diagnostics.warn(
+                f"The name {self._deeper_pending.text!r} ends the text of "
+                f"{self.level} and no text follows it: it is left out."
+            )
+            self._deeper_pending = None
+        if pending_name_text and self._carries_trailing_name_out:
+            return TextWithLayout(pending_name_text, pending_name_layout)
+        return None
+
+    def _with_the_deeper_name_carried_over(self, parts: list[str]) -> list[str]:
+        """The parts of a text, the first one preceded by the name that a deeper
+        level carried over from the page before (that name ended the text of a
+        level that goes on in this one: the name and its text are broken
+        together by that level, see _handle_unbreakable_text). A name that stands
+        at the very start of the text opens a level of this one and has no use
+        for the carried name: it is reported."""
+        deeper_pending = self._deeper_pending
+        self._deeper_pending = None
+        if parts and not self.level_splitter.get_sublevel_name(parts[0]):
+            self._carried_name_layout = deeper_pending.page_layout
+            return [deeper_pending.text + "\n" + parts[0]] + parts[1:]
+        self._diagnostics.warn(
+            f"The name {deeper_pending.text!r} ends a page but the next page "
+            "starts with a name of a higher level: it is left out."
+        )
+        return parts
 
     def _name_above_the_text_of(self, content_layout: PageLayout) -> str:
         """The name of the level when the text is the one that the name opens (the
@@ -198,11 +284,17 @@ class LevelBreaker:
     def _is_trailing_name_only(self, parts: list[str], is_last_content: bool) -> bool:
         """Whether the remaining parts boil down to a sublevel name that has no
         text yet, and that thus has to be carried over to the next content."""
-        if is_last_content or len(parts) != 1:
+        if (is_last_content and not self._carries_trailing_name_out) or len(parts) != 1:
             return False
-        if type(self.sublevel_factory(None)) == Paragraph:
+        if self._kind_of_sublevels() == Paragraph:
             return False
         return bool(self.level_splitter.get_sublevel_name(parts[0]))
+
+    def _kind_of_sublevels(self) -> type:
+        """The class of the sublevels that this breaker creates."""
+        if self._sublevel_kind is not None:
+            return self._sublevel_kind
+        return type(self.sublevel_factory(None))
 
     def _try_create_sublevel(
         self, new_layout: PageLayout, parts: list[str]
@@ -217,12 +309,14 @@ class LevelBreaker:
         new_sublevel = self.sublevel_factory(new_layout)
         new_sublevel.set_name(self._normalized_name(new_sublevel_name))
         new_sublevel.append_text(parts[1])
-        self.break_level(new_sublevel)
+        # (A deeper level that ends the text of the new sublevel hands back its
+        # name: it goes on in the text that follows.)
+        self._deeper_pending = self.break_level(new_sublevel)
         self.level.add_sublevel(new_sublevel)
         return new_sublevel, parts[2:]
 
     def _normalized_name(self, raw_name: str) -> str:
-        """The name of a level or of a heading as the document holds it."""
+        """The name of a level as the document holds it."""
         # Rule UppercaseNameSplitAcrossLinesIsOneWord (its trap), see
         # docs/rules_implicit.md
         for word in self._name_rule.contradicted_by(raw_name):
@@ -256,14 +350,20 @@ class LevelBreaker:
         self.break_level(table)
         current_level.add_sublevel(table)
 
-    def _add_heading(
-        self,
-        new_layout: PageLayout,
-        current_level: DocumentHierarchicalLevel,
-        title: str,
-    ) -> None:
-        """Add to the current level the heading that the splitter found."""
-        current_level.add_sublevel(Heading(new_layout, self._normalized_name(title)))
+    def _level_that_the_text_goes_on_in(
+        self, current_level: DocumentHierarchicalLevel
+    ) -> DocumentHierarchicalLevel | None:
+        """The meso chapter in which the text that no name precedes goes on: the
+        current level when this breaker created it (it is the one that is open),
+        otherwise the last sublevel of the level when it is a meso chapter (the
+        text goes on in a level that an earlier text of the same chapter broke).
+        None when no meso chapter is open: the text belongs to the level itself."""
+        if current_level is not self.level:
+            return current_level
+        sublevels = self.level.get_sublevels()
+        if sublevels and isinstance(sublevels[-1], MesoChapter):
+            return sublevels[-1]
+        return None
 
     def _handle_unbreakable_text(
         self,
@@ -273,16 +373,13 @@ class LevelBreaker:
     ) -> tuple[bool, list[str]]:
         """Handle text that cannot be broken into sublevels.
         Returns (should_break, remaining_parts) tuple."""
-        new_sublevel_type = type(self.sublevel_factory(None))
+        new_sublevel_type = self._kind_of_sublevels()
         remaining = parts[1:]
 
         if new_sublevel_type == Paragraph:
             part: Part = parts[0]
             if part.kind is PartKind.TABLE:
                 self._add_table(new_layout, current_level, part.text)
-                return False, remaining
-            if part.kind is PartKind.HEADING:
-                self._add_heading(new_layout, current_level, part.text)
                 return False, remaining
             if not part.text.strip():
                 self._diagnostics.warn("Skipping paragraph with empty text.")
@@ -298,12 +395,25 @@ class LevelBreaker:
             current_level.add_sublevel(new_paragraph)
             return False, remaining
 
-        if new_sublevel_type == SubChapterOfParagraphs:
-            # Create a Paragraph directly in the SuperChapter instead of
-            # a ChapterOfParagraphs containing a single paragraph.
-            self.break_paragraphs(current_level, [TextWithLayout(parts[0], new_layout)])
+        if new_sublevel_type == MesoChapter:
+            text = TextWithLayout(
+                parts[0], new_layout, name_page_layout=self._carried_name_layout
+            )
+            self._carried_name_layout = None
+            level_to_continue = self._level_that_the_text_goes_on_in(current_level)
+            if level_to_continue is None or self.continue_level is None:
+                # Create a Paragraph directly in the chapter that holds meso
+                # chapters instead of a MesoChapter containing a single paragraph.
+                self.break_paragraphs(current_level, [text])
+            else:
+                # The text goes on in the meso chapter that is open: it is cut
+                # again, by the splitter of that level (that may find the names of
+                # its own sublevels), then goes on in the sublevel that is open.
+                deeper_pending = self.continue_level(level_to_continue, [text])
+                if deeper_pending is not None:
+                    self._deeper_pending = deeper_pending
             return (not remaining), remaining
 
         raise ConverterError(
-            f"Expected Paragraph or ChapterOfParagraphs, got {new_sublevel_type}"
+            f"Expected Paragraph or MesoChapter, got {new_sublevel_type}"
         )

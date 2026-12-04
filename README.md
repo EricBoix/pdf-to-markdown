@@ -118,11 +118,17 @@ declares. A converter typically calls it for an option such as
 ## Model class diagram
 
 The classes of `Model.py` (the semantic document) and of the conversion. The
-levels are generic (`DocumentHierarchicalLevel~T~`): the relation labels give
-the type of their sublevels. A `SuperChapter` is the chapter of a book that has
-sub-chapters; a `TopLevelChapterOfParagraphs` is the chapter of a book that has
-none (it holds its paragraphs directly). A `Heading` is a leaf (it owns no
-paragraph), not a level.
+levels are generic (`DocumentHierarchicalLevel~T, L~`): `T` is the kind of level
+that a level holds (the relation labels tell it), `L` the leaves that it holds
+directly (the compositions to `Table`, `PageBreak` and `Sentence` tell them).
+There are two kinds of chapters, whatever the depth of the book: the
+`TopLevelChapter` (the one under the `Document`, the only level that owns pages)
+and the `MesoChapter` (any level between it and the paragraphs: a sub-chapter, a
+section...). The depth of a book is not a class: a book declares its `level_names`
+and one splitter per level (see `StructuralInfoBase`), e.g. `("Chapter",)` for
+Document/Chapter/Paragraphs or `("Chapter", "SubChapter", "Section")` for
+Document/Chapter/SubChapter/Section/Paragraphs. A chapter holds `Paragraph`s
+and/or `MesoChapter`s, according to its depth.
 
 ```mermaid
 classDiagram
@@ -131,22 +137,18 @@ classDiagram
     }
     class PublicationInfo {
     }
-    class DocumentHierarchicalLevel~T~ {
-    }
-    class DocumentOfChapters~T~ {
+    class DocumentHierarchicalLevel~T, L~ {
     }
     class Document {
     }
-    class DocumentWithSubChapters {
-    }
-    class TopLevelChapter {
+    class TopLevelChapter~T~ {
       pages
+      depth = 1
+      label
     }
-    class TopLevelChapterOfParagraphs {
-    }
-    class SuperChapter {
-    }
-    class SubChapterOfParagraphs {
+    class MesoChapter~T~ {
+      depth
+      label
     }
     class Paragraph {
     }
@@ -158,41 +160,34 @@ classDiagram
     }
     class Table {
     }
-    class Heading {
-    }
     class PageBreak {
     }
     class Sentence {
     }
   }
 
-  DocumentHierarchicalRoot <|-- DocumentOfChapters
-  DocumentHierarchicalLevel <|-- DocumentOfChapters
-  DocumentOfChapters <|-- Document : T = TopLevelChapterOfParagraphs
-  DocumentOfChapters <|-- DocumentWithSubChapters : T = SuperChapter
+  DocumentHierarchicalRoot <|-- Document
+  DocumentHierarchicalLevel <|-- Document : T = TopLevelChapter
   DocumentHierarchicalRoot o-- PublicationInfo
 
-  TopLevelChapter <|-- TopLevelChapterOfParagraphs
-  DocumentHierarchicalLevel <|-- TopLevelChapterOfParagraphs : T = Paragraph
-  TopLevelChapter <|-- SuperChapter
-  DocumentHierarchicalLevel <|-- SuperChapter : T = SubChapterOfParagraphs
-  DocumentHierarchicalLevel <|-- SubChapterOfParagraphs : T = Paragraph
-  DocumentHierarchicalLevel <|-- Paragraph : T = Sentence
+  DocumentHierarchicalLevel <|-- TopLevelChapter : T = Paragraph or MesoChapter
+  DocumentHierarchicalLevel <|-- MesoChapter : T = Paragraph or MesoChapter
+  DocumentHierarchicalLevel <|-- Paragraph : T = none
   Paragraph <|-- BlockQuoteParagraph
   Paragraph <|-- BoxParagraph
   Paragraph <|-- CaptionParagraph
 
-  Document *-- TopLevelChapterOfParagraphs
-  DocumentWithSubChapters *-- SuperChapter
-  SuperChapter *-- SubChapterOfParagraphs
-  TopLevelChapterOfParagraphs *-- Paragraph
-  TopLevelChapterOfParagraphs *-- Table
-  TopLevelChapterOfParagraphs *-- Heading
-  TopLevelChapterOfParagraphs *-- PageBreak
-  SubChapterOfParagraphs *-- Paragraph
-  SubChapterOfParagraphs *-- Table
-  SubChapterOfParagraphs *-- Heading
-  SubChapterOfParagraphs *-- PageBreak
+  Document *-- TopLevelChapter
+  Document *-- Table
+  Document *-- PageBreak
+  TopLevelChapter *-- MesoChapter
+  MesoChapter *-- MesoChapter : deeper levels
+  TopLevelChapter *-- Paragraph
+  TopLevelChapter *-- Table
+  TopLevelChapter *-- PageBreak
+  MesoChapter *-- Paragraph
+  MesoChapter *-- Table
+  MesoChapter *-- PageBreak
   Paragraph *-- Sentence
   Paragraph *-- PageBreak
 
@@ -230,7 +225,6 @@ classDiagram
   DocumentHierarchicalLevel o-- PageLayout
   Sentence o-- PageLayout
   Table o-- PageLayout
-  Heading o-- PageLayout
   PageBreak o-- PageLayout
   ExtractedPage o-- PageLayout
 ```

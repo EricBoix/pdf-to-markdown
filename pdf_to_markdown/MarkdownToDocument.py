@@ -6,7 +6,7 @@ from mdutils.fileutils.fileutils import MarkDownFile
 
 from pdf_to_markdown import (
     Document,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
     PageLayout,
     Paragraph,
     BlockQuoteParagraph,
@@ -63,7 +63,7 @@ class MarkdownToDocument:
         )["blocks"]
 
         document: Document | None = None
-        current_chapter: TopLevelChapterOfParagraphs | None = None
+        current_chapter: TopLevelChapter[Paragraph] | None = None
         omit_next_header = False
         omitted_level: int | None = None
         fn_state: dict = {
@@ -116,7 +116,7 @@ class MarkdownToDocument:
                     if current_chapter is not None:
                         current_chapter.renumber_sublevels()
                         document.add_chapter(current_chapter)
-                    current_chapter = TopLevelChapterOfParagraphs(title)
+                    current_chapter = TopLevelChapter(title)
                 return
             if omitted_level is not None:
                 return

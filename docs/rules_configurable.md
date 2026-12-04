@@ -192,7 +192,7 @@ of a page, and written as a plain paragraph.
   into the `PageFontRegistry`), the text itself is left as it is. Action site
   `FontBlockMarker`, called by `LevelBreaker` when the text of a page is about
   to be split into paragraphs, that is once the chapters, the sub-chapters and
-  the headings were found in it: it replaces the caption by its placeholder. The
+  the sections were found in it: it replaces the caption by its placeholder. The
   splitter turns the placeholder into a caption part (`CaptionPlaceholder`,
   `ParagraphAndBlockquoteSplitter`), the level breaker into a `CaptionParagraph`,
   which `ParagraphMerger` never takes for the first or the last paragraph of a
@@ -257,30 +257,34 @@ merge rules are asked about the sentence without it.
   for every book.
 - **Trap:** a rule that holds without any declared size.
 
-## HeadingEndingAPageIsSetInAHeadingFont
+## TitleEndingAPageIsSetInATitleFont
 
-A line that ends a page is a heading when it is set in a font and a size that
-the book reserves for its headings. The pattern of the headings of a book needs
-blank lines after the title and a centering that a long title does not always
-have in the layout text: a heading that ends its page was glued to the first
-sentence of the next page by the merge. The sources
+A line that ends a page is the title of a level (a sub-chapter, a section...)
+when it is set in a font and a size that the book reserves for its titles. The
+pattern of the titles of a level (its splitter, see `level_splitters` of the
+structural information) needs blank lines after the title and a centering that a
+long title does not always have in the layout text: a title that ends its page
+was glued to the first sentence of the next page by the merge. The sources
 of the epigraphs, the attributions of the pull quotes and the titles of the
 pictures end pages too and look alike in the layout text; only their font or
 their size differs.
 
 - **Declaration:** the rule in `valid_rules`, and the class attribute
-  `heading_fonts` of the structural information: a set of (base name of the
+  `title_fonts` of the structural information: a set of (base name of the
   font without the prefix of a font subset, size).
 - **Boundary:** only the last text of a page is looked at, and only when the
   last fragment of the page reads, letter for letter, as the last line of the
-  text. A heading in the middle of a page is left to the pattern of the book.
-- **Code:** `typo_rules/HeadingEndingAPageIsSetInAHeadingFont.py`; the sizes of
+  text. A title in the middle of a page is left to the pattern of the book.
+- **Code:** `typo_rules/TitleEndingAPageIsSetInATitleFont.py`; the sizes of
   the fragments are kept with their fonts (`PageFontRegistry`); action site
-  `FontBlockMarker`, which replaces the line by its placeholder
-  (`HeadingPlaceholder`), that the splitter turns into a heading part. The
-  pattern of the headings of the book is not involved: it still decides what a
-  heading in the middle of a page is.
-- **Trap:** a rule that holds without any declared heading font.
+  `FontBlockMarker.mark_ending_title`, called by `LevelBreaker` before the text
+  is split into the sublevels of a level, which replaces the line by its
+  placeholder (`TitlePlaceholder`). The splitter of the level that the title
+  names reads the placeholder as it reads a name (the splitter of the book
+  decides which level that is: the placeholder is left alone by the splitters of
+  the other levels). The pattern of the book is not involved: it still decides
+  what a title in the middle of a page is.
+- **Trap:** a rule that holds without any declared title font.
 
 ## IllustrationRepeatingBodyIsDropped
 

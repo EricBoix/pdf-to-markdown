@@ -17,7 +17,7 @@ from pdf_to_markdown import (
     PartKind,
     ParagraphMerger,
     Sentence,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
     StructuralInfoBase,
 )
 
@@ -118,7 +118,7 @@ def _paragraph(paragraph_class, page_number, *sentence_texts):
 
 def _document_of(*paragraphs):
     document = Document("Test")
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     document.add_chapter(chapter)
     for paragraph in paragraphs:
         chapter.add_sublevel(paragraph)
@@ -220,7 +220,7 @@ class TestParagraphMergerIgnoresBlockquotes:
             return False
 
     def _merge(self, *paragraphs):
-        chapter = TopLevelChapterOfParagraphs("Chapter")
+        chapter = TopLevelChapter("Chapter")
         for page_number in (1, 2):
             chapter.add_page(
                 ExtractedPage(

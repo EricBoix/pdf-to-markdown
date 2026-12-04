@@ -47,7 +47,7 @@ class TestEntries:
         ] == ("unknown")
 
     def test_an_implicit_rule_always_holds(self):
-        entry = _entry(self.entries, "HeadingIsOnItsPrintedPage")
+        entry = _entry(self.entries, "LevelIsOnItsPrintedPage")
         assert entry["implicit"] is True
         assert entry["status"] == "holds"
 

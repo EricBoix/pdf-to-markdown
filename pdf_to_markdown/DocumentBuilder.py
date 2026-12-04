@@ -2,11 +2,10 @@ from abc import ABC, abstractmethod
 from typing import Protocol
 
 from .Model import (
-    TopLevelChapterOfParagraphs,
-    SubChapterOfParagraphs,
+    TopLevelChapter,
+    MesoChapter,
     DocumentHierarchicalLevel,
     DocumentHierarchicalRoot,
-    SuperChapter,
     Paragraph,
     BlockQuoteParagraph,
     BoxParagraph,
@@ -18,7 +17,7 @@ from .PageLayout import PageLayout
 from .StructuralInfoBase import StructuralInfoBase
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
-from .LevelBreaker import LevelBreaker
+from .LevelBreaker import LevelBreaker, TextWithLayout
 from .TextSanitizer import TextSanitizer
 from .ParagraphMerger import ParagraphMerger
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
@@ -29,7 +28,7 @@ from .FontBlockMarker import FontBlockMarker
 from .PageFontRegistry import PageFontRegistry
 from .TableRegistry import SpanningCellText, TableRegistry
 from .typo_rules import (
-    HeadingIsOnItsPrintedPage,
+    LevelIsOnItsPrintedPage,
     SentencesEndWhereTheEnglishTokenizerSaysSo,
     UppercaseNameSplitAcrossLinesIsOneWord,
 )
@@ -53,6 +52,7 @@ class DocumentBuilder(TextSanitizer, ABC):
     ) -> None:
         self.document = document
         self.structural_info = structural_info
+        structural_info.check_level_declarations()
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         # The tables cut out of the pages while this document is built: they
         # belong to this document only, not to the structural information.
@@ -188,22 +188,23 @@ class DocumentBuilder(TextSanitizer, ABC):
             "UppercaseNameSplitAcrossLinesIsOneWord"
         )
 
-    def _heading_rule(self) -> HeadingIsOnItsPrintedPage:
-        """The implicit rule HeadingIsOnItsPrintedPage (always true), from the
+    def _level_page_rule(self) -> LevelIsOnItsPrintedPage:
+        """The implicit rule LevelIsOnItsPrintedPage (always true), from the
         rules of the structural information."""
-        return self.structural_info.rule_register.get("HeadingIsOnItsPrintedPage")
+        return self.structural_info.rule_register.get("LevelIsOnItsPrintedPage")
 
     def break_any_level_chapter_into_paragraphs(
         self, chapter, contents: list[ContentWithLayout] | None = None
     ) -> None:
-        """The chapter argument can be of any level e.g. a SuperChapter or a ChapterOfParagraphs..."""
+        """The chapter argument can be of any level e.g. a TopLevelChapter that holds sub-chapters or a MesoChapter of the last level..."""
         breaker = LevelBreaker(
             level=chapter,
-            level_splitter=self.structural_info.chapter_to_paragraph_splitter(),
+            level_splitter=self.structural_info.lowest_level_to_paragraph_splitter(),
             sublevel_factory=Paragraph,
+            sublevel_kind=Paragraph,
             break_level_callback=self.break_level,
             break_paragraphs_callback=self.break_any_level_chapter_into_paragraphs,
-            heading_rule=self._heading_rule(),
+            level_page_rule=self._level_page_rule(),
             name_rule=self._name_rule(),
             diagnostics=self._diagnostics,
             table_registry=self._table_registry,
@@ -212,38 +213,77 @@ class DocumentBuilder(TextSanitizer, ABC):
         breaker.break_into_sublevels(contents)
         chapter.renumber_sublevels()
 
-    def break_superchapter_into_chapters(self, chapter: SuperChapter) -> None:
-        def subchapter_factory(layout: PageLayout) -> SubChapterOfParagraphs:
-            subchapter = SubChapterOfParagraphs("")
-            subchapter.page_layout = layout
-            return subchapter
+    def break_chapter(
+        self, chapter: TopLevelChapter | MesoChapter
+    ) -> TextWithLayout | None:
+        """Break a chapter into the level that follows it in the hierarchy of the
+        book (see StructuralInfoBase.level_names): into paragraphs when it is the
+        last level, into meso chapters otherwise.
+
+        Answers the name of a sublevel that ends the text of the chapter and
+        that has no text yet (see LevelBreaker.break_into_sublevels), None when
+        there is none."""
+        return self.continue_chapter(chapter, None)
+
+    def continue_chapter(
+        self,
+        chapter: TopLevelChapter | MesoChapter,
+        contents: list[ContentWithLayout] | None,
+    ) -> TextWithLayout | None:
+        """Break the given texts (the text of the chapter when None) into the
+        sublevels of the chapter, as break_chapter does. The texts that a chapter
+        was broken with once (the text of its first page) are followed by the
+        texts of its next pages, that go on in the chapter and in its last
+        sublevels, see LevelBreaker._handle_unbreakable_text."""
+        if chapter.depth == len(self.structural_info.level_names):
+            self.break_any_level_chapter_into_paragraphs(chapter, contents)
+            return None
+        return self.break_chapter_into_meso_chapters(chapter, contents)
+
+    def break_chapter_into_meso_chapters(
+        self,
+        chapter: TopLevelChapter | MesoChapter,
+        contents: list[ContentWithLayout] | None = None,
+    ) -> TextWithLayout | None:
+        sublevel_depth = chapter.depth + 1
+        sublevel_label = self.structural_info.level_names[chapter.depth]
+
+        def meso_chapter_factory(layout: PageLayout) -> MesoChapter:
+            meso_chapter = MesoChapter("", depth=sublevel_depth, label=sublevel_label)
+            meso_chapter.page_layout = layout
+            return meso_chapter
 
         breaker = LevelBreaker(
             level=chapter,
-            level_splitter=self.structural_info.superchapter_to_chapter_splitter(),
-            sublevel_factory=subchapter_factory,
+            level_splitter=self.structural_info.level_splitter(chapter.depth),
+            sublevel_factory=meso_chapter_factory,
+            sublevel_kind=MesoChapter,
+            font_block_marker=self._font_block_marker,
             break_level_callback=self.break_level,
             break_paragraphs_callback=self.break_any_level_chapter_into_paragraphs,
-            heading_rule=self._heading_rule(),
+            level_page_rule=self._level_page_rule(),
             name_rule=self._name_rule(),
             diagnostics=self._diagnostics,
+            continue_callback=self.continue_chapter,
+            # Only the top level chapter is broken with all its pages: the text
+            # of any other chapter goes on in the pages that follow
+            carries_trailing_name_out=chapter.depth > 1,
         )
-        breaker.break_into_sublevels()
+        carried_name = breaker.break_into_sublevels(contents)
         chapter.renumber_sublevels()
+        return carried_name
 
-    def break_level(self, level: DocumentHierarchicalLevel) -> None:
+    def break_level(self, level: DocumentHierarchicalLevel) -> TextWithLayout | None:
         LEVEL_HANDLERS = {
             Paragraph: self.break_paragraph_into_sentences,
             BlockQuoteParagraph: self.break_paragraph_into_sentences,
             CaptionParagraph: self.break_paragraph_into_sentences,
             BoxParagraph: self.break_paragraph_into_sentences,
             Table: self.break_table,
-            TopLevelChapterOfParagraphs: self.break_any_level_chapter_into_paragraphs,
-            SubChapterOfParagraphs: self.break_any_level_chapter_into_paragraphs,
-            SuperChapter: self.break_superchapter_into_chapters,
+            TopLevelChapter: self.break_chapter,
+            MesoChapter: self.break_chapter,
         }
         handler = LEVEL_HANDLERS.get(type(level))
         if handler:
-            handler(level)
-            return
+            return handler(level)
         raise ConverterError(f"Level of type {type(level)} has no break handler.")

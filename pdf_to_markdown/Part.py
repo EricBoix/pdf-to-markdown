@@ -10,8 +10,6 @@ class PartKind(Enum):
     # The text of such a part is the name of the table, as found in the
     # TablePlaceholder that the TableExtractor left in the text of the page.
     TABLE = "table"
-    # The title of a sub-section that the hierarchy of levels has no level for.
-    HEADING = "heading"
     # The legend of a picture, as cut out of the text of the page by the
     # TextExtractor (see CaptionPlaceholder). The text of such a part is the
     # text of the caption.

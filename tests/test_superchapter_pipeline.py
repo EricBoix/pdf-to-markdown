@@ -1,16 +1,16 @@
 """End-to-end pipeline on a document made of super chapters.
 
 The 5-page fixture PDF (see generate_pdf.make_superchapter_fixture_pdf) is run
-through a DocumentWithSubChapters: each super chapter is broken into numbered
+through a Document: each super chapter is broken into numbered
 sub-chapters, each sub-chapter into paragraphs and sentences.
 """
 
 import pytest
 
 from pdf_to_markdown import (
-    DocumentWithSubChapters,
-    SubChapterOfParagraphs,
-    SuperChapter,
+    Document,
+    MesoChapter,
+    TopLevelChapter,
 )
 
 from .fixtures.fixture_structural_info import build_superchapter_fixture_document
@@ -33,16 +33,16 @@ def _sentences_of(sub_chapter):
 
 
 def test_document_holds_two_super_chapters(superchapter_document):
-    assert isinstance(superchapter_document, DocumentWithSubChapters)
+    assert isinstance(superchapter_document, Document)
     super_chapters = superchapter_document.get_chapters()
-    assert all(isinstance(chapter, SuperChapter) for chapter in super_chapters)
+    assert all(isinstance(chapter, TopLevelChapter) for chapter in super_chapters)
     assert [chapter.name for chapter in super_chapters] == ["Part One", "Part Two"]
 
 
 def test_super_chapters_are_broken_into_numbered_sub_chapters(superchapter_document):
     first_part, second_part = superchapter_document.get_chapters()
     assert all(
-        isinstance(sub_chapter, SubChapterOfParagraphs)
+        isinstance(sub_chapter, MesoChapter)
         for sub_chapter in first_part.get_sublevels() + second_part.get_sublevels()
     )
     assert [sub_chapter.name for sub_chapter in first_part.get_sublevels()] == [

@@ -35,7 +35,7 @@ A first-line indent begins a new paragraph.
   "indented" when it starts at least two spaces to the right of the margin,
   "at the margin" when it starts within one space of it. Counts on the three
   books converted so far, at the page breaks where a merge can take place (the
-  first text of a chapter or sub-chapter, a paragraph preceded by a heading or
+  first text of a chapter or sub-chapter, a paragraph preceded by a title or
   a table, and the captions of removed pictures that were seen on a page are
   left out):
 
@@ -139,7 +139,7 @@ footnote reference, whatever the characters around it.
   available: in the first book all 239 spans stand on the baseline of the text
   before them in the text matrix that pypdf reports (the rise operator is not
   applied), and the colour is not given to the visitor. A size rule needs the
-  structural information to name the size (as `heading_fonts` does), or a
+  structural information to name the size (as `title_fonts` does), or a
   position of the span in the text of the page.
 - **Done:** the rule `FootnoteReferenceIsSetInASmallerSize` (see
   [rules_configurable.md](rules_configurable.md)) replaces the digit tolerance of
@@ -170,7 +170,7 @@ Already carried out, they moved to [rules_configurable.md](rules_configurable.md
 `LineEndingHyphenJoinsTheWordInTableCells`, `WordTerminalApostropheIsAmbiguous`,
 `ParagraphMayContinueOnTheNextPageUnlessDeclared`) moved to
 [rules_implicit.md](rules_implicit.md), and so did
-`TableOrHeadingBetweenInterruptsTheTextFlow`,
+`TableBetweenInterruptsTheTextFlow`,
 `UppercaseNameSplitAcrossLinesIsOneWord` and
 `SentencesEndWhereTheEnglishTokenizerSaysSo`, which are classes of the package.
 
@@ -240,15 +240,15 @@ to the documentation of `TextSanitizer`) starts a new paragraph.
 - **Proposal:** one rule (`IndentedLineStartsParagraph`), whose action sites
   are the paragraph breaking pattern and `ParagraphMerger._continues`.
 
-#### PullQuoteIsRecognizedByItsIndentation, HeadingIsRecognizedByItsCentering
+#### PullQuoteIsRecognizedByItsIndentation, SectionTitleIsRecognizedByItsCentering
 
-A pull quote is recognized by a deeper indentation, a heading by its centering
-(patterns of the splitter of a book). A book that has them keeps the indent of
-the first line of a page, to recognize them at the very top of it.
+A pull quote is recognized by a deeper indentation, the title of a section by its
+centering (patterns of the splitters of a book). A book that has them keeps the
+indent of the first line of a page, to recognize them at the very top of it.
 
-- **Where:** `ParagraphAndBlockquoteSplitter` (`blockquote_pattern`,
-  `heading_pattern`) and the book override of
-  `strip_page_text_leading_whitespace`.
+- **Where:** `ParagraphAndBlockquoteSplitter` (`blockquote_pattern`), the splitter
+  of the level of the sections of the book (its pattern, a `level_splitters`
+  entry) and the book override of `strip_page_text_leading_whitespace`.
 - **Status:** declared, as patterns.
 - **Proposal:** leave as patterns; mention them as the reason of the override.
 
@@ -267,7 +267,7 @@ page), `dropped_sections` (titles), `table_declarations`, `table_row_continues`
   forgiveness, and especially, forgive yourself.") and a footnote number after
   the punctuation made a complete sentence incomplete.
 - **Monotone page markers prove the pages are right.** Rejected: markers can
-  increase and still attribute a sentence to the wrong page (a heading ending a
+  increase and still attribute a sentence to the wrong page (a title ending a
   page was attributed to the next one).
 - **A table lies on one page.** Rejected: in one converted book, 27 table rows
   were attributed to the wrong page. See `TableRowIsOnItsPrintedPage` in

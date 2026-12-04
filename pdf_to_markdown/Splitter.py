@@ -6,7 +6,6 @@ import logging
 from .Errors import ConverterError
 from .BoxPlaceholder import BoxPlaceholder
 from .CaptionPlaceholder import CaptionPlaceholder
-from .HeadingPlaceholder import HeadingPlaceholder
 from .Part import Part, PartKind
 from .TablePlaceholder import TablePlaceholder
 
@@ -225,31 +224,21 @@ class ParagraphAndBlockquoteSplitter(NameLessSinglePatternSplitter):
     not paragraph beginnings) might even match that pattern, thus being broken
     into one paragraph per line. The blockquotes are thus cut out of the text
     first, with their own pattern, and the paragraph breaking pattern is only
-    applied to the text surrounding them. The headings (titles of sub-sections
-    that have no level of their own) are cut out first, the same way.
+    applied to the text surrounding them.
     """
 
-    def __init__(
-        self, paragraph_breaking_pattern, blockquote_pattern, heading_pattern=None
-    ) -> None:
+    def __init__(self, paragraph_breaking_pattern, blockquote_pattern) -> None:
         """
         :param paragraph_breaking_pattern: the pattern separating paragraphs
         :param blockquote_pattern: the pattern matching a whole blockquote
             (including the separation with its surrounding text). Its first
             capturing group is the text of the blockquote.
-        :param heading_pattern: optional pattern matching a whole heading
-            (including the separation with its surrounding text, the blank
-            lines following it included). Its first capturing group is the
-            title.
         """
         NameLessSinglePatternSplitter.__init__(self, paragraph_breaking_pattern)
         self.blockquote_pattern = re.compile(blockquote_pattern)
-        self.heading_pattern = (
-            re.compile(heading_pattern) if heading_pattern is not None else None
-        )
 
     def split(self, content_text) -> list[Part]:
-        """Breaks a text into paragraphs, blockquotes, headings and tables.
+        """Breaks a text into paragraphs, blockquotes and tables.
 
         The tables are cut out first: each TablePlaceholder (see
         TableExtractor) is a table part, whatever surrounds it. The captions
@@ -260,25 +249,11 @@ class ParagraphAndBlockquoteSplitter(NameLessSinglePatternSplitter):
         parts = []
         position = 0
         for table_match in TablePlaceholder.PATTERN.finditer(content_text):
-            parts += self._split_around_font_headings(
+            parts += self._split_around_captions(
                 content_text[position : table_match.start()]
             )
             parts.append(Part(PartKind.TABLE, table_match.group("table_name")))
             position = table_match.end()
-        parts += self._split_around_font_headings(content_text[position:])
-        return parts
-
-    def _split_around_font_headings(self, content_text) -> list[Part]:
-        """The headings that FontBlockMarker replaced by a placeholder (rule
-        HeadingEndingAPageIsSetInAHeadingFont) are heading parts."""
-        parts = []
-        position = 0
-        for heading_match in HeadingPlaceholder.PATTERN.finditer(content_text):
-            parts += self._split_around_captions(
-                content_text[position : heading_match.start()]
-            )
-            parts.append(Part(PartKind.HEADING, heading_match.group("heading_text")))
-            position = heading_match.end()
         parts += self._split_around_captions(content_text[position:])
         return parts
 
@@ -312,45 +287,18 @@ class ParagraphAndBlockquoteSplitter(NameLessSinglePatternSplitter):
                 + box_match.group("box_text")
                 + following_blank_lines
             )
-            parts += self._split_into_paragraphs_and_blockquotes(before_text)
+            parts += self._split_around_blockquotes(before_text)
             parts += [
                 (
                     Part(PartKind.BOX, part.text)
                     if part.kind is PartKind.PARAGRAPH
                     else part
                 )
-                for part in self._split_into_paragraphs_and_blockquotes(
-                    box_text_in_context
-                )
+                for part in self._split_around_blockquotes(box_text_in_context)
             ]
             position = box_match.end() + len(following_blank_lines)
-        parts += self._split_into_paragraphs_and_blockquotes(content_text[position:])
+        parts += self._split_around_blockquotes(content_text[position:])
         return parts
-
-    def _split_into_paragraphs_and_blockquotes(self, content_text) -> list[Part]:
-        if self.heading_pattern is None:
-            return self._split_around_blockquotes(content_text)
-        parts = []
-        position = 0
-        follows_heading = False
-        for match in self.heading_pattern.finditer(content_text):
-            parts += self._split_after_heading(
-                content_text[position : match.start()], follows_heading
-            )
-            parts.append(Part(PartKind.HEADING, match.group(1)))
-            position = match.end()
-            follows_heading = True
-        parts += self._split_after_heading(content_text[position:], follows_heading)
-        return parts
-
-    def _split_after_heading(self, text, follows_heading) -> list[Part]:
-        # The text following a heading starts like the text of a page does:
-        # without the separator of its first paragraph (the heading pattern
-        # holds the blank lines) and, unless it is a blockquote (recognized
-        # at the very beginning of a text), without indentation.
-        if follows_heading and not self.blockquote_pattern.match(text):
-            text = text.lstrip(" ")
-        return self._split_around_blockquotes(text)
 
     def _split_around_blockquotes(self, content_text) -> list[Part]:
         parts = []

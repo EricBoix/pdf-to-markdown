@@ -44,7 +44,7 @@ class ParagraphMerger:
             "MergeNeverCrossesAChapterOrSubChapter"
         )
         self._text_flow_rule = structural_info.rule_register.get(
-            "TableOrHeadingBetweenInterruptsTheTextFlow"
+            "TableBetweenInterruptsTheTextFlow"
         )
         self._footnote_rule = structural_info.rule_if_holds(
             "FootnoteReferenceIsSetInASmallerSize"
@@ -235,7 +235,7 @@ class ParagraphMerger:
             # nor does the running text starting a page continue a box.
             if type(ill_ending_paragraph) is not type(ill_starting_paragraph):
                 continue
-            # Rule TableOrHeadingBetweenInterruptsTheTextFlow, see
+            # Rule TableBetweenInterruptsTheTextFlow, see
             # docs/rules_implicit.md
             # A table between the two paragraphs interrupts the text flow
             # (e.g. a sentence announcing the table "... align:" is not

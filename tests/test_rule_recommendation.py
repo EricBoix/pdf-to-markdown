@@ -14,7 +14,7 @@ from pdf_to_markdown import (
     RuleRecommendation,
     Sentence,
     StructuralInfoBase,
-    TopLevelChapterOfParagraphs,
+    TopLevelChapter,
 )
 
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
@@ -88,7 +88,7 @@ class TestMergeRule:
 
 class TestRulesThatCannotBeCounted:
     def test_an_implicit_rule_says_that_there_is_nothing_to_recommend(self):
-        evidence = _recommendation().for_rule("HeadingIsOnItsPrintedPage")
+        evidence = _recommendation().for_rule("LevelIsOnItsPrintedPage")
         assert evidence["evaluable"] is False
         assert "always holds" in evidence["reason"]
 
@@ -114,7 +114,7 @@ class _MergingStructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
 
 
 def test_the_merger_records_the_page_breaks_it_asks_the_rules_about():
-    chapter = TopLevelChapterOfParagraphs("Chapter")
+    chapter = TopLevelChapter("Chapter")
     for page_number in (1, 2):
         chapter.add_page(
             ExtractedPage(page_number, PageLayout(page_number + 1, page_number), None)

@@ -10,3 +10,4 @@ dist/
 *.egg
 .venv/
 venv/
+PROGRESS.md

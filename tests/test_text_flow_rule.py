@@ -1,13 +1,19 @@
-"""A table or a heading between two paragraphs interrupts the text flow."""
+"""A table between two paragraphs interrupts the text flow."""
 
 from pdf_to_markdown import (
-    Heading,
     PageLayout,
     Paragraph,
     Sentence,
-    TopLevelChapterOfParagraphs,
+    Table,
+    TopLevelChapter,
 )
-from pdf_to_markdown.typo_rules import TableOrHeadingBetweenInterruptsTheTextFlow
+from pdf_to_markdown.typo_rules import TableBetweenInterruptsTheTextFlow
+
+
+def _table(page_number):
+    return Table(
+        PageLayout(page_number + 1, page_number), "a table", None, False, [["a"]]
+    )
 
 
 def _paragraph(chapter, page_number, text):
@@ -19,24 +25,24 @@ def _paragraph(chapter, page_number, text):
 
 
 class TestLiesBetween:
-    rule = TableOrHeadingBetweenInterruptsTheTextFlow()
+    rule = TableBetweenInterruptsTheTextFlow()
 
     def test_two_paragraphs_in_a_row_have_nothing_between_them(self):
-        chapter = TopLevelChapterOfParagraphs("Chapter")
+        chapter = TopLevelChapter("Chapter")
         ending = _paragraph(chapter, 1, "An unfinished")
         starting = _paragraph(chapter, 2, "sentence.")
         assert not self.rule.lies_between(chapter, ending, starting)
 
-    def test_a_heading_between_two_paragraphs_interrupts_the_flow(self):
-        chapter = TopLevelChapterOfParagraphs("Chapter")
+    def test_a_table_between_two_paragraphs_interrupts_the_flow(self):
+        chapter = TopLevelChapter("Chapter")
         ending = _paragraph(chapter, 1, "An unfinished")
-        chapter.add_sublevel(Heading(PageLayout(2, 1), "A heading"))
+        chapter.add_sublevel(_table(1))
         starting = _paragraph(chapter, 2, "sentence.")
         assert self.rule.lies_between(chapter, ending, starting)
 
-    def test_a_heading_before_the_ending_paragraph_does_not_count(self):
-        chapter = TopLevelChapterOfParagraphs("Chapter")
-        chapter.add_sublevel(Heading(PageLayout(1, 0), "A heading"))
+    def test_a_table_before_the_ending_paragraph_does_not_count(self):
+        chapter = TopLevelChapter("Chapter")
+        chapter.add_sublevel(_table(0))
         ending = _paragraph(chapter, 1, "An unfinished")
         starting = _paragraph(chapter, 2, "sentence.")
         assert not self.rule.lies_between(chapter, ending, starting)

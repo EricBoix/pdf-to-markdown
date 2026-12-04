@@ -6,10 +6,10 @@ from .BoxIsATitledBlockInACaptionFont import BoxIsATitledBlockInACaptionFont
 from .CaptionIsSetInACaptionFont import CaptionIsSetInACaptionFont
 from .DiacriticsFoldToBaseLetters import DiacriticsFoldToBaseLetters
 from .FootnoteReferenceIsSetInASmallerSize import FootnoteReferenceIsSetInASmallerSize
-from .HeadingEndingAPageIsSetInAHeadingFont import (
-    HeadingEndingAPageIsSetInAHeadingFont,
+from .TitleEndingAPageIsSetInATitleFont import (
+    TitleEndingAPageIsSetInATitleFont,
 )
-from .HeadingIsOnItsPrintedPage import HeadingIsOnItsPrintedPage
+from .LevelIsOnItsPrintedPage import LevelIsOnItsPrintedPage
 from .IllustrationRepeatingBodyIsDropped import IllustrationRepeatingBodyIsDropped
 from .KeyPointIsAPullQuote import KeyPointIsAPullQuote
 from .LayoutTextCarriesIndentationAndColumns import (
@@ -29,8 +29,8 @@ from .SentencesEndWhereTheEnglishTokenizerSaysSo import (
 )
 from .SmileyGlyphsFoldToAnEmoticon import SmileyGlyphsFoldToAnEmoticon
 from .SpacedEllipsisIsAnEllipsis import SpacedEllipsisIsAnEllipsis
-from .TableOrHeadingBetweenInterruptsTheTextFlow import (
-    TableOrHeadingBetweenInterruptsTheTextFlow,
+from .TableBetweenInterruptsTheTextFlow import (
+    TableBetweenInterruptsTheTextFlow,
 )
 from .TableRowCutHasEmptyCellAndLowercaseStart import (
     TableRowCutHasEmptyCellAndLowercaseStart,

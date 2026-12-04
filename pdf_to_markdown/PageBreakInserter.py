@@ -5,7 +5,6 @@ from .DroppedElementNote import DroppedElementNote
 from .Errors import ConverterError
 from .Model import (
     DocumentHierarchicalLevel,
-    Heading,
     PageBreak,
     Paragraph,
     Table,

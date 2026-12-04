@@ -6,9 +6,8 @@ from pdf_to_markdown import (
     ConverterError,
     Document,
     SectionDropper,
-    SubChapterOfParagraphs,
-    SuperChapter,
-    TopLevelChapterOfParagraphs,
+    MesoChapter,
+    TopLevelChapter,
 )
 
 from .fixtures.fixture_structural_info import (
@@ -65,11 +64,11 @@ def test_unmatched_dropped_section_raises(pdf_path):
 
 def test_every_level_with_the_title_is_dropped_at_any_depth():
     document = Document("Nested")
-    kept = SuperChapter("Kept")
+    kept = TopLevelChapter("Kept")
     for title in ("Shared title", "Other"):
-        kept.add_chapter(SubChapterOfParagraphs(title))
+        kept.add_chapter(MesoChapter(title))
     document.add_chapter(kept)
-    document.add_chapter(TopLevelChapterOfParagraphs("Shared title"))
+    document.add_chapter(TopLevelChapter("Shared title"))
 
     SectionDropper(_DroppingNestedStructuralInfo()).drop_sections(document)
 

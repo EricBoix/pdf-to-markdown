@@ -94,9 +94,9 @@ class StructuralInfoBase(ABC):
     caption_maximum_lines: int = 9
 
     # The (base name of the font without the prefix of a font subset, size) in
-    # which the book sets its headings, that the rule
-    # HeadingEndingAPageIsSetInAHeadingFont looks for at the end of a page.
-    heading_fonts: frozenset[tuple[str, int]] = frozenset()
+    # which the book sets its titles, that the rule
+    # TitleEndingAPageIsSetInATitleFont looks for at the end of a page.
+    title_fonts: frozenset[tuple[str, int]] = frozenset()
 
     # The sizes (rounded) in which the book sets its footnote references, that the
     # rule FootnoteReferenceIsSetInASmallerSize looks for at the end of a page.
@@ -123,6 +123,22 @@ class StructuralInfoBase(ABC):
     # acted on by the code of the book, which asks rule_if_holds. See
     # docs/rules_configurable.md.
     book_rules: tuple[TypoRule, ...] = ()
+
+    # The levels of chapters of the book, from the one that stands right under the
+    # document down to the one that holds the paragraphs (the depth of the
+    # hierarchy of the book, e.g. ("Chapter",) for Document/Chapter/Paragraphs or
+    # ("Chapter", "SubChapter") for Document/Chapter/SubChapter/Paragraphs). A
+    # name is how the book calls its level: it is the label of the level in the
+    # references of the document. A derived class overrides it, a class attribute
+    # is enough.
+    level_names: tuple[str, ...] = ("Chapter",)
+    # One splitter (a class, instantiated without argument but for the first one,
+    # that is the chapter_splitter) per entry of level_names: the splitter at
+    # position i cuts a level of depth i (0 is the document) into its sublevels.
+    # The level named last is cut into paragraphs by the
+    # lowest_level_to_paragraph_splitter of the derived class. The derived class
+    # lists its splitters (defined as inner classes) once they are defined.
+    level_splitters: tuple = ()
 
     @property
     @abstractmethod
@@ -223,6 +239,28 @@ class StructuralInfoBase(ABC):
                 f"The rules {sorted(both)} are declared both valid and rejected."
             )
 
+    def check_level_declarations(self) -> None:
+        """Refuse a hierarchy that has no level, or whose number of splitters
+        differs from its number of levels. Only a conversion needs the levels:
+        it is checked when a document is built (see DocumentBuilder), not when
+        the structural information is created (e.g. to list its rules)."""
+        if not self.level_names:
+            raise ConverterError("The level_names of the document are empty.")
+        if len(self.level_splitters) != len(self.level_names):
+            raise ConverterError(
+                f"The document declares {len(self.level_names)} levels "
+                f"({list(self.level_names)}) but {len(self.level_splitters)} "
+                "level splitters."
+            )
+
+    def level_splitter(self, depth: int):
+        """The splitter that cuts a level of the given depth (1 is the level that
+        stands right under the document) into its sublevels: the splitter of the
+        level that follows, or the one of the paragraphs for the last level."""
+        if depth == len(self.level_names):
+            return self.lowest_level_to_paragraph_splitter()
+        return self.level_splitters[depth]()
+
     def get_table_row_continues(self, page_number) -> bool | None:
         """The declared decision about the row of a table cut by a page break.
 
@@ -263,7 +301,7 @@ class StructuralInfoBase(ABC):
         self.rule_register = TypoRuleRegister.default(
             self.diacritic_foldings,
             self.caption_maximum_lines,
-            self.heading_fonts,
+            self.title_fonts,
             self.footnote_reference_sizes,
             self.language,
             self.book_rules,

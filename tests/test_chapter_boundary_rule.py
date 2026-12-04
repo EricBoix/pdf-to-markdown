@@ -46,7 +46,10 @@ class TestBoundaryBetween:
         reason = rule.boundary_between(
             _paragraph(first, 0, "It is"), _paragraph(second, 1, "calm.")
         )
-        assert reason == "they are not siblings."
+        assert reason == (
+            "they are not siblings: their parents are respectively "
+            "SubChapter 'Second' (depth 2) and SubChapter 'First' (depth 2)."
+        )
         assert chapter is not None
 
     def test_a_chapter_and_a_sub_chapter_are_a_boundary(self):
@@ -57,6 +60,21 @@ class TestBoundaryBetween:
             _paragraph(chapter, 0, "It is"), _paragraph(sub_chapter, 1, "calm.")
         )
         assert "different types" in reason
+        assert "SubChapter 'Sub' (depth 2) and Chapter 'Chapter' (depth 1)" in reason
+
+    def test_two_meso_chapters_of_different_depths_are_a_boundary_that_tells_them(
+        self,
+    ):
+        """Two meso chapters are of the same type whatever their depth: the reason
+        is what tells them apart."""
+        sub_chapter = MesoChapter("Sub", depth=2, label="SubChapter")
+        section = MesoChapter("Section", depth=3, label="Section")
+        rule = MergeNeverCrossesAChapterOrSubChapter()
+        reason = rule.boundary_between(
+            _paragraph(sub_chapter, 0, "It is"), _paragraph(section, 1, "calm.")
+        )
+        assert "they are not siblings" in reason
+        assert "Section 'Section' (depth 3) and SubChapter 'Sub' (depth 2)" in reason
 
     def test_a_page_followed_by_a_chapter_is_a_boundary(self):
         rule = MergeNeverCrossesAChapterOrSubChapter()
@@ -77,6 +95,36 @@ class TestMergerUsesTheRule:
         assert "MergeNeverCrossesAChapterOrSubChapter forbids" in caplog.text
         assert "not siblings" in caplog.text
         assert [sentence.text for sentence in ending.get_sentences()] == ["It is"]
+
+
+class TestMergeOfLevelsOfDifferentOwners:
+    """DocumentHierarchicalLevel.merge refuses to merge what the same level does
+    not own, and says which levels own them."""
+
+    def test_the_owners_of_different_types_are_told(self, caplog):
+        chapter = TopLevelChapter("Chapter")
+        sub_chapter = MesoChapter("Sub")
+        first = _paragraph(chapter, 0, "It is")
+        second = _paragraph(sub_chapter, 1, "calm.")
+        with caplog.at_level("WARNING", logger="pdf_to_markdown"):
+            first.merge(second)
+        assert "different types" in caplog.text
+        assert "Chapter 'Chapter' (depth 1) and SubChapter 'Sub' (depth 2)" in (
+            caplog.text.replace("\n", " ")
+        )
+
+    def test_the_owners_of_the_same_type_are_told_with_their_depths(self, caplog):
+        sub_chapter = MesoChapter("Sub", depth=2, label="SubChapter")
+        section = MesoChapter("Section", depth=3, label="Section")
+        first = _paragraph(sub_chapter, 0, "It is")
+        second = _paragraph(section, 1, "calm.")
+        with caplog.at_level("WARNING", logger="pdf_to_markdown"):
+            first.merge(second)
+        assert "not siblings" in caplog.text
+        assert "SubChapter 'Sub' (depth 2) and Section 'Section' (depth 3)" in (
+            caplog.text
+        )
+        assert [sentence.text for sentence in first.get_sentences()] == ["It is"]
 
 
 def test_the_rule_is_implicit_a_document_never_declares_it():

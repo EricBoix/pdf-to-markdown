@@ -1,4 +1,4 @@
-from ..Model import Paragraph
+from ..Model import DocumentHierarchicalLevel, Paragraph
 from .TypoRule import TypoRule
 
 
@@ -29,12 +29,16 @@ class MergeNeverCrossesAChapterOrSubChapter(TypoRule):
         chapter or sub-chapter), None when nothing prevents it."""
         ending_owner = ending_paragraph.owning_hierarchical_level
         starting_owner = starting_paragraph.owning_hierarchical_level
+        owners = (
+            f"{DocumentHierarchicalLevel.describe_owner(starting_owner)} and "
+            f"{DocumentHierarchicalLevel.describe_owner(ending_owner)}"
+        )
         if type(starting_owner) is not type(ending_owner):
             return (
                 "their respective parents are of different types: "
-                f"which are respectively {type(starting_owner)} and "
-                f"{type(ending_owner)}."
+                f"which are respectively {owners}."
             )
         if starting_owner != ending_owner:
-            return "they are not siblings."
+            # (Two meso chapters of different depths are of the same type.)
+            return f"they are not siblings: their parents are respectively {owners}."
         return None

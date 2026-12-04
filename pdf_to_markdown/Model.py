@@ -277,6 +277,16 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
             )
         return sublevel_of_that_page
 
+    def describe(self) -> str:
+        """What the messages call this level (the chapters tell their label and
+        their depth in the hierarchy of the book)."""
+        return f"{type(self).__name__} {self.name!r}"
+
+    @staticmethod
+    def describe_owner(owner: "DocumentHierarchicalLevel | None") -> str:
+        """What the messages call the level that owns something."""
+        return "no level" if owner is None else owner.describe()
+
     def merge(self, other: "DocumentHierarchicalLevel") -> None:
         """
         Concatenate another DocumentHierarchicalLevel to this one and dispose
@@ -303,12 +313,12 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
                     f"their respective parent are of different types, that"
                 )
                 self._logger.warning(
-                    f"are {type(self.owning_hierarchical_level)} and {type(other.owning_hierarchical_level)}."
+                    f"are {self.describe_owner(self.owning_hierarchical_level)} and {self.describe_owner(other.owning_hierarchical_level)}."
                 )
                 return
             else:
                 self._logger.warning(
-                    f"Choosing not to merge {self} from page {self.page_layout.page_number} and {other} from page {other.page_layout.page_number}, because they are not siblings."
+                    f"Choosing not to merge {self} from page {self.page_layout.page_number} and {other} from page {other.page_layout.page_number}, because they are not siblings: their parents are {self.describe_owner(self.owning_hierarchical_level)} and {self.describe_owner(other.owning_hierarchical_level)}."
                 )
                 return
         if self.owning_hierarchical_level is None:
@@ -814,6 +824,9 @@ class TopLevelChapter(DocumentHierarchicalLevel[T, ChapterLeaf]):
             self.label + " " + str(self._number)
         )
 
+    def describe(self) -> str:
+        return f"{self.label} {self.name!r} (depth {self.depth})"
+
     add_chapter = DocumentHierarchicalLevel.add_sublevel
     remove_chapter = DocumentHierarchicalLevel.remove_sublevel
     get_chapters = DocumentHierarchicalLevel.get_sublevels
@@ -841,6 +854,9 @@ class MesoChapter(DocumentHierarchicalLevel[T, ChapterLeaf]):
         return self._get_document_reference_long_of_owned_level(
             self.label + " " + str(self._number)
         )
+
+    def describe(self) -> str:
+        return f"{self.label} {self.name!r} (depth {self.depth})"
 
     add_chapter = DocumentHierarchicalLevel.add_sublevel
     remove_chapter = DocumentHierarchicalLevel.remove_sublevel

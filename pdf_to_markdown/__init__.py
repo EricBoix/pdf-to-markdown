@@ -44,6 +44,7 @@ from .typo_rules import (
     TypoRuleVerdict,
 )
 from .StructuralInfoBase import StructuralInfoBase
+from .RuleListing import RuleListing
 from .Splitter import (
     ChapterSplitter,
     SinglePatternSplitter,
@@ -75,6 +76,7 @@ from .Errors import ConverterError
 from .Traces import (
     PrintDocument,
     print_document_raw_pages,
+    print_rules,
 )
 
 from .MarkdownToDocument import MarkdownToDocument

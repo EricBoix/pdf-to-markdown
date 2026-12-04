@@ -1,5 +1,6 @@
 import pypdf
 from .Errors import ConverterError
+from .RuleListing import RuleListing
 from .Model import (
     TopLevelChapterOfParagraphs,
     SubChapterOfParagraphs,
@@ -10,6 +11,14 @@ from .Model import (
 )
 
 # A set of debugging utilities.
+
+
+def print_rules(structural_info) -> None:
+    """
+    Print the typographic rules of the document as JSON on the standard output
+    (see RuleListing): the answer of a converter that is asked for its rules.
+    """
+    print(RuleListing(structural_info).to_json())
 
 
 def print_document_raw_pages(pdf_filename) -> None:

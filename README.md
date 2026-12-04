@@ -99,6 +99,13 @@ are described in `docs/`:
 - [rules_possible.md](docs/rules_possible.md): the candidate rules, with the
   evidence found for and against.
 
+The converter of a document can list its rules: `print_rules(structural_info)`
+prints them as JSON, one entry per rule (its slug, whether the package or the
+book brings it, its kind, whether it is implicit, what the document declares
+about it, and its statement, the first paragraph of the documentation of its
+class). A converter typically calls it for an option such as `--rules`, which a
+tool can read.
+
 ## Model class diagram
 
 ```mermaid

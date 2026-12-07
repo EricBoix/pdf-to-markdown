@@ -6,6 +6,7 @@ from .Model import (
 )
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
+from .ImplicitListAnnotator import ImplicitListAnnotator
 from .Model import Sentence
 from .PageBreakSeen import PageBreakSeen
 from .PageFontRegistry import PageFontRegistry
@@ -39,6 +40,11 @@ class ParagraphMerger:
         self.structural_info = structural_info
         self._page_fonts = page_fonts if page_fonts is not None else PageFontRegistry()
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
+        # The lists of the book (see ImplicitListAnnotator)
+        self._implicit_lists = ImplicitListAnnotator(
+            structural_info.implicit_list_declarations,
+            structural_info.list_item_marker_patterns,
+        )
         # The rules come from the rule register of the structural information
         self._chapter_rule = structural_info.rule_register.get(
             "MergeNeverCrossesAChapterOrSubChapter"
@@ -263,6 +269,25 @@ class ParagraphMerger:
             # it ends with a closing quotation mark).
             if self._heuristic_starts_next_numbered_list_item(
                 ill_ending_paragraph, ill_starting_paragraph
+            ):
+                continue
+            # The item of a list (it starts with a marker of the book, or it
+            # belongs to a list that the book declares) starting a page is not
+            # the end of the paragraph above, e.g. the last item of the list
+            # above when it bears no final punctuation.
+            if self._implicit_lists.starts_an_item(
+                ill_starting_paragraph.get_markdown_text(),
+                ill_starting_paragraph.page_layout.page_number,
+            ):
+                continue
+            # Likewise, what starts the page that follows the last item of a
+            # list is no continuation of that item.
+            if (
+                self._implicit_lists.ends_a_list(
+                    ill_ending_paragraph.get_markdown_text(),
+                    ill_ending_paragraph.page_layout.page_number,
+                )
+                and not ill_starting_paragraph.get_markdown_text()[:1].islower()
             ):
                 continue
 

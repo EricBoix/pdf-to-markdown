@@ -22,6 +22,12 @@ from .NumberedListAnnotator import (
     NumberedListPlacement,
     NumberedListRole,
 )
+from .ImplicitListAnnotator import (
+    ImplicitListAnnotator,
+    ImplicitListPlacement,
+    ImplicitListRole,
+)
+from .ImplicitListDeclaration import ImplicitListDeclaration
 from .LineWrapper import LineWrapper
 from .ConverterBase import ConverterBase
 from .DocumentBuilder import DocumentBuilder

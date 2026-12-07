@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from .Errors import ConverterError
+from .ImplicitListDeclaration import ImplicitListDeclaration
 from .PageInfo import PageInfo
 from .TableDeclaration import TableDeclaration
 from .typo_rules import (
@@ -124,6 +125,14 @@ class StructuralInfoBase(ABC):
     # docs/rules_configurable.md.
     book_rules: tuple[TypoRule, ...] = ()
 
+    # The markers that start the items of the lists of the book, as regular
+    # expressions matched at the beginning of a paragraph (e.g. r"- " for the
+    # bullet that the book folds to a dash, r"\d+\) " for the items numbered with
+    # a parenthesis). A paragraph that starts with one is an item of a list,
+    # written as an item of a tight markdown list (see ImplicitListAnnotator).
+    # The default declares none: no paragraph is taken for an item.
+    list_item_marker_patterns: tuple[str, ...] = ()
+
     # The levels of chapters of the book, from the one that stands right under the
     # document down to the one that holds the paragraphs (the depth of the
     # hierarchy of the book, e.g. ("Chapter",) for Document/Chapter/Paragraphs or
@@ -169,6 +178,18 @@ class StructuralInfoBase(ABC):
         Derived classes override this with the declarations of their tables.
         The default declares none, in which case the tables (if any) are left
         in the running text.
+        """
+        return []
+
+    @property
+    def implicit_list_declarations(self) -> list[ImplicitListDeclaration]:
+        """The lists of the document whose items bear no marker (see
+        ImplicitListDeclaration).
+
+        Derived classes override this with the declarations of their lists. The
+        default declares none, in which case the lists (if any) are left as
+        paragraphs, unless their items start with one of the
+        list_item_marker_patterns.
         """
         return []
 

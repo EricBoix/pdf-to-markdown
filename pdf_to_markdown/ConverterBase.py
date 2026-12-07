@@ -23,6 +23,9 @@ class ConverterBase(DocumentBuilder):
             structural_info.rule_if_holds("NumberedItemStartingAPageIsNotAContinuation")
             is not None
         )
+        # See ImplicitListAnnotator
+        document.implicit_list_declarations = structural_info.implicit_list_declarations
+        document.list_item_marker_patterns = structural_info.list_item_marker_patterns
         # See LineWrapper (None: the lines of the paragraphs are never broken)
         document.maximum_line_length = maximum_line_length
         DocumentBuilder.__init__(self, document, structural_info, diagnostics)

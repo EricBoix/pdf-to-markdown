@@ -5,6 +5,7 @@ from .Model import TopLevelChapter
 from .PageLayout import PageLayout
 from .TableExtractor import TableExtractor
 from .PageFontRegistry import PageFontRegistry
+from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TableRegistry import TableRegistry
 from .TextExtractor import TextExtractor
 from .TextSanitizer import TextSanitizer
@@ -30,6 +31,7 @@ class DocumentBreaker:
         table_registry: TableRegistry,
         page_fonts: PageFontRegistry,
         diagnostics: DiagnosticsReporter | None = None,
+        page_top_lines: PageTopLinesRegistry | None = None,
     ) -> None:
         self.document = document
         self.structural_info = structural_info
@@ -55,6 +57,7 @@ class DocumentBreaker:
             structural_info,
             diagnostics=self._diagnostics,
             page_fonts=page_fonts,
+            page_top_lines=page_top_lines,
         )
         self.extracted_texts = text_extractor.extract_all()
         self.removed_first_line_indentations = (

@@ -47,6 +47,37 @@ A lowercase start on the next page continues the paragraph of the page before.
 - **Code:** `typo_rules/LowercaseTailContinues.py`.
 - **Trap:** a lowercase start after a complete last sentence.
 
+### IndentedTailStartsParagraph
+
+A first line indented against the rest of its own paragraph begins a new
+paragraph: the text starting a page with such an indent does not continue the
+last sentence of the page before. It is asked right after
+`LowercaseTailContinues` (a cut sentence continues whatever the indent) and
+before `UnpunctuatedHeadContinues`: the head of a page break can be the title of
+a dropped illustration, which has no terminal punctuation.
+
+- **Indent:** counted in whitespaces of the layout text of the page, as
+  `TextExtractor` extracts it (`PageTopLinesRegistry` keeps the first lines of
+  each page before the leading whitespace is stripped). The first printed line
+  of the page (found by its first letters) is indented when it starts at least
+  two whitespaces (`PageFirstLineIndentation.MINIMUM_INDENT_CHARACTERS`) to the
+  right of the line below it. Two lines of the same page are compared, since
+  the layout text reads the indentation against the leftmost text of each page.
+  A margin start, a block indent (both lines indented alike) or a hanging
+  indent says nothing.
+- **Never says "continues":** a page that opens at the margin may continue the
+  paragraph above or not (see `MarginStartContinues` in
+  [rules_possible.md](rules_possible.md)).
+- **Code:** `typo_rules/IndentedTailStartsParagraph.py`, asked in
+  `ParagraphMerger._continues` for the paragraphs only (captions and blockquotes
+  are indented by nature).
+- **Trap:** an indented first line after a last sentence without terminal
+  punctuation, followed by a text starting with a lowercase letter (a cut
+  sentence cannot start a paragraph: the wrapped line of an endnote has a
+  hanging indent). The warning is given even though `LowercaseTailContinues`
+  decides first. A page whose first line cannot be found is traced in the debug
+  log of a book that holds the rule.
+
 ### UnpunctuatedHeadContinues
 
 A last sentence without terminal punctuation continues on the next page.

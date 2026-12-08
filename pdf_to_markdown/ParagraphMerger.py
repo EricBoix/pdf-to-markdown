@@ -9,7 +9,12 @@ from .Errors import ConverterError
 from .ImplicitListAnnotator import ImplicitListAnnotator
 from .Model import Sentence
 from .PageBreakSeen import PageBreakSeen
+from .PageFirstLineIndentation import (
+    PageFirstLineIndentation,
+    PageFirstLineIndentationKind,
+)
 from .PageFontRegistry import PageFontRegistry
+from .PageTopLinesRegistry import PageTopLinesRegistry
 from .typo_rules import TypoRuleForMerge, TypoRuleVerdict
 
 
@@ -36,9 +41,13 @@ class ParagraphMerger:
         structural_info,
         page_fonts: PageFontRegistry | None = None,
         diagnostics: DiagnosticsReporter | None = None,
+        page_top_lines: PageTopLinesRegistry | None = None,
     ) -> None:
         self.structural_info = structural_info
         self._page_fonts = page_fonts if page_fonts is not None else PageFontRegistry()
+        self._page_top_lines = (
+            page_top_lines if page_top_lines is not None else PageTopLinesRegistry()
+        )
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         # The lists of the book (see ImplicitListAnnotator)
         self._implicit_lists = ImplicitListAnnotator(
@@ -66,6 +75,9 @@ class ParagraphMerger:
                 "structural information declares no size (footnote_reference_sizes): "
                 "it finds no footnote reference."
             )
+        self._indented_tail_rule = structural_info.rule_if_holds(
+            "IndentedTailStartsParagraph"
+        )
         self._merge_rules: list[TypoRuleForMerge] = (
             structural_info.rule_register.merge_rules()
         )
@@ -87,10 +99,40 @@ class ParagraphMerger:
         )
         return Sentence(text, head.page_layout)
 
-    def _continues(self, head: Sentence, tail: Sentence) -> bool:
+    def _first_line_indentation_of_the_tail_page(
+        self, tail: Sentence
+    ) -> PageFirstLineIndentation:
+        """The indentation of the first printed line of the page that the tail
+        starts (rule IndentedTailStartsParagraph, see docs/rules_configurable.md).
+        A page whose lines cannot be read is reported for a document that holds
+        the rule (its trap)."""
+        indentation = self._page_top_lines.first_line_indentation(
+            tail.page_layout.page_number, tail.text
+        )
+        if (
+            self._indented_tail_rule is not None
+            and indentation.kind is PageFirstLineIndentationKind.UNKNOWN
+        ):
+            self._diagnostics.debug(
+                f"The first line of page {tail.page_layout.page_number} "
+                f"(starts with: {tail.text[:60]!r}) was not found or has no line "
+                f"below it: its indentation is unknown."
+            )
+        return indentation
+
+    def _continues(
+        self,
+        head: Sentence,
+        tail: Sentence,
+        page_first_line_indentation: PageFirstLineIndentation | None = None,
+    ) -> bool:
         """Whether the tail (the first sentence of a page) continues the head (the
         last sentence of the page before), according to the typographic rules the
         structural info declares to hold.
+
+        The page_first_line_indentation (the indentation of the first printed line
+        of the page of the tail) is given for the paragraph merge only: captions
+        and blockquotes are indented by nature.
 
         The rules are asked in order, the first verdict that is not NO_OPINION
         decides. When no declared rule decides the answer is no: a false split
@@ -105,7 +147,7 @@ class ParagraphMerger:
             if self.structural_info.rule_holds(rule.name)
         ]
         for rule in holding_rules:
-            if rule.contradicted_by(head, tail):
+            if rule.contradicted_by(head, tail, page_first_line_indentation):
                 self._diagnostics.warn(
                     f"The rule {rule.name} is declared to hold but the page break "
                     f"between page {head.page_layout.page_number} "
@@ -114,7 +156,7 @@ class ParagraphMerger:
                     f"(starts with: {tail.text[:60]!r}) contradicts it."
                 )
         for rule in holding_rules:
-            verdict = rule.verdict(head, tail)
+            verdict = rule.verdict(head, tail, page_first_line_indentation)
             if verdict is not TypoRuleVerdict.NO_OPINION:
                 return verdict is TypoRuleVerdict.CONTINUES
         return False
@@ -258,10 +300,15 @@ class ParagraphMerger:
             head = self._without_footnote_reference(
                 ill_ending_paragraph.get_sentences()[-1], page_number
             )
-            self.page_breaks_seen.append(
-                PageBreakSeen.of(head, ill_starting_paragraph.get_sentences()[0])
+            tail = ill_starting_paragraph.get_sentences()[0]
+            # Rule IndentedTailStartsParagraph, see docs/rules_configurable.md
+            page_first_line_indentation = self._first_line_indentation_of_the_tail_page(
+                tail
             )
-            if not self._continues(head, ill_starting_paragraph.get_sentences()[0]):
+            self.page_breaks_seen.append(
+                PageBreakSeen.of(head, tail, page_first_line_indentation)
+            )
+            if not self._continues(head, tail, page_first_line_indentation):
                 continue
             # The item of a numbered list (e.g. an endnote) starting a page
             # is not the end of the paragraph above, even when the sentence

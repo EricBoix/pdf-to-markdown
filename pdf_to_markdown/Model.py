@@ -455,7 +455,9 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
         entries = [
             (
                 (sublevel.get_markdown_text(), sublevel.page_layout.page_number)
+                # (A caption stands apart from the running text, items included)
                 if isinstance(sublevel, Paragraph)
+                and not isinstance(sublevel, CaptionParagraph)
                 else None
             )
             for sublevel in sublevels
@@ -527,12 +529,39 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
         # Note: we can not delegate the markdown generation to
         # Sentence.to_markdown() since we would have to use md_file.new_line()
         # which (as expected) adds an unwanted mandatory line break
-        if self.implicit_list_placement.tight:
+        if self.implicit_list_placement.role == ImplicitListRole.CONTINUATION:
+            self._write_continuation_of_item(md_file, page_markers)
+        elif self.implicit_list_placement.tight:
             # The item of a list follows the item above it on the next line
             # (a blank line would turn a tight list into a loose one)
             md_file.write("\n" + self._get_markdown_lines(page_markers))
         else:
             md_file.new_paragraph(self._get_markdown_lines(page_markers))
+
+    def _write_continuation_of_item(self, md_file: MdUtils, page_markers: bool) -> None:
+        """Write a paragraph that goes on with the item above it (see
+        ImplicitListRole.CONTINUATION) on the line of the item. A page marker
+        stands between the two when asked for: the text then goes on the line
+        below the marker, at the column of the content of the item."""
+        text = self._get_markdown_lines(page_markers)
+        owner_sublevels = (
+            self.owning_hierarchical_level.get_sublevels_with_page_breaks()
+        )
+        index = next(
+            position
+            for position, sublevel in enumerate(owner_sublevels)
+            if sublevel is self
+        )
+        marker_above = (
+            page_markers
+            and index > 0
+            and isinstance(owner_sublevels[index - 1], PageBreak)
+        )
+        if marker_above:
+            indentation = " " * self.implicit_list_placement.content_indentation
+            md_file.write("\n" + indentation + text)
+        else:
+            md_file.write(" " + text)
 
     def get_markdown_text(self) -> str:
         """The text of the paragraph, as written in markdown (no list role)."""

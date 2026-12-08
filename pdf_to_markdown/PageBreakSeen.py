@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from .Model import Sentence
+from .PageFirstLineIndentation import PageFirstLineIndentation
 
 
 @dataclass(frozen=True)
@@ -15,11 +16,20 @@ class PageBreakSeen:
 
     head: Sentence
     tail: Sentence
+    # The indentation of the first printed line of the page of the tail (None
+    # when it was not asked for, see ParagraphMerger)
+    page_first_line_indentation: PageFirstLineIndentation | None = None
 
     @classmethod
-    def of(cls, head: Sentence, tail: Sentence) -> "PageBreakSeen":
+    def of(
+        cls,
+        head: Sentence,
+        tail: Sentence,
+        page_first_line_indentation: PageFirstLineIndentation | None = None,
+    ) -> "PageBreakSeen":
         """The page break between a head and a tail, with copies of both."""
         return cls(
             Sentence(head.text, head.page_layout.__copy__()),
             Sentence(tail.text, tail.page_layout.__copy__()),
+            page_first_line_indentation,
         )

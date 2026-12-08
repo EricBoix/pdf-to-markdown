@@ -70,6 +70,11 @@ from .TitlePlaceholder import TitlePlaceholder
 from .FontBlockFinder import FontBlock, FontBlockFinder
 from .FontBlockMarker import FontBlockMarker
 from .PageFontRegistry import PageFontRegistry
+from .PageFirstLineIndentation import (
+    PageFirstLineIndentation,
+    PageFirstLineIndentationKind,
+)
+from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TablePlaceholder import TablePlaceholder
 from .TableRegistry import SpanningCellText, TableContent, TableRegistry
 from .DroppedElementNote import DroppedElementNote

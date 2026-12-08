@@ -15,6 +15,7 @@ from .KeyPointIsAPullQuote import KeyPointIsAPullQuote
 from .LayoutTextCarriesIndentationAndColumns import (
     LayoutTextCarriesIndentationAndColumns,
 )
+from .IndentedTailStartsParagraph import IndentedTailStartsParagraph
 from .LowercaseTailContinues import LowercaseTailContinues
 from .MergeNeverCrossesAChapterOrSubChapter import (
     MergeNeverCrossesAChapterOrSubChapter,

@@ -26,6 +26,7 @@ from .PageBreakSeen import PageBreakSeen
 from .SectionDropper import SectionDropper
 from .FontBlockMarker import FontBlockMarker
 from .PageFontRegistry import PageFontRegistry
+from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TableRegistry import SpanningCellText, TableRegistry
 from .typo_rules import (
     LevelIsOnItsPrintedPage,
@@ -63,8 +64,13 @@ class DocumentBuilder(TextSanitizer, ABC):
         self._font_block_marker = FontBlockMarker(
             structural_info, self._page_fonts, diagnostics=self._diagnostics
         )
+        # The top lines of the pages, for the rule IndentedTailStartsParagraph
+        self._page_top_lines = PageTopLinesRegistry()
         self._paragraph_merger = ParagraphMerger(
-            structural_info, self._page_fonts, diagnostics=self._diagnostics
+            structural_info,
+            self._page_fonts,
+            diagnostics=self._diagnostics,
+            page_top_lines=self._page_top_lines,
         )
         self._section_dropper = SectionDropper(
             structural_info, diagnostics=self._diagnostics

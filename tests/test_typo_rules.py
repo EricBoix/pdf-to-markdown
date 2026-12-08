@@ -52,6 +52,7 @@ class TestTypoRuleRegister:
         names = [rule.name for rule in TypoRuleRegister.default().merge_rules()]
         assert names == [
             "LowercaseTailContinues",
+            "IndentedTailStartsParagraph",
             "UnpunctuatedHeadContinues",
             "CompleteHeadUppercaseTailStartsParagraph",
         ]

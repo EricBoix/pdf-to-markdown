@@ -39,6 +39,7 @@ class ConverterBase(DocumentBuilder):
             self._table_registry,
             self._page_fonts,
             diagnostics=self._diagnostics,
+            page_top_lines=self._page_top_lines,
         )
         document_breaker.break_document_into_chapters()
 

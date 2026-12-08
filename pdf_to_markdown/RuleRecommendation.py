@@ -103,11 +103,15 @@ class RuleRecommendation:
         contradicted_examples: list[dict] = []
         supported = contradicted = 0
         for page_break in self._page_breaks_seen:
-            verdict = rule.verdict(page_break.head, page_break.tail)
+            verdict = rule.verdict(
+                page_break.head, page_break.tail, page_break.page_first_line_indentation
+            )
             if verdict is TypoRuleVerdict.NO_OPINION:
                 continue
             verdicts[verdict.value] += 1
-            if rule.contradicted_by(page_break.head, page_break.tail):
+            if rule.contradicted_by(
+                page_break.head, page_break.tail, page_break.page_first_line_indentation
+            ):
                 contradicted += 1
                 examples = contradicted_examples
             else:

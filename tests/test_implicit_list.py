@@ -9,6 +9,7 @@ import pytest
 from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
+    CaptionParagraph,
     ConverterError,
     Document,
     ImplicitListAnnotator,
@@ -255,6 +256,79 @@ class TestMarkdown:
             marker_patterns=DASH_AND_PARENTHESIS,
         )
         assert "- one\n  <!-- page reader=2 pdf=2 -->\n- two\n- three" in text
+
+    def test_a_lowercase_paragraph_of_a_declared_list_continues_its_item(self):
+        text = markdown(
+            [
+                paragraph("First thing, a lack", PAGE_ONE),
+                paragraph("of motivation.", PAGE_ONE),
+                paragraph("Last thing", PAGE_ONE),
+            ],
+            declarations=[declaration("First", "Last", 0, 0)],
+            page_markers=False,
+        )
+        assert "- First thing, a lack of motivation.\n- Last thing" in text
+
+    def test_a_paragraph_that_starts_no_declared_item_continues_its_item(self):
+        text = markdown(
+            [
+                paragraph("Skills: Learning.", PAGE_ONE),
+                paragraph("Purifying the mind.", PAGE_ONE),
+                paragraph("Mastery: Done.", PAGE_ONE),
+            ],
+            declarations=[
+                ImplicitListDeclaration(
+                    "list", 0, "Skills:", 0, "Mastery:", ("Skills:", "Mastery:")
+                )
+            ],
+            page_markers=False,
+        )
+        assert "- Skills: Learning. Purifying the mind.\n- Mastery: Done." in text
+
+    def test_a_lowercase_paragraph_after_the_last_item_continues_it(self):
+        text = markdown(
+            [
+                paragraph("First thing", PAGE_ONE),
+                paragraph("Last thing, you have", PAGE_ONE),
+                paragraph("unwavering attention.", PAGE_ONE),
+                paragraph("Prose.", PAGE_ONE),
+            ],
+            declarations=[
+                ImplicitListDeclaration(
+                    "list", 0, "First", 0, "Last", ("First", "Last")
+                )
+            ],
+            page_markers=False,
+        )
+        assert "- Last thing, you have unwavering attention.\n\nProse." in text
+
+    def test_a_caption_among_the_items_is_no_item(self):
+        chapter_items = [
+            paragraph("First thing", PAGE_ONE),
+            CaptionParagraph(PAGE_ONE),
+            paragraph("Last thing", PAGE_ONE),
+        ]
+        chapter_items[1].add_sublevel(Sentence("Title of a picture", PAGE_ONE))
+        text = markdown(
+            chapter_items,
+            declarations=[declaration("First", "Last", 0, 0)],
+            page_markers=False,
+        )
+        assert "- First thing\n\nTitle of a picture\n\n- Last thing" in text
+
+    def test_a_page_marker_before_a_continuation_stays_inside_the_item(self):
+        text = markdown(
+            [
+                paragraph("First thing, a lack", PAGE_ONE),
+                paragraph("of motivation.", PAGE_TWO),
+                paragraph("Last thing", PAGE_TWO),
+            ],
+            declarations=[declaration("First", "Last", 0, 1)],
+        )
+        assert (
+            "- First thing, a lack\n  <!-- page reader=2 pdf=2 -->\n  of motivation."
+            "\n- Last thing" in text
+        )
 
     def test_a_page_marker_before_the_first_item_is_a_paragraph_of_its_own(self):
         text = markdown(

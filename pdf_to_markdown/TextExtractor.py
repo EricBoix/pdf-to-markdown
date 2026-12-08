@@ -1,5 +1,6 @@
 from .DiagnosticsReporter import DiagnosticsReporter
 from .PageFontRegistry import PageFontRegistry
+from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TextSanitizer import TextSanitizer
 
 
@@ -28,6 +29,7 @@ class TextExtractor:
         structural_info,
         diagnostics: DiagnosticsReporter | None = None,
         page_fonts: PageFontRegistry | None = None,
+        page_top_lines: PageTopLinesRegistry | None = None,
     ) -> None:
         self.reader = reader
         self.structural_info = structural_info
@@ -59,6 +61,11 @@ class TextExtractor:
             or structural_info.rule_if_holds("FootnoteReferenceIsSetInASmallerSize")
             is not None
         )
+        # The top lines of the pages, with their indentation, for the rule
+        # IndentedTailStartsParagraph (kept whether the document holds the rule or
+        # not: the evidence of the rule is read on any document, see
+        # RuleRecommendation)
+        self._page_top_lines = page_top_lines
         # For each page, the number of whitespaces that were removed from the
         # indentation of its first line (see ExtractedPage).
         self.removed_first_line_indentations: dict[int, int] = {}
@@ -151,6 +158,11 @@ class TextExtractor:
             # docs/rules_configurable.md
             if self._fonts_are_needed:
                 self._keep_fonts(page_number, original_page)
+            # Rule IndentedTailStartsParagraph, see docs/rules_configurable.md
+            # The indentation of the first lines of the page is read before the
+            # leading whitespace is stripped.
+            if self._page_top_lines is not None:
+                self._page_top_lines.add(page_number, text)
             # lstrip is required before holds_new_chapter classification
             # It is delegated to the structural info because a book might
             # have to keep the indentation of the first line of a page (e.g.

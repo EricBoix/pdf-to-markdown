@@ -13,6 +13,9 @@ class ImplicitListRole(Enum):
     # The paragraph is an item of a list that the original document sets with
     # no list marker of markdown (see ImplicitListAnnotator).
     ITEM = "item"
+    # The paragraph goes on with the item above it: a line of the item that the
+    # original document indents (a hanging indent) was cut as a paragraph.
+    CONTINUATION = "continuation"
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,10 @@ class ImplicitListAnnotator:
       bullet is folded to, or "1) "), or
     - it lies within the span of a list that the book declares (see
       ImplicitListDeclaration).
+    A paragraph of such a span that starts with a lowercase letter and has no
+    marker goes on with the item above it (see ImplicitListRole.CONTINUATION):
+    an item starts with a capital. Failure mode: an item that starts with a
+    lowercase letter is glued onto the item above it.
     Assumption: a paragraph that starts with a marker of the book is an item,
     whatever the item that precedes it. Failure mode: a paragraph that merely
     starts with a hyphen (a bullet and a hyphen are folded to the same
@@ -90,10 +97,31 @@ class ImplicitListAnnotator:
                 previous_item = None
                 continue
             text, _page_number = entry
-            enclosing_lists = sum(1 for start, end in spans if start <= index <= end)
+            enclosing = [
+                (start, declaration)
+                for start, end, declaration in spans
+                if start <= index <= end
+            ]
+            enclosing_lists = len(enclosing)
             marker_width = self._marker_width(text)
             if enclosing_lists:
                 depth = enclosing_lists - 1
+                if (
+                    previous_item is not None
+                    and previous_item.depth == depth
+                    and not self._marker_width(text)
+                    and self._goes_on_with_the_item_above(
+                        text, max(enclosing, key=lambda found: found[0])[1]
+                    )
+                ):
+                    placements[index] = ImplicitListPlacement(
+                        ImplicitListRole.CONTINUATION,
+                        depth=depth,
+                        tight=True,
+                        content_indentation=previous_item.content_indentation,
+                        comment_indentation=previous_item.content_indentation,
+                    )
+                    continue
                 added_marker = "" if marker_width else self.ADDED_MARKER
                 content_width = marker_width or len(self.ADDED_MARKER)
             elif marker_width:
@@ -116,6 +144,17 @@ class ImplicitListAnnotator:
             placements[index] = placement
             previous_item = placement
         return placements
+
+    @staticmethod
+    def _goes_on_with_the_item_above(
+        text: str, declaration: ImplicitListDeclaration
+    ) -> bool:
+        """Whether a paragraph of the innermost declared list that encloses it
+        goes on with the item above it: it starts with none of the item starts
+        that the list declares, or (none declared) with a lowercase letter."""
+        if declaration.item_start_texts:
+            return not text.startswith(tuple(declaration.item_start_texts))
+        return text[:1].islower()
 
     def starts_an_item(self, text: str, page_number: int) -> bool:
         """Whether a paragraph that starts a page is the first line of an item,
@@ -160,8 +199,8 @@ class ImplicitListAnnotator:
 
     def _find_spans(
         self, entries: "list[tuple[str, int] | None]"
-    ) -> list[tuple[int, int]]:
-        """The (first index, last index) of each declared list found among the
+    ) -> list[tuple[int, int, ImplicitListDeclaration]]:
+        """The (first index, last index, declaration) of each declared list found among the
         siblings of the level. A list that starts elsewhere is not looked for
         here; one that starts here and ends nowhere is reported."""
         spans = []
@@ -181,8 +220,29 @@ class ImplicitListAnnotator:
                     "is not found: the list is left as paragraphs."
                 )
                 continue
-            spans.append((start, end))
+            end = self._end_of_the_last_item(entries, end)
+            spans.append((start, end, declaration))
         return spans
+
+    def _end_of_the_last_item(
+        self, entries: "list[tuple[str, int] | None]", last_item_index: int
+    ) -> int:
+        """The index of the last paragraph of the last item of a list: the
+        paragraphs that follow the one starting it and start with a lowercase
+        letter go on with it (a hanging indent cut the item), whatever the item
+        starts that the list declares: a capital after the list is no more the
+        list."""
+        end = last_item_index
+        while end + 1 < len(entries):
+            following = entries[end + 1]
+            if (
+                following is None
+                or self._marker_width(following[0])
+                or not following[0][:1].islower()
+            ):
+                break
+            end += 1
+        return end
 
     @staticmethod
     def _find_item(

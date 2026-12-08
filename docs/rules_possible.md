@@ -18,75 +18,61 @@ what holds across books, or what is measured, is kept here.
 
 ## IndentedTailStartsParagraph
 
-A first-line indent begins a new paragraph.
+Moved to [rules_configurable.md](rules_configurable.md): the code relies on it.
+What was measured is kept here.
 
-- **Status:** not used by the code. The extractor records the indentation it
-  removes (`removed_first_line_indentations`, `ExtractedPage`), but only
-  `TableExtractor` reads it. The paragraph merger ignores it. Nothing says yet
-  that the layout text gives a usable indent against the margin of the page.
-- **Not universal:** a book may indent no paragraph, or all of them.
-- **Seen:** a paragraph opening a page with a first-line indent, after a
-  paragraph ending with a footnote number, was a new paragraph and not a
-  continuation.
-- **Spike (done):** the layout text of pypdf gives a usable indent. The margin
-  of a page is the most common indentation of its long lines (at least 40
-  characters); the indent of a line is read against it. The first line of the
-  text starting a page is looked for in the layout text of that page; it is
-  "indented" when it starts at least two spaces to the right of the margin,
-  "at the margin" when it starts within one space of it. Counts on the three
-  books converted so far, at the page breaks where a merge can take place (the
-  first text of a chapter or sub-chapter, a paragraph preceded by a title or
-  a table, and the captions of removed pictures that were seen on a page are
-  left out):
-
-  | Book | new, indented | new, margin | new, margin, seen | cannot start |
-  | --- | --- | --- | --- | --- |
-  | first | 97 | 66 | 3 | 9 |
-  | second | 1 | 12 | 0 | 5 |
-  | third | 30 | 11 | 0 | 2 |
-
-  | Book | merged, margin | merged, indented |
-  | --- | --- | --- |
-  | first | 171 | 12 |
-  | second | 1 | 0 |
-  | third | 58 | 0 |
-
-  "new": the first text of the page starts a paragraph of its own. "merged": it
-  continues the paragraph above. "new, margin, seen": a page opening at the
-  margin that was looked at on the page and should have continued the paragraph
-  above. "cannot start": the last sentence above is unfinished or the text
-  starts with a lowercase letter, so it cannot be the start of a paragraph (in
-  the second and third books these are lines of the title pages). Not in the
-  tables: the lines that the text could not be found on, and the lines
-  outdented by three or more spaces, which are unexplained.
-- **Direction:** a continuation of a paragraph is almost never indented. In a
-  book that indents its paragraphs, a page opening at the margin continues the
-  paragraph above, even when the last sentence above is finished and the text
-  starts with a capital (two such pages in the first book, which the rule
-  `CompleteHeadUppercaseTailStartsParagraph` split). The indent is thus a signal
-  in both ways. The second book indents nothing: the indent says nothing there.
-- **Seen on a page:** the first book has 12 page breaks where the text was
-  merged although the first line of the page is indented. One was looked at (a
-  pull quote attribution ending a page, without terminal punctuation, glued to
-  the indented paragraph opening the next page: "...Nash So let go of
-  expectations..."): a false merge that the indent would have prevented, by the
-  rule deciding before `UnpunctuatedHeadContinues`. The others were not looked
-  at.
+- **Not universal:** a book may indent no paragraph, or all of them. The second
+  book indents nothing: the indent says nothing there.
+- **Spike on the first book (annotated by hand):** pages are the keys of
+  `pages_info` (0-based), a break reads head page→tail page. Of the 24 breaks
+  where the tail opens at the margin after a finished sentence, 6 continue the
+  paragraph above (65→66, 83→84, 89→90, 154→155, 278→279, 448→449) and 18 do
+  not (10 items of an implicit list, 4 section headers, a numbered item, a lettered
+  item and 2 plain new paragraphs). Of the 13 breaks that the converter merged
+  with an indented tail, 2 were false merges where the tail has a first-line
+  indent (116→117 and 370→371, after the title of a dropped illustration):
+  these are what the rule fixes. A block indent inside a sentence is a right
+  merge (295→296, 500→501), and the wrapped line of an endnote with a
+  hanging indent (503→504) is a right merge too.
+- **Indent:** the first lines of the pages of the first book read by the layout
+  text: the first line of a paragraph stands about 3 whitespaces to the right of
+  the line below it. A block indent (an implicit list) or a hanging indent (the
+  notes) is read against the other lines: the comparison of two lines of a page
+  is what keeps the rule from reading them as a first-line indent.
 - **Against the declarations of the pages:** a book flags a page
   `paragraph_fits_on_page` to say that its last paragraph is not continued on
   the next page. The flags whose next page opens with an indented line are the
-  ones the rule would make redundant: 5 of 51 in the first book, 2 of 8 in the
+  ones the rule makes redundant: 5 of 51 in the first book, 2 of 8 in the
   second (where the indent says nothing), 26 of 46 in the third. The flags
   whose next page opens at the margin (39, 3 and 9) are what only a human knew.
   Not counted: the flags that the other merge rules would already make
   redundant (a complete last sentence and an uppercase start), and the flags
   whose line was not found (5, 3 and 7), or whose next page opens a chapter (2
-  in the third book) or has no paragraph (1).
-- **Next:** the rule needs the indent of the first line of a page against its
-  margin, kept by the extractor (today only the stripped width of the first
-  line is kept, and a running header removed afterwards by a book moves the
-  first line), and an order among the merge rules (an indented tail decides
-  before the others).
+  in the third book) or has no paragraph (1). A flag is removed only when the
+  conversion stays byte-identical without it.
+
+## MarginStartContinues
+
+A first line at the margin continues the paragraph above.
+
+- **Status:** rejected. A page opening at the margin continues the paragraph
+  above in only 6 of the 24 breaks of the first book where it follows a
+  finished sentence (evidence in the annotation file of that book): the others
+  are items of lists, section headers, numbered or lettered items and plain new
+  paragraphs. A rule saying "continues" would merge them.
+
+## PageStartingInALeadFontIsNotAContinuation
+
+A page opening with a bold, a semibold or a 23 pt first fragment does not
+continue the paragraph above.
+
+- **Status:** parked: no rule depends on it. In the first book, 14 of the 17
+  breaks at the margin that do not continue start in such a font (the bold lead
+  word of an item of a list, a section header), and none of the 6 that do. The
+  lists of a book are declared instead (`implicit_list_declarations`, see
+  [implicit_lists.md](implicit_lists.md)): the font would only help to find them.
+- **Limit:** 3 of the 235 breaks inside a sentence also start in such a font:
+  the rule would apply only after a finished sentence.
 
 ## DigitsAfterPunctuationAreFootnotes
 
@@ -193,7 +179,10 @@ text, and is stripped.
   page).
 - **Proposal:** the override is the book saying "the indent of the first line of
   a page carries information": the same belief as
-  `IndentedTailStartsParagraph`. Decide them together.
+  `IndentedTailStartsParagraph`. Decide them together. The rule
+  `IndentedTailStartsParagraph` now reads the first lines of the layout text
+  before they are stripped (`PageTopLinesRegistry`), so it does not need the
+  override: this entry stays parked.
 
 ### Hardwired: the page breaks and the tree
 
@@ -236,7 +225,10 @@ to the documentation of `TextSanitizer`) starts a new paragraph.
   inside a page and not across a page break. The merge across a page break
   ignores the indent that the same book uses inside the page, because the
   indent of the first line of a page is stripped (see
-  `PageTextLeadingWhitespaceIsMargin`). The two belong together.
+  `PageTextLeadingWhitespaceIsMargin`). The two belong together. Across a page
+  break the rule `IndentedTailStartsParagraph` now reads the indent (see
+  [rules_configurable.md](rules_configurable.md)); inside a page this entry
+  stays parked.
 - **Proposal:** one rule (`IndentedLineStartsParagraph`), whose action sites
   are the paragraph breaking pattern and `ParagraphMerger._continues`.
 

@@ -3,6 +3,7 @@ from abc import abstractmethod
 from typing import ClassVar
 
 from ..Model import Sentence
+from ..PageFirstLineIndentation import PageFirstLineIndentation
 from .TypoRule import TypoRule
 from .TypoRuleVerdict import TypoRuleVerdict
 
@@ -28,11 +29,25 @@ class TypoRuleForMerge(TypoRule):
         return bool(cls.TERMINAL_PUNCTUATION.search(sentence.text))
 
     @abstractmethod
-    def verdict(self, head: Sentence, tail: Sentence) -> TypoRuleVerdict:
-        """What this rule says about the page break between head and tail."""
+    def verdict(
+        self,
+        head: Sentence,
+        tail: Sentence,
+        page_first_line_indentation: PageFirstLineIndentation | None = None,
+    ) -> TypoRuleVerdict:
+        """What this rule says about the page break between head and tail.
+
+        The page_first_line_indentation is the indentation of the first printed
+        line of the page that the tail starts (None when it is not known): the
+        rules that only read the text of the two sentences ignore it."""
         ...
 
-    def contradicted_by(self, head: Sentence, tail: Sentence) -> bool:
+    def contradicted_by(
+        self,
+        head: Sentence,
+        tail: Sentence,
+        page_first_line_indentation: PageFirstLineIndentation | None = None,
+    ) -> bool:
         """Whether this page break contradicts the rule, supposing it holds.
 
         A trap, not a decision: a document that declares the rule is warned
@@ -41,9 +56,16 @@ class TypoRuleForMerge(TypoRule):
         """
         return False
 
-    def supported_by(self, head: Sentence, tail: Sentence) -> bool:
+    def supported_by(
+        self,
+        head: Sentence,
+        tail: Sentence,
+        page_first_line_indentation: PageFirstLineIndentation | None = None,
+    ) -> bool:
         """Whether this page break is an instance of the rule (the rule decides
         it and nothing contradicts it)."""
         return self.verdict(
-            head, tail
-        ) is not TypoRuleVerdict.NO_OPINION and not self.contradicted_by(head, tail)
+            head, tail, page_first_line_indentation
+        ) is not TypoRuleVerdict.NO_OPINION and not self.contradicted_by(
+            head, tail, page_first_line_indentation
+        )

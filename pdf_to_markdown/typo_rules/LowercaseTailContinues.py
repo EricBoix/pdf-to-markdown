@@ -1,4 +1,5 @@
 from ..Model import Sentence
+from ..PageFirstLineIndentation import PageFirstLineIndentation
 from .TypoRuleForMerge import TypoRuleForMerge
 from .TypoRuleVerdict import TypoRuleVerdict
 
@@ -10,12 +11,22 @@ class LowercaseTailContinues(TypoRuleForMerge):
     (an uncommon start for a sentence that follows a complete one).
     """
 
-    def verdict(self, head: Sentence, tail: Sentence) -> TypoRuleVerdict:
+    def verdict(
+        self,
+        head: Sentence,
+        tail: Sentence,
+        page_first_line_indentation: PageFirstLineIndentation | None = None,
+    ) -> TypoRuleVerdict:
         if tail.text[:1].islower():
             return TypoRuleVerdict.CONTINUES
         return TypoRuleVerdict.NO_OPINION
 
-    def contradicted_by(self, head: Sentence, tail: Sentence) -> bool:
+    def contradicted_by(
+        self,
+        head: Sentence,
+        tail: Sentence,
+        page_first_line_indentation: PageFirstLineIndentation | None = None,
+    ) -> bool:
         return self.verdict(
             head, tail
         ) is TypoRuleVerdict.CONTINUES and self.ends_with_terminal_punctuation(head)

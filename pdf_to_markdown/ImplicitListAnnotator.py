@@ -191,7 +191,7 @@ class ImplicitListAnnotator:
                     text, page_number, declaration.item_start_fonts
                 )
             )
-        return text[:1].islower()
+        return text.lstrip()[:1].islower()
 
     def _starts_with_a_lead_word(
         self, text: str, page_number: int, fonts: "tuple[str, ...]"
@@ -230,7 +230,7 @@ class ImplicitListAnnotator:
             elif (
                 declaration.start_page_number < page_number
                 and page_number <= declaration.end_page_number
-                and not text[:1].islower()
+                and not text.lstrip()[:1].islower()
             ):
                 return True
         return False
@@ -351,7 +351,7 @@ class ImplicitListAnnotator:
             if (
                 following is None
                 or self._marker_width(following[0])
-                or not following[0][:1].islower()
+                or not following[0].lstrip()[:1].islower()
             ):
                 break
             end += 1

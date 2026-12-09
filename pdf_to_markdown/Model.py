@@ -555,7 +555,9 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
         ImplicitListRole.CONTINUATION) on the line of the item. A page marker
         stands between the two when asked for: the text then goes on the line
         below the marker, at the column of the content of the item."""
-        text = self._get_markdown_lines(page_markers)
+        # (The original indentation of the line is dropped: the line is placed
+        # on the item, not at its original column)
+        text = self._get_markdown_lines(page_markers).lstrip()
         owner_sublevels = (
             self.owning_hierarchical_level.get_sublevels_with_page_breaks()
         )

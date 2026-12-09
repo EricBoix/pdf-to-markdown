@@ -286,6 +286,18 @@ class TestMarkdown:
         )
         assert "- Skills: Learning. Purifying the mind.\n- Mastery: Done." in text
 
+    def test_the_original_indentation_of_a_continuation_is_dropped(self):
+        text = markdown(
+            [
+                paragraph("First thing, a lack", PAGE_ONE),
+                paragraph("   of motivation.", PAGE_ONE),
+                paragraph("Last thing", PAGE_ONE),
+            ],
+            declarations=[declaration("First", "Last", 0, 0)],
+            page_markers=False,
+        )
+        assert "- First thing, a lack of motivation.\n- Last thing" in text
+
     def test_a_lowercase_paragraph_after_the_last_item_continues_it(self):
         text = markdown(
             [

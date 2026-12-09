@@ -20,6 +20,8 @@ from .Errors import ConverterError
 from .LevelBreaker import LevelBreaker, TextWithLayout
 from .TextSanitizer import TextSanitizer
 from .ParagraphMerger import ParagraphMerger
+from .ImplicitListAnnotator import ImplicitListAnnotator
+from .ImplicitListItemArranger import ImplicitListItemArranger
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
 from .PageBreakInserter import PageBreakInserter
 from .PageBreakSeen import PageBreakSeen
@@ -79,6 +81,12 @@ class DocumentBuilder(TextSanitizer, ABC):
             rule=structural_info.rule_if_holds("BlockquoteRepeatingParagraphIsDropped"),
             diagnostics=self._diagnostics,
         )
+        # The paragraphs of the implicit lists: one paragraph per item
+        self._implicit_list_item_arranger = ImplicitListItemArranger(
+            ImplicitListAnnotator(
+                structural_info.implicit_list_declarations, self._page_fonts
+            )
+        )
         self._page_break_inserter = PageBreakInserter(
             reading_order_rule=structural_info.rule_if_holds("ReadingOrderIsLineOrder"),
             diagnostics=self._diagnostics,
@@ -115,6 +123,10 @@ class DocumentBuilder(TextSanitizer, ABC):
         # Once the paragraphs spreading over two pages are reconstituted the
         # blockquotes repeating a paragraph can be told apart.
         self._blockquote_deduplicator.remove_duplicated_blockquotes(self.document)
+        # One paragraph per item of the implicit lists (the paragraphs are final:
+        # the page breaks are still to come).
+        for top_level_chapter in self.document.get_chapters():
+            self._implicit_list_item_arranger.arrange(top_level_chapter)
         # Last, once the order of the text is final: the page breaks stand
         # between what is on different pages.
         # The pages that the rule IllustrationRepeatingBodyIsDropped dropped have

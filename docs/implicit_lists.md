@@ -1,77 +1,190 @@
 # Implicit lists
 
 A pdf document sets the items of a list with typography (a bullet, a number
-followed by a parenthesis) or with nothing at all (single lines, a schedule).
-The converter writes them as tight markdown lists: no blank line between two
-items, and a page marker standing between two items is indented inside the list
-(a comment at the column of the items would end the list).
+followed by a parenthesis, a bold lead word) or with nothing at all (single
+lines, a schedule). The converter writes them as tight markdown lists: no blank
+line between two items, and a page marker standing between two items is
+indented inside the list (a comment at the column of the items would end the
+list).
+
+The structural information of a book declares its lists in
+`implicit_list_declarations`, one declaration per list, of five kinds. They
+have in common:
+
+- `warning_message`, the first argument: purely the beginning of the warnings
+  and errors about the declaration (`"{warning_message}: the last item of this
+  implicit list ... is not found"`). It has no other effect on the conversion.
+- `page_range=(first, last)`, optional (not for `ImplicitListDeclaration`, whose
+  pages are its range): the pages where the list is searched, as the keys of
+  `pages_info` (the first page is 0), both included. A paragraph on a page
+  outside of it is not looked at. Absent: the whole document.
 
 ## Items that start with a marker
 
-The structural information of a book lists, in `list_item_marker_patterns`, the
-regular expressions that start the items of its lists, matched at the beginning
-of a paragraph. For example `r"- "` (the bullet of the book, folded to a dash by
-a rule of the book) and `r"\d+\) "` (items numbered with a parenthesis). The
-default declares none: no paragraph is taken for an item.
+`ImplicitListMarkerBasedDeclaration` lists the regular expressions that start
+the items of a list, matched at the beginning of a paragraph:
 
-The marker is part of the text of the item and is written as it is.
+```python
+ImplicitListMarkerBasedDeclaration(
+    warning_message="Jhana descriptions",
+    marker_patterns=(r"\([A-Z]\) ",),
+    page_range=(444, 446),
+)
+```
+
+Other examples: `r"- "` (the bullet of the book, folded to a dash by a rule of
+the book) and `r"\d+\) "` (items numbered with a parenthesis). The marker is
+part of the text of the item and is written as it is.
 
 ## Items that start with nothing
 
 A list whose items bear no marker cannot be told from running text: the book
-declares it, from its first to its last item, with an `ImplicitListDeclaration`
-returned by `implicit_list_declarations`:
+declares it, from the beginning of its first item to the beginning of its last
+item, with an `ImplicitListDeclaration`:
 
 ```python
 ImplicitListDeclaration(
-    "Morality character sheet",
+    warning_message="Morality character sheet",
     start_page_number=34,
-    start_text="Kindness toward ourselves",
+    first_item_start="Kindness toward ourselves",
     end_page_number=34,
-    end_text="Ability to pace ourselves",
+    last_item_start="Ability to pace ourselves",
 )
 ```
 
-- The pages are the keys of `pages_info` (the first page is 0).
-- Every paragraph from the one that starts with `start_text` to the one that
-  starts with `end_text` is an item, whatever the pages the list goes over. The
-  converter writes `- ` before its text.
+- Every paragraph from the one that starts with `first_item_start` to the one
+  that starts with `last_item_start` is an item, whatever the pages the list
+  goes over. The converter writes a dash and a space before its text.
 - A list declared within the span of another one is a nested list: its items are
   indented in the list that encloses them.
 - A list whose last item is not found is left as paragraphs, and reported.
+- A paragraph of the span that starts with a lowercase letter goes on with the
+  item above it (see "Wrapped items").
+
+## Items that the book enumerates
+
+An `ImplicitListEnumeratedDeclaration` gives the beginnings of the text of the
+items, in reading order, each one given once:
+
+```python
+ImplicitListEnumeratedDeclaration(
+    warning_message="Unification process",
+    item_start_texts=("Pacifying the mind began", "Complete pacification",
+                      "Persistence of samatha"),
+    page_range=(293, 296),
+)
+```
+
+- The first beginning starts the list and the last one starts its last item,
+  looked for in the pages of the `page_range`: no start or end text, no page.
+- A paragraph of the list that starts with none of the beginnings goes on with
+  the item above it, whatever its first letter (see "Wrapped items").
+- The beginnings must tell their item apart from the paragraphs of running text
+  of these pages, and from one another.
+
+## Items that are glued in one paragraph
+
+When nothing but a larger gap separates two items in the original document
+(no marker, no indentation), the text extracted from the page holds them in one
+paragraph. An `ImplicitListGluedItemsDeclaration` is an enumerated list (same
+arguments) that cuts such paragraphs (the `ImplicitListItemArranger` does it): a
+sentence of a paragraph of the list that starts with one of the beginnings
+starts a paragraph of its own. The beginnings must be long enough to tell the
+items apart from the sentences of the text. The paragraphs of the other
+declarations are never cut, except those of a font based list that is not
+indented.
+
+```python
+ImplicitListGluedItemsDeclaration(
+    warning_message="Authors",
+    item_start_texts=("Culadasa (John Yates, PhD)", "Matthew Immergut, PhD",
+                      "Jeremy Graves"),
+    page_range=(476, 477),
+)
+```
 
 ## Items that start with a lead word
 
 A list whose items start with a word set in a font of their own (a bold "Goal:")
-and whose lines are all indented (a hanging indent) needs no declaration. The
-book lists in `list_item_fonts` the base names of the fonts of the lead words
-(without the prefix of a font subset), e.g. `("MinionPro-Bold",)`.
+needs no span or enumeration, an `ImplicitListFontBasedDeclaration` gives the
+fonts of the lead words (the base names, without the prefix of a font subset):
 
-- A paragraph that the original document sets as one printed line (the lines of
-  such a list are all indented, whereas only the first line of a paragraph of
-  running text is) is part of a block when it follows another one.
-- A block is a list from its first paragraph that starts with a lead word to its
-  last one. The block ends at the first paragraph of running text, level or
-  table: two lists on a page are two blocks.
-- In the block an item is a paragraph that starts with a lead word. The others
-  (the wrapped lines) go on with the item above them.
-- A declaration may tell its items the same way, with `item_start_texts` or
-  `item_start_fonts`; the beginnings of the items are looked for among the
-  fragments of that font on the page, not at the place of the paragraph.
+```python
+ImplicitListFontBasedDeclaration(
+    warning_message="Summaries of the Stages",
+    item_start_fonts=("MinionPro-Bold",),
+    page_range=(33, 39),
+)
+```
+
+In the list an item is a paragraph that starts with a lead word. The others (the
+wrapped lines) go on with the item above them. What bounds the list depends on
+`indented_lines`:
+
+- `indented_lines=True` (the default): the lines of the list are all indented (a
+  hanging indent).
+  - A paragraph that the original document sets as one printed line (the lines
+    of such a list are all indented, whereas only the first line of a paragraph
+    of running text is) is part of a block when it follows another one.
+  - A block is a list from its first paragraph that starts with a lead word to
+    its last one. The block ends at the first paragraph of running text, level
+    or table: two lists on a page are two blocks.
+- `indented_lines=False`: the indentation does not show in the text of the
+  pages (the layout text indents the lines from the leftmost text of the page,
+  here the list itself). The list goes from the first paragraph that starts with
+  a lead word to the last one in the pages of the `page_range`. The paragraphs
+  that hold several items are cut, as the glued items below: a sentence that
+  starts with a lead word starts a paragraph of its own.
+
+```python
+ImplicitListFontBasedDeclaration(
+    warning_message="Unification process",
+    item_start_fonts=("MinionPro-BoldIt",),
+    page_range=(293, 296),
+    indented_lines=False,
+)
+```
+
+The lead words are looked for among the fragments of that font on the page, not
+at the place of the paragraph.
+
+## Wrapped items
+
+A hanging indent cuts an item in several paragraphs, one per printed line. In a
+list, a paragraph that is not an item goes on with the item above it (role
+`CONTINUATION`). The `ImplicitListItemArranger` merges it into that item, without
+its own indentation, once the paragraphs are final: the lines of the item are
+then broken as the lines of a paragraph are (see `maximum_line_length`), and a
+page marker inside the item stays inside the list. A paragraph that starts with
+a lowercase letter right after the last item of a declared list goes on with it
+too.
+
+## Items that bear a marker of markdown
+
+The marker that the converter writes before an item (a dash and a space) is not
+added to an item of a declared list or of a block that starts with a marker of
+markdown already (a number and a full stop or a parenthesis, a dash...):
+`1. Procrastination` stays an item of an ordered list, and the lines that follow
+are indented by the width of its marker.
 
 ## Page breaks
 
 A paragraph that starts a page is never the end of the last item above it when
-it starts with a marker, when it starts the declared list or lies within its
-span (unless it starts with a lowercase letter, an item cut by the page break),
-and a paragraph that follows the last item of a declared list does not continue
-it either (see `ParagraphMerger`).
+it starts with a marker or a lead word, when it starts the declared list or lies
+within its span (unless it starts with a lowercase letter, an item cut by the
+page break), and a paragraph that follows the last item of a declared list does
+not continue it either (see `ParagraphMerger`).
 
 ## Limits
 
 - Heuristic (see `ImplicitListAnnotator`): a paragraph that merely starts with
   a hyphen is taken for an item when the book declares the dash as a marker.
+- An item that starts with a number and a full stop that is no marker (e.g.
+  "2017. The year") is written without the marker added.
 - A table or a sub-chapter between two items ends the list.
 - A run of one-line paragraphs of running text that starts with a lead word is
   taken for a list: the font of the lead words must set nothing else within the
-  blocks.
+  pages of the `page_range`, which is the way to limit the risk.
+- The layout text indents the lines relative to the leftmost text of the page: a
+  list that is aligned the same on two pages may not be indented the same in
+  the text of the pages, see `would_pymupdf_help.md`.

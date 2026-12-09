@@ -435,25 +435,11 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
             if isinstance(sublevel, (Paragraph, Table)):
                 sublevel.numbered_list_placement = placement
 
-    def _heuristic_annotate_implicit_lists(self) -> None:
-        """Tell each paragraph its place in the lists of this level that the
-        original document sets without the markers of markdown, to write them
-        as tight lists.
-
-        Heuristic, see ImplicitListAnnotator. Nothing is done when the document
-        declares neither list item markers nor lists.
-        """
-        declarations = getattr(
-            self.hierarchical_toplevel, "implicit_list_declarations", ()
-        )
-        marker_patterns = getattr(
-            self.hierarchical_toplevel, "list_item_marker_patterns", ()
-        )
-        list_item_fonts = getattr(self.hierarchical_toplevel, "list_item_fonts", ())
-        if not declarations and not marker_patterns and not list_item_fonts:
-            return
-        sublevels = self.get_sublevels()
-        entries = [
+    def implicit_list_entries(self) -> "list[tuple | None]":
+        """What the ImplicitListAnnotator is told about each sublevel: the (text,
+        page number, is one printed line) of a paragraph, None for a sublevel that
+        is not one."""
+        return [
             (
                 (
                     sublevel.get_markdown_text(),
@@ -465,13 +451,26 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
                 and not isinstance(sublevel, CaptionParagraph)
                 else None
             )
-            for sublevel in sublevels
+            for sublevel in self.get_sublevels()
         ]
+
+    def _heuristic_annotate_implicit_lists(self) -> None:
+        """Tell each paragraph its place in the lists of this level that the
+        original document sets without the markers of markdown, to write them
+        as tight lists.
+
+        Heuristic, see ImplicitListAnnotator. Nothing is done when the document
+        declares no list.
+        """
+        declarations = getattr(
+            self.hierarchical_toplevel, "implicit_list_declarations", ()
+        )
+        if not declarations:
+            return
+        sublevels = self.get_sublevels()
+        entries = self.implicit_list_entries()
         placements = ImplicitListAnnotator(
-            declarations,
-            marker_patterns,
-            getattr(self.hierarchical_toplevel, "page_fonts", None),
-            getattr(self.hierarchical_toplevel, "list_item_fonts", ()),
+            declarations, getattr(self.hierarchical_toplevel, "page_fonts", None)
         ).heuristic_annotate(entries)
         for sublevel, placement in zip(sublevels, placements):
             if isinstance(sublevel, Paragraph):
@@ -541,41 +540,12 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
         # Note: we can not delegate the markdown generation to
         # Sentence.to_markdown() since we would have to use md_file.new_line()
         # which (as expected) adds an unwanted mandatory line break
-        if self.implicit_list_placement.role == ImplicitListRole.CONTINUATION:
-            self._write_continuation_of_item(md_file, page_markers)
-        elif self.implicit_list_placement.tight:
+        if self.implicit_list_placement.tight:
             # The item of a list follows the item above it on the next line
             # (a blank line would turn a tight list into a loose one)
             md_file.write("\n" + self._get_markdown_lines(page_markers))
         else:
             md_file.new_paragraph(self._get_markdown_lines(page_markers))
-
-    def _write_continuation_of_item(self, md_file: MdUtils, page_markers: bool) -> None:
-        """Write a paragraph that goes on with the item above it (see
-        ImplicitListRole.CONTINUATION) on the line of the item. A page marker
-        stands between the two when asked for: the text then goes on the line
-        below the marker, at the column of the content of the item."""
-        # (The original indentation of the line is dropped: the line is placed
-        # on the item, not at its original column)
-        text = self._get_markdown_lines(page_markers).lstrip()
-        owner_sublevels = (
-            self.owning_hierarchical_level.get_sublevels_with_page_breaks()
-        )
-        index = next(
-            position
-            for position, sublevel in enumerate(owner_sublevels)
-            if sublevel is self
-        )
-        marker_above = (
-            page_markers
-            and index > 0
-            and isinstance(owner_sublevels[index - 1], PageBreak)
-        )
-        if marker_above:
-            indentation = " " * self.implicit_list_placement.content_indentation
-            md_file.write("\n" + indentation + text)
-        else:
-            md_file.write(" " + text)
 
     def get_markdown_text(self) -> str:
         """The text of the paragraph, as written in markdown (no list role)."""
@@ -1004,10 +974,8 @@ class DocumentHierarchicalRoot:
         self.numbered_list_heuristics_enabled = True
         # See ImplicitListAnnotator (set from the structural information)
         self.implicit_list_declarations = ()
-        self.list_item_marker_patterns = ()
         # The fonts of the pages (see PageFontRegistry), None when not kept
         self.page_fonts = None
-        self.list_item_fonts = ()
         # See LineWrapper (None: the lines of the paragraphs are never broken)
         self.maximum_line_length = None
         # Whether the layouts of the levels hold real pages (False for a

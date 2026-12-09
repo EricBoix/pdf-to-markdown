@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from .Errors import ConverterError
-from .ImplicitListDeclaration import ImplicitListDeclaration
+from .ImplicitListDeclarationBase import ImplicitListDeclarationBase
 from .PageInfo import PageInfo
 from .TableDeclaration import TableDeclaration
 from .typo_rules import (
@@ -125,18 +125,6 @@ class StructuralInfoBase(ABC):
     # docs/rules_configurable.md.
     book_rules: tuple[TypoRule, ...] = ()
 
-    # The markers that start the items of the lists of the book, as regular
-    # expressions matched at the beginning of a paragraph (e.g. r"- " for the
-    # bullet that the book folds to a dash, r"\d+\) " for the items numbered with
-    # a parenthesis). A paragraph that starts with one is an item of a list,
-    # written as an item of a tight markdown list (see ImplicitListAnnotator).
-    # The default declares none: no paragraph is taken for an item.
-    list_item_marker_patterns: tuple[str, ...] = ()
-    # The base names of the fonts (without the prefix of a font subset) of the
-    # lead words that start the items of the lists set as indented blocks (e.g.
-    # a bold "Goal:"), see ImplicitListAnnotator. The default declares none.
-    list_item_fonts: tuple[str, ...] = ()
-
     # The levels of chapters of the book, from the one that stands right under the
     # document down to the one that holds the paragraphs (the depth of the
     # hierarchy of the book, e.g. ("Chapter",) for Document/Chapter/Paragraphs or
@@ -186,14 +174,18 @@ class StructuralInfoBase(ABC):
         return []
 
     @property
-    def implicit_list_declarations(self) -> list[ImplicitListDeclaration]:
-        """The lists of the document whose items bear no marker (see
-        ImplicitListDeclaration).
+    def implicit_list_declarations(self) -> list[ImplicitListDeclarationBase]:
+        """The lists of the document that the original document sets without the
+        markers of markdown: ImplicitListDeclaration (a list from its first to
+        its last item), ImplicitListEnumeratedDeclaration (a list whose items
+        the book enumerates), ImplicitListGluedItemsDeclaration (an enumerated
+        list whose items are glued in a paragraph), ImplicitListFontBasedDeclaration
+        (a list whose lead words are set in a font) and
+        ImplicitListMarkerBasedDeclaration (items that start with a marker).
 
         Derived classes override this with the declarations of their lists. The
         default declares none, in which case the lists (if any) are left as
-        paragraphs, unless their items start with one of the
-        list_item_marker_patterns.
+        paragraphs.
         """
         return []
 

@@ -1,70 +1,74 @@
 from .Errors import ConverterError
+from .ImplicitListSpannedDeclaration import ImplicitListSpannedDeclaration
 
 
-class ImplicitListDeclaration:
+class ImplicitListDeclaration(ImplicitListSpannedDeclaration):
     """What the structural information of a book tells about one of its lists
-    whose items bear no marker.
+    whose items bear no marker and that it does not enumerate.
 
     A list whose items start with a marker (a dash, a number followed by a
-    parenthesis, see StructuralInfoBase.list_item_marker_patterns) is detected
-    by that marker. A list that the original document sets without any marker
-    (single lines, a schedule...) cannot be told from running text: the book
-    declares it, from the first to the last of its items.
+    parenthesis, see ImplicitListMarkerBasedDeclaration) is detected by that
+    marker. A list that the original document sets without any marker (single
+    lines, a schedule...) cannot be told from running text: the book declares it,
+    from the beginning of its first item to the beginning of its last one, with
+    the pages of the two (see ImplicitListEnumeratedDeclaration for a list whose
+    items the book enumerates).
 
-    The span of the list is made of the paragraphs from the one that starts
-    with start_text, on the page start_page_number, to the one that starts with
-    end_text, on the page end_page_number (both included): each of them is an
-    item, whatever the pages the span goes over. A list that lies within the
-    span of another one is a nested list: the depth of an item is the number of
-    spans that hold it, minus one.
-
-    A list whose items do not all stand on a line of their own (a hanging
-    indent cuts an item in several paragraphs) declares the beginnings of its
-    items, item_start_texts: a paragraph of the span that starts with none of
-    them goes on with the item above it, whatever its first letter. The items
-    may also be told by the font of their first words, item_start_fonts (a bold
-    lead word such as "Goal:").
+    Every paragraph from the one that starts with first_item_start, on the page
+    start_page_number, to the one that starts with last_item_start, on the page
+    end_page_number (both included), is an item.
     """
 
     def __init__(
         self,
-        name: str,
+        warning_message: str,
         start_page_number: int,
-        start_text: str,
+        first_item_start: str,
         end_page_number: int,
-        end_text: str,
-        item_start_texts: "tuple[str, ...] | list" = (),
-        item_start_fonts: "tuple[str, ...] | list" = (),
+        last_item_start: str,
     ) -> None:
         """
-        :param name: identifies the list (reported when it is not found).
+        :param warning_message: the beginning of the warnings and of the errors
+            about this declaration (see ImplicitListDeclarationBase), e.g. when
+            the list is not found.
         :param start_page_number: the page (index, as the keys of pages_info)
             of the first item.
-        :param start_text: the beginning of the text of the first item,
+        :param first_item_start: the beginning of the text of the first item,
             discriminating it among the paragraphs of its page.
         :param end_page_number: the page (index) of the last item, not before
             the one of the first item.
-        :param end_text: the beginning of the text of the last item.
-        :param item_start_texts: the beginnings of the text of the items (e.g.
-            "Goal:"). None declared: a paragraph of the span is an item, unless
-            it starts with a lowercase letter (it then goes on with the item
-            above it).
-        :param item_start_fonts: the base names of the fonts (without the
-            prefix of a font subset) of the lead words of the items. A paragraph
-            of the span that starts with a text set in one of them, on its page,
-            is an item. Heuristic: the text is looked for among the fragments
-            of that font on the page, not at the place of the paragraph. Only
-            for a font that sets nothing but the lead words within the span.
+        :param last_item_start: the beginning of the text of the last item.
         """
+        ImplicitListSpannedDeclaration.__init__(self, warning_message)
         if end_page_number < start_page_number:
             raise ConverterError(
-                f"The implicit list {name!r} ends on page {end_page_number}, "
-                f"before the page {start_page_number} where it starts."
+                f"{warning_message}: this implicit list ends on page "
+                f"{end_page_number}, before the page {start_page_number} where it "
+                "starts."
             )
-        self.name = name
         self.start_page_number = start_page_number
-        self.start_text = start_text
+        self.first_item_start = first_item_start
         self.end_page_number = end_page_number
-        self.end_text = end_text
-        self.item_start_texts = tuple(item_start_texts)
-        self.item_start_fonts = tuple(item_start_fonts)
+        self.last_item_start = last_item_start
+
+    def first_item_is_on(self, page_number: int) -> bool:
+        return page_number == self.start_page_number
+
+    def last_item_is_on(self, page_number: int) -> bool:
+        return page_number == self.end_page_number
+
+    def starts_an_item(self, text: str, page_number: int) -> bool:
+        """It is the first item of the list, or it is on a page that the list goes
+        over (it then starts with a capital: an item that a page break cuts goes
+        on with a lowercase letter)."""
+        if page_number == self.start_page_number:
+            return text.startswith(self.first_item_start)
+        return (
+            self.start_page_number < page_number <= self.end_page_number
+            and not text.lstrip()[:1].islower()
+        )
+
+    def ends_the_list(self, text: str, page_number: int) -> bool:
+        return page_number == self.end_page_number and text.startswith(
+            self.last_item_start
+        )

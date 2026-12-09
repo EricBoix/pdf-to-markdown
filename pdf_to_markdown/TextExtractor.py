@@ -1,4 +1,5 @@
 from .DiagnosticsReporter import DiagnosticsReporter
+from .ImplicitListFontBasedDeclaration import ImplicitListFontBasedDeclaration
 from .PageFontRegistry import PageFontRegistry
 from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TextSanitizer import TextSanitizer
@@ -60,9 +61,8 @@ class TextExtractor:
             is not None
             or structural_info.rule_if_holds("FootnoteReferenceIsSetInASmallerSize")
             is not None
-            or bool(structural_info.list_item_fonts)
             or any(
-                declaration.item_start_fonts
+                isinstance(declaration, ImplicitListFontBasedDeclaration)
                 for declaration in structural_info.implicit_list_declarations
             )
         )

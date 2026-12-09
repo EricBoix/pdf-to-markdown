@@ -14,6 +14,11 @@ from pdf_to_markdown import (
     Document,
     ImplicitListAnnotator,
     ImplicitListDeclaration,
+    ImplicitListEnumeratedDeclaration,
+    ImplicitListFontBasedDeclaration,
+    ImplicitListGluedItemsDeclaration,
+    ImplicitListItemArranger,
+    ImplicitListMarkerBasedDeclaration,
     ImplicitListPlacement,
     ImplicitListRole,
     PageBreakInserter,
@@ -30,20 +35,77 @@ PAGE_ONE = PageLayout(1, 0)
 PAGE_TWO = PageLayout(2, 1)
 
 
-def declaration(start_text="First", end_text="Last", start_page=0, end_page=0):
-    return ImplicitListDeclaration("list", start_page, start_text, end_page, end_text)
+def declaration(first_item="First", last_item="Last", start_page=0, end_page=0):
+    return ImplicitListDeclaration("list", start_page, first_item, end_page, last_item)
+
+
+def markers(page_range=None):
+    return ImplicitListMarkerBasedDeclaration(
+        "markers", DASH_AND_PARENTHESIS, page_range
+    )
+
+
+def lead_words(page_range=None):
+    return ImplicitListFontBasedDeclaration(
+        "lead words", ("MinionPro-Bold",), page_range
+    )
+
+
+def led(text, font="MinionPro-Bold"):
+    """The fragments of a text whose first word is set in a font."""
+    lead_word, _, rest = text.partition(" ")
+    return [
+        (f"/ABCDEF+{font}", lead_word),
+        ("/ABCDEF+MinionPro-Regular", " " + rest),
+    ]
+
+
+def plain(text):
+    """The fragments of a text set in a regular font."""
+    return [("/ABCDEF+MinionPro-Regular", text)]
+
+
+def page_fonts_of(pages):
+    """The fonts of pages: {page number: [fragments of each text, ...]}."""
+    page_fonts = PageFontRegistry()
+    for page_number, texts in pages.items():
+        page_fonts.add(page_number, [fragment for text in texts for fragment in text])
+    return page_fonts
 
 
 class TestImplicitListDeclaration:
     def test_a_list_cannot_end_before_it_starts(self):
-        with pytest.raises(ConverterError):
+        with pytest.raises(ConverterError, match="^backwards: .*implicit list"):
             ImplicitListDeclaration("backwards", 5, "First", 4, "Last")
+
+    def test_a_page_range_cannot_end_before_it_starts(self):
+        with pytest.raises(ConverterError, match="^backwards: .*implicit list"):
+            ImplicitListMarkerBasedDeclaration("backwards", ["- "], (5, 4))
+        with pytest.raises(ConverterError, match="^backwards: .*implicit list"):
+            ImplicitListFontBasedDeclaration("backwards", ["Font"], (5, 4))
+
+    def test_a_font_based_declaration_needs_a_font(self):
+        with pytest.raises(ConverterError, match="^no font: .*implicit list"):
+            ImplicitListFontBasedDeclaration("no font", [])
+
+    def test_a_marker_based_declaration_needs_valid_markers(self):
+        with pytest.raises(ConverterError, match="^no marker: .*implicit list"):
+            ImplicitListMarkerBasedDeclaration("no marker", [])
+        with pytest.raises(ConverterError, match="^bad marker: .*implicit list"):
+            ImplicitListMarkerBasedDeclaration("bad marker", ["("])
+
+    def test_the_page_range_tells_the_pages_that_are_looked_at(self):
+        assert markers().covers(999)
+        assert markers((3, 5)).covers(3)
+        assert markers((3, 5)).covers(5)
+        assert not markers((3, 5)).covers(2)
+        assert not markers((3, 5)).covers(6)
 
 
 class TestMarkedItems:
     def test_a_paragraph_starting_with_a_marker_is_an_item(self):
         entries = [("Prose.", 0), ("- one", 0), ("- two", 0), ("More prose.", 0)]
-        placements = ImplicitListAnnotator(marker_patterns=DASH_AND_PARENTHESIS)
+        placements = ImplicitListAnnotator([markers()])
         roles = [placement.role for placement in placements.heuristic_annotate(entries)]
         assert roles == [
             ImplicitListRole.NONE,
@@ -54,9 +116,7 @@ class TestMarkedItems:
 
     def test_only_the_items_that_follow_an_item_are_tight(self):
         entries = [("- one", 0), ("- two", 0), ("Prose.", 0), ("- three", 0)]
-        placements = ImplicitListAnnotator(
-            marker_patterns=DASH_AND_PARENTHESIS
-        ).heuristic_annotate(entries)
+        placements = ImplicitListAnnotator([markers()]).heuristic_annotate(entries)
         assert [placement.tight for placement in placements] == [
             False,
             True,
@@ -66,17 +126,13 @@ class TestMarkedItems:
 
     def test_an_item_numbered_with_a_parenthesis_is_an_item(self):
         entries = [("1) get stuck;", 0), ("2) move on;", 0)]
-        placements = ImplicitListAnnotator(
-            marker_patterns=DASH_AND_PARENTHESIS
-        ).heuristic_annotate(entries)
+        placements = ImplicitListAnnotator([markers()]).heuristic_annotate(entries)
         assert [placement.content_indentation for placement in placements] == [3, 3]
         assert [placement.added_marker for placement in placements] == ["", ""]
 
     def test_a_sibling_that_is_not_a_paragraph_ends_the_list(self):
         entries = [("- one", 0), None, ("- two", 0)]
-        placements = ImplicitListAnnotator(
-            marker_patterns=DASH_AND_PARENTHESIS
-        ).heuristic_annotate(entries)
+        placements = ImplicitListAnnotator([markers()]).heuristic_annotate(entries)
         assert [placement.tight for placement in placements] == [False, False, False]
 
     def test_without_markers_nor_declarations_nothing_is_an_item(self):
@@ -96,7 +152,7 @@ class TestDeclaredList:
 
     def test_the_paragraphs_of_the_span_are_items_that_get_a_marker(self):
         annotator = ImplicitListAnnotator(
-            [declaration("First", "Last", 0, 1)], DASH_AND_PARENTHESIS
+            [declaration("First", "Last", 0, 1), markers()]
         )
         placements = annotator.heuristic_annotate(self.entries())
         assert [placement.role for placement in placements] == [
@@ -123,7 +179,7 @@ class TestDeclaredList:
 
     def test_an_item_that_bears_a_marker_gets_no_other(self):
         annotator = ImplicitListAnnotator(
-            [declaration("First", "- Last", 0, 0)], DASH_AND_PARENTHESIS
+            [declaration("First", "- Last", 0, 0), markers()]
         )
         entries = [("First", 0), ("- Last", 0)]
         placements = annotator.heuristic_annotate(entries)
@@ -139,6 +195,7 @@ class TestDeclaredList:
         placements = annotator.heuristic_annotate(self.entries())
         assert placements == [ImplicitListPlacement()] * 5
         assert "'Nothing'" in caplog.text
+        assert "list: the last item of this implicit list" in caplog.text
 
     def test_a_list_declared_within_another_is_a_nested_list(self):
         annotator = ImplicitListAnnotator(
@@ -169,9 +226,274 @@ class TestDeclaredList:
         ]
 
 
+class TestPageRange:
+    def test_a_marker_is_an_item_inside_the_range_only(self):
+        annotator = ImplicitListAnnotator([markers((2, 3))])
+        placements = annotator.heuristic_annotate(
+            [("- before", 1), ("- inside", 2), ("- inside", 3), ("- after", 4)]
+        )
+        assert [placement.role for placement in placements] == [
+            ImplicitListRole.NONE,
+            ImplicitListRole.ITEM,
+            ImplicitListRole.ITEM,
+            ImplicitListRole.NONE,
+        ]
+
+    def test_a_block_inside_the_range_is_a_list(self):
+        annotator = ImplicitListAnnotator(
+            [lead_words((2, 3))],
+            page_fonts_of({2: [led("Goal: one"), plain("wrapped")]}),
+        )
+        placements = annotator.heuristic_annotate(
+            [("Goal: one", 2, True), ("wrapped", 2, True)]
+        )
+        assert [placement.role for placement in placements] == [
+            ImplicitListRole.ITEM,
+            ImplicitListRole.CONTINUATION,
+        ]
+
+    def test_a_block_outside_the_range_is_no_list(self):
+        annotator = ImplicitListAnnotator(
+            [lead_words((2, 3))],
+            page_fonts_of({5: [led("Goal: one"), plain("wrapped")]}),
+        )
+        placements = annotator.heuristic_annotate(
+            [("Goal: one", 5, True), ("wrapped", 5, True)]
+        )
+        assert placements == [ImplicitListPlacement()] * 2
+
+    def test_a_block_ends_at_the_end_of_the_range(self):
+        annotator = ImplicitListAnnotator(
+            [lead_words((2, 3))],
+            page_fonts_of(
+                {
+                    3: [led("Goal: one"), plain("wrapped")],
+                    4: [led("Goal: two"), plain("wrapped")],
+                }
+            ),
+        )
+        placements = annotator.heuristic_annotate(
+            [
+                ("Goal: one", 3, True),
+                ("wrapped", 3, True),
+                ("Goal: two", 4, True),
+                ("wrapped", 4, True),
+            ]
+        )
+        assert [placement.role for placement in placements] == [
+            ImplicitListRole.ITEM,
+            ImplicitListRole.CONTINUATION,
+            ImplicitListRole.NONE,
+            ImplicitListRole.NONE,
+        ]
+
+    def test_a_lead_word_on_a_page_outside_the_range_starts_no_item(self):
+        annotator = ImplicitListAnnotator(
+            [lead_words((2, 3))],
+            page_fonts_of({2: [led("Goal: one")], 5: [led("Goal: one")]}),
+        )
+        assert annotator.starts_an_item("Goal: one", 2)
+        assert not annotator.starts_an_item("Goal: one", 5)
+
+    def test_a_marker_on_a_page_outside_the_range_starts_no_item(self):
+        annotator = ImplicitListAnnotator([markers((2, 3))])
+        assert annotator.starts_an_item("- one", 2)
+        assert not annotator.starts_an_item("- one", 5)
+
+    def test_two_font_based_declarations_look_for_their_own_fonts(self):
+        annotator = ImplicitListAnnotator(
+            [
+                lead_words((2, 2)),
+                ImplicitListFontBasedDeclaration("aims", ("Other-Bold",), (4, 4)),
+            ],
+            page_fonts_of(
+                {
+                    2: [led("Goal: one")],
+                    4: [
+                        led("Goal: not an item"),
+                        led("Aim: an item", "Other-Bold"),
+                    ],
+                }
+            ),
+        )
+        placements = annotator.heuristic_annotate(
+            [
+                ("Goal: one", 2, True),
+                ("Prose.", 3, False),
+                ("Goal: not an item", 4, True),
+                ("Aim: an item", 4, True),
+            ]
+        )
+        assert [placement.role for placement in placements] == [
+            ImplicitListRole.ITEM,
+            ImplicitListRole.NONE,
+            ImplicitListRole.NONE,
+            ImplicitListRole.ITEM,
+        ]
+        assert [
+            annotator._lead_word_fonts(page_number) for page_number in (2, 3, 4)
+        ] == [("MinionPro-Bold",), (), ("Other-Bold",)]
+
+
+class TestOwnMarker:
+    def bold_fonts(self):
+        return page_fonts_of({0: [led("1. One: a"), led("10. Ten: b"), led("Goal: c")]})
+
+    def test_an_item_that_bears_a_marker_of_markdown_gets_no_other(self):
+        annotator = ImplicitListAnnotator([lead_words()], self.bold_fonts())
+        placements = annotator.heuristic_annotate(
+            [
+                ("1. One: a", 0, True),
+                ("10. Ten: b", 0, True),
+                ("Goal: c", 0, True),
+            ]
+        )
+        assert [placement.added_marker for placement in placements] == ["", "", "- "]
+        assert [placement.content_indentation for placement in placements] == [3, 4, 2]
+
+    def test_numbered_items_are_written_as_an_ordered_list(self):
+        text = markdown(
+            [
+                paragraph("1. One: a", PAGE_ONE),
+                paragraph("wrapped", PAGE_ONE),
+                paragraph("2. Two: b", PAGE_TWO),
+            ],
+            declarations=[declaration("1. One", "2. Two", 0, 1)],
+        )
+        assert "1. One: a wrapped\n   <!-- page reader=2 pdf=2 -->\n2. Two: b" in text
+
+
+class TestEnumeratedList:
+    def enumerated(self, page_range=(0, 1)):
+        return ImplicitListEnumeratedDeclaration(
+            "stages", ("Alpha", "Beta", "Gamma"), page_range
+        )
+
+    def test_the_first_and_the_last_items_are_the_ones_of_the_enumeration(self):
+        declaration_of_items = self.enumerated()
+        assert declaration_of_items.first_item_start == "Alpha"
+        assert declaration_of_items.last_item_start == "Gamma"
+
+    def test_the_beginnings_of_the_items_must_be_different(self):
+        with pytest.raises(ConverterError, match="^twice: .*implicit list"):
+            ImplicitListEnumeratedDeclaration("twice", ("Alpha", "Alpha"))
+
+    def test_the_items_between_the_first_and_the_last_are_found_in_the_range(self):
+        annotator = ImplicitListAnnotator([self.enumerated()])
+        placements = annotator.heuristic_annotate(
+            [
+                ("Alpha item", 0),
+                ("Beta item", 0),
+                ("Wrapped line", 1),
+                ("Gamma item", 1),
+                ("Prose.", 1),
+            ]
+        )
+        assert [placement.role for placement in placements] == [
+            ImplicitListRole.ITEM,
+            ImplicitListRole.ITEM,
+            ImplicitListRole.CONTINUATION,
+            ImplicitListRole.ITEM,
+            ImplicitListRole.NONE,
+        ]
+
+    def test_a_list_whose_first_item_is_outside_the_range_is_left_alone(self):
+        annotator = ImplicitListAnnotator([self.enumerated((2, 3))])
+        placements = annotator.heuristic_annotate(
+            [("Alpha item", 0), ("Gamma item", 1)]
+        )
+        assert placements == [ImplicitListPlacement()] * 2
+
+    def test_a_list_with_no_last_item_is_left_alone_and_reported(self, caplog):
+        annotator = ImplicitListAnnotator([self.enumerated()])
+        placements = annotator.heuristic_annotate([("Alpha item", 0), ("Beta", 0)])
+        assert placements == [ImplicitListPlacement()] * 2
+        assert "stages: the last item of this implicit list ('Gamma')" in caplog.text
+
+    def test_an_item_starts_a_page_in_the_range_only(self):
+        annotator = ImplicitListAnnotator([self.enumerated((2, 4))])
+        assert annotator.starts_an_item("Beta item", 3)
+        assert not annotator.starts_an_item("Another line", 3)
+        assert not annotator.starts_an_item("Beta item", 5)
+
+    def test_the_last_item_ends_the_list_in_the_range_only(self):
+        annotator = ImplicitListAnnotator([self.enumerated((2, 4))])
+        assert annotator.ends_a_list("Gamma item", 4)
+        assert not annotator.ends_a_list("Beta item", 4)
+        assert not annotator.ends_a_list("Gamma item", 5)
+
+    def test_a_declaration_that_enumerates_nothing_cuts_nothing(self):
+        assert not self.enumerated().cuts_paragraphs
+        assert not declaration().cuts_paragraphs
+
+
+class TestLeadWordsListWithoutIndentation:
+    def bold_italic_fonts(self, *texts):
+        return page_fonts_of(
+            {
+                0: [
+                    (
+                        led(text, "MinionPro-BoldIt")
+                        if text.startswith(("Alpha", "Gamma"))
+                        else plain(text)
+                    )
+                    for text in texts
+                ]
+            }
+        )
+
+    def diagram(self, page_range=None):
+        return ImplicitListFontBasedDeclaration(
+            "diagram", ("MinionPro-BoldIt",), page_range, indented_lines=False
+        )
+
+    def test_the_list_goes_from_the_first_to_the_last_lead_word(self):
+        annotator = ImplicitListAnnotator(
+            [self.diagram()],
+            self.bold_italic_fonts(
+                "Prose.", "Alpha one", "wrapped line", "Gamma three", "Prose."
+            ),
+        )
+        placements = annotator.heuristic_annotate(
+            [
+                ("Prose.", 0),
+                ("Alpha one", 0),
+                ("wrapped line", 0),
+                ("Gamma three", 0),
+                ("Prose.", 0),
+            ]
+        )
+        assert [placement.role for placement in placements] == [
+            ImplicitListRole.NONE,
+            ImplicitListRole.ITEM,
+            ImplicitListRole.CONTINUATION,
+            ImplicitListRole.ITEM,
+            ImplicitListRole.NONE,
+        ]
+
+    def test_a_lead_word_outside_the_range_is_not_looked_at(self):
+        annotator = ImplicitListAnnotator(
+            [self.diagram((1, 2))], self.bold_italic_fonts("Alpha one", "Gamma")
+        )
+        placements = annotator.heuristic_annotate([("Alpha one", 0), ("Gamma", 0)])
+        assert placements == [ImplicitListPlacement()] * 2
+
+    def test_the_lines_of_the_list_need_not_be_one_printed_line(self):
+        annotator = ImplicitListAnnotator(
+            [self.diagram()], self.bold_italic_fonts("Alpha one", "Gamma three")
+        )
+        placements = annotator.heuristic_annotate(
+            [("Alpha one", 0, False), ("Gamma three", 0, False)]
+        )
+        assert [placement.role for placement in placements] == [
+            ImplicitListRole.ITEM,
+            ImplicitListRole.ITEM,
+        ]
+
+
 class TestStartsAnItem:
     def test_a_marker_starts_an_item(self):
-        annotator = ImplicitListAnnotator(marker_patterns=DASH_AND_PARENTHESIS)
+        annotator = ImplicitListAnnotator([markers()])
         assert annotator.starts_an_item("- one", 3)
         assert annotator.starts_an_item("2) two", 3)
         assert not annotator.starts_an_item("Prose.", 3)
@@ -204,7 +526,7 @@ def paragraph(text, layout):
     return item
 
 
-def markdown(paragraphs, declarations=(), marker_patterns=(), page_markers=True):
+def markdown(paragraphs, declarations=(), page_markers=True, maximum_line_length=None):
     chapter = TopLevelChapter("Chapter")
     chapter.page_layout = PAGE_ONE
     for item in paragraphs:
@@ -212,9 +534,10 @@ def markdown(paragraphs, declarations=(), marker_patterns=(), page_markers=True)
     chapter.renumber_sublevels()
     document = Document("Test")
     document.add_chapter(chapter)
-    document.maximum_line_length = None
+    document.maximum_line_length = maximum_line_length
     document.implicit_list_declarations = declarations
-    document.list_item_marker_patterns = marker_patterns
+    # (As the DocumentBuilder does: one paragraph per item, then the page breaks)
+    ImplicitListItemArranger(ImplicitListAnnotator(declarations)).arrange(chapter)
     PageBreakInserter().insert_page_breaks(document)
     md_file = MdUtils(file_name="unused")
     chapter.to_markdown(md_file, 2, page_markers=page_markers)
@@ -230,7 +553,7 @@ class TestMarkdown:
                 paragraph("- two", PAGE_ONE),
                 paragraph("After.", PAGE_ONE),
             ],
-            marker_patterns=DASH_AND_PARENTHESIS,
+            declarations=[markers()],
             page_markers=False,
         )
         assert "\n\nBefore.\n\n- one\n- two\n\nAfter." in text
@@ -254,7 +577,7 @@ class TestMarkdown:
                 paragraph("- two", PAGE_TWO),
                 paragraph("- three", PAGE_TWO),
             ],
-            marker_patterns=DASH_AND_PARENTHESIS,
+            declarations=[markers()],
         )
         assert "- one\n  <!-- page reader=2 pdf=2 -->\n- two\n- three" in text
 
@@ -278,8 +601,8 @@ class TestMarkdown:
                 paragraph("Mastery: Done.", PAGE_ONE),
             ],
             declarations=[
-                ImplicitListDeclaration(
-                    "list", 0, "Skills:", 0, "Mastery:", ("Skills:", "Mastery:")
+                ImplicitListEnumeratedDeclaration(
+                    "list", ("Skills:", "Mastery:"), (0, 0)
                 )
             ],
             page_markers=False,
@@ -307,9 +630,7 @@ class TestMarkdown:
                 paragraph("Prose.", PAGE_ONE),
             ],
             declarations=[
-                ImplicitListDeclaration(
-                    "list", 0, "First", 0, "Last", ("First", "Last")
-                )
+                ImplicitListEnumeratedDeclaration("list", ("First", "Last"), (0, 0))
             ],
             page_markers=False,
         )
@@ -329,59 +650,20 @@ class TestMarkdown:
         )
         assert "- First thing\n\nTitle of a picture\n\n- Last thing" in text
 
-    def test_the_lead_words_set_in_a_font_start_the_items(self):
-        page_fonts = PageFontRegistry()
-        page_fonts.add(
-            0,
-            [
-                ("/ABCDEF+MinionPro-Bold", "Goal:"),
-                ("/ABCDEF+MinionPro-Regular", " Do it."),
-                ("/ABCDEF+MinionPro-Bold", "Skills:"),
-                ("/ABCDEF+MinionPro-Regular", " Learn, then"),
-            ],
-        )
-        annotator = ImplicitListAnnotator(
-            [
-                ImplicitListDeclaration(
-                    "list",
-                    0,
-                    "Goal:",
-                    0,
-                    "Skills:",
-                    item_start_fonts=("MinionPro-Bold",),
-                )
-            ],
-            page_fonts=page_fonts,
-        )
-        placements = annotator.heuristic_annotate(
-            [("Goal: Do it.", 0), ("Skills: Learn, then", 0), ("Practice.", 0)]
-        )
-        assert [placement.role for placement in placements] == [
-            ImplicitListRole.ITEM,
-            ImplicitListRole.ITEM,
-            ImplicitListRole.NONE,
-        ]
-        placements = annotator.heuristic_annotate(
-            [("Goal: Do it.", 0), ("More about it.", 0), ("Skills: Learn.", 0)]
-        )
-        assert [placement.role for placement in placements] == [
-            ImplicitListRole.ITEM,
-            ImplicitListRole.CONTINUATION,
-            ImplicitListRole.ITEM,
-        ]
-
     def test_an_indented_block_starting_with_a_lead_word_is_a_list(self):
-        page_fonts = PageFontRegistry()
-        page_fonts.add(
-            0,
-            [
-                ("/ABCDEF+MinionPro-Bold", "Goal:"),
-                ("/ABCDEF+MinionPro-Bold", "Mastery:"),
-            ],
+        page_fonts = page_fonts_of(
+            {
+                0: [
+                    plain("Running text that spans"),
+                    led("Goal: Do it, and"),
+                    plain("do it well."),
+                    led("Mastery: Done."),
+                    plain("More running text"),
+                    led("Goal: Again."),
+                ]
+            }
         )
-        annotator = ImplicitListAnnotator(
-            page_fonts=page_fonts, list_item_fonts=("MinionPro-Bold",)
-        )
+        annotator = ImplicitListAnnotator([lead_words()], page_fonts)
         placements = annotator.heuristic_annotate(
             [
                 ("Running text that spans", 0, False),
@@ -411,9 +693,7 @@ class TestMarkdown:
 
     def test_a_block_with_no_lead_word_is_no_list(self):
         page_fonts = PageFontRegistry()
-        annotator = ImplicitListAnnotator(
-            page_fonts=page_fonts, list_item_fonts=("MinionPro-Bold",)
-        )
+        annotator = ImplicitListAnnotator([lead_words()], page_fonts)
         placements = annotator.heuristic_annotate(
             [("One line.", 0, True), ("Another line.", 0, True)]
         )
@@ -439,7 +719,7 @@ class TestMarkdown:
     def test_a_page_marker_before_the_first_item_is_a_paragraph_of_its_own(self):
         text = markdown(
             [paragraph("Before.", PAGE_ONE), paragraph("- one", PAGE_TWO)],
-            marker_patterns=DASH_AND_PARENTHESIS,
+            declarations=[markers()],
         )
         assert "Before.\n\n<!-- page reader=2 pdf=2 -->\n\n- one" in text
 
@@ -465,3 +745,191 @@ class TestMarkdown:
             page_markers=False,
         )
         assert "- one\n\n- two" in text
+
+
+class TestItemArranger:
+    def authors_chapter(self):
+        glued = Paragraph(PAGE_ONE)
+        for text in (
+            "Ann Smith is a teacher.",
+            "She writes.",
+            "Bob Jones is a doctor.",
+            "He runs.",
+        ):
+            glued.add_sublevel(Sentence(text, PAGE_ONE))
+        glued.renumber_sublevels()
+        chapter = TopLevelChapter("Chapter")
+        chapter.page_layout = PAGE_ONE
+        for item in (
+            paragraph("Intro.", PAGE_ONE),
+            glued,
+            paragraph("Cy Brown is a cook.", PAGE_TWO),
+            paragraph("Outro.", PAGE_TWO),
+        ):
+            chapter.add_sublevel(item)
+        chapter.renumber_sublevels()
+        return chapter
+
+    def declaration(self, item_start_texts, glued=True):
+        declaration_class = (
+            ImplicitListGluedItemsDeclaration
+            if glued
+            else ImplicitListEnumeratedDeclaration
+        )
+        return declaration_class("authors", item_start_texts, (0, 1))
+
+    def split(self, chapter, item_start_texts, glued=True):
+        declarations = [self.declaration(item_start_texts, glued)]
+        ImplicitListItemArranger(ImplicitListAnnotator(declarations)).arrange(chapter)
+        return [item.get_markdown_text() for item in chapter.get_sublevels()]
+
+    def test_a_paragraph_holding_two_items_is_cut_before_the_second(self):
+        chapter = self.authors_chapter()
+        texts = self.split(chapter, ("Ann Smith", "Bob Jones", "Cy Brown"))
+        assert texts == [
+            "Intro.",
+            "Ann Smith is a teacher. She writes.",
+            "Bob Jones is a doctor. He runs.",
+            "Cy Brown is a cook.",
+            "Outro.",
+        ]
+        assert [item.number for item in chapter.get_sublevels()] == [
+            1,
+            2,
+            3,
+            4,
+            5,
+        ]
+
+    def test_a_declaration_that_does_not_glue_cuts_nothing(self):
+        texts = self.split(
+            self.authors_chapter(), ("Ann Smith", "Bob Jones", "Cy Brown"), False
+        )
+        assert len(texts) == 4
+
+    def test_a_declaration_of_glued_items_needs_the_beginnings_of_the_items(self):
+        with pytest.raises(ConverterError, match="^authors: .*implicit list"):
+            self.declaration((), glued=True)
+
+    def test_a_sentence_outside_the_span_is_not_cut(self):
+        chapter = self.authors_chapter()
+        chapter.get_sublevels()[0].add_sublevel(Sentence("Bob Jones came.", PAGE_ONE))
+        texts = self.split(chapter, ("Ann Smith", "Bob Jones", "Cy Brown"))
+        assert texts[0] == "Intro. Bob Jones came."
+
+    def test_the_cut_items_are_the_items_of_the_list(self):
+        chapter = self.authors_chapter()
+        texts_before = [item.get_markdown_text() for item in chapter.get_sublevels()]
+        assert len(texts_before) == 4
+        item_start_texts = ("Ann Smith", "Bob Jones", "Cy Brown")
+        self.split(chapter, item_start_texts)
+        document = Document("Test")
+        document.add_chapter(chapter)
+        document.maximum_line_length = None
+        document.implicit_list_declarations = [self.declaration(item_start_texts)]
+        PageBreakInserter().insert_page_breaks(document)
+        md_file = MdUtils(file_name="unused")
+        chapter.to_markdown(md_file, 2, page_markers=False)
+        assert (
+            "Intro.\n\n- Ann Smith is a teacher. She writes.\n"
+            "- Bob Jones is a doctor. He runs.\n- Cy Brown is a cook.\n\nOutro."
+        ) in md_file.file_data_text
+
+    def test_the_paragraphs_that_continue_an_item_are_merged_into_it(self):
+        chapter = TopLevelChapter("Chapter")
+        chapter.page_layout = PAGE_ONE
+        for item in (
+            paragraph("First thing, a lack", PAGE_ONE),
+            paragraph("   of motivation.", PAGE_ONE),
+            paragraph("Last thing", PAGE_ONE),
+        ):
+            chapter.add_sublevel(item)
+        chapter.renumber_sublevels()
+        declarations = [declaration("First", "Last", 0, 0)]
+        ImplicitListItemArranger(ImplicitListAnnotator(declarations)).arrange(chapter)
+        assert [item.get_markdown_text() for item in chapter.get_sublevels()] == [
+            "First thing, a lack of motivation.",
+            "Last thing",
+        ]
+        assert [item.number for item in chapter.get_sublevels()] == [1, 2]
+
+    def test_the_lines_of_a_merged_item_are_broken_as_the_ones_of_a_paragraph(self):
+        text = markdown(
+            [
+                paragraph("First thing, with a long sentence of words.", PAGE_ONE),
+                paragraph("   another long sentence of many words.", PAGE_ONE),
+                paragraph("Last thing", PAGE_ONE),
+            ],
+            declarations=[declaration("First", "Last", 0, 0)],
+            page_markers=False,
+            maximum_line_length=45,
+        )
+        lines = text.split("\n")
+        assert "- First thing, with a long sentence of words." in lines
+        assert "another long sentence of many words." in lines
+        assert all(len(line) <= 45 for line in lines)
+
+    def test_a_sentence_that_starts_with_a_lead_word_starts_an_item(self):
+        page_fonts = page_fonts_of(
+            {
+                0: [
+                    plain("Intro."),
+                    led("Alpha one.", "MinionPro-BoldIt"),
+                    led("Beta two.", "MinionPro-BoldIt"),
+                    plain("wrapped line"),
+                    led("Gamma three.", "MinionPro-BoldIt"),
+                    plain("Outro."),
+                ]
+            }
+        )
+        glued = Paragraph(PAGE_ONE)
+        for sentence_text in ("Alpha one.", "Beta two."):
+            glued.add_sublevel(Sentence(sentence_text, PAGE_ONE))
+        glued.renumber_sublevels()
+        chapter = TopLevelChapter("Chapter")
+        chapter.page_layout = PAGE_ONE
+        for item in (
+            paragraph("Intro.", PAGE_ONE),
+            glued,
+            paragraph("wrapped line", PAGE_ONE),
+            paragraph("Gamma three.", PAGE_ONE),
+            paragraph("Outro.", PAGE_ONE),
+        ):
+            chapter.add_sublevel(item)
+        chapter.renumber_sublevels()
+        declarations = [
+            ImplicitListFontBasedDeclaration(
+                "diagram", ("MinionPro-BoldIt",), indented_lines=False
+            )
+        ]
+        ImplicitListItemArranger(
+            ImplicitListAnnotator(declarations, page_fonts)
+        ).arrange(chapter)
+        assert [item.get_markdown_text() for item in chapter.get_sublevels()] == [
+            "Intro.",
+            "Alpha one.",
+            "Beta two. wrapped line",
+            "Gamma three.",
+            "Outro.",
+        ]
+
+    def test_a_paragraph_holding_three_items_is_cut_twice(self):
+        glued = Paragraph(PAGE_ONE)
+        for sentence_text in ("Ann one.", "Bob two.", "Cy three.", "More about Cy."):
+            glued.add_sublevel(Sentence(sentence_text, PAGE_ONE))
+        glued.renumber_sublevels()
+        chapter = TopLevelChapter("Chapter")
+        chapter.page_layout = PAGE_ONE
+        chapter.add_sublevel(glued)
+        chapter.add_sublevel(paragraph("Cy last", PAGE_TWO))
+        chapter.renumber_sublevels()
+        declarations = [
+            ImplicitListGluedItemsDeclaration("trio", ("Ann", "Bob", "Cy"), (0, 1))
+        ]
+        ImplicitListItemArranger(ImplicitListAnnotator(declarations)).arrange(chapter)
+        assert [item.get_markdown_text() for item in chapter.get_sublevels()] == [
+            "Ann one.",
+            "Bob two.",
+            "Cy three. More about Cy.",
+            "Cy last",
+        ]

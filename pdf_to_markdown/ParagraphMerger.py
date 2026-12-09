@@ -51,10 +51,7 @@ class ParagraphMerger:
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         # The lists of the book (see ImplicitListAnnotator)
         self._implicit_lists = ImplicitListAnnotator(
-            structural_info.implicit_list_declarations,
-            structural_info.list_item_marker_patterns,
-            self._page_fonts,
-            structural_info.list_item_fonts,
+            structural_info.implicit_list_declarations, self._page_fonts
         )
         # The rules come from the rule register of the structural information
         self._chapter_rule = structural_info.rule_register.get(

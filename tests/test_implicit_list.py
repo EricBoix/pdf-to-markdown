@@ -51,6 +51,12 @@ def lead_words(page_range=None):
     )
 
 
+def labels(page_range=None, indented_lines=False):
+    return ImplicitListMarkerBasedDeclaration(
+        "labels", (r"\([A-Z]\) ",), page_range, indented_lines
+    )
+
+
 def led(text, font="MinionPro-Bold"):
     """The fragments of a text whose first word is set in a font."""
     lead_word, _, rest = text.partition(" ")
@@ -489,6 +495,82 @@ class TestLeadWordsListWithoutIndentation:
             ImplicitListRole.ITEM,
             ImplicitListRole.ITEM,
         ]
+
+
+class TestLabelledItems:
+    """Items that start with a label that is no marker of markdown, e.g. "(A) "."""
+
+    def roles(self, declaration_of_labels, entries):
+        annotator = ImplicitListAnnotator([declaration_of_labels])
+        return [placement.role for placement in annotator.heuristic_annotate(entries)]
+
+    def test_an_item_that_starts_with_a_label_gets_the_bullet_of_a_list(self):
+        annotator = ImplicitListAnnotator([labels()])
+        placements = annotator.heuristic_annotate([("(A) first", 0), ("(B) second", 0)])
+        assert [placement.added_marker for placement in placements] == ["- ", "- "]
+        assert [placement.content_indentation for placement in placements] == [2, 2]
+
+    def test_an_item_that_starts_with_a_marker_of_markdown_gets_no_other(self):
+        annotator = ImplicitListAnnotator([markers()])
+        placements = annotator.heuristic_annotate(
+            [("- one", 0), ("1) two", 0), ("10) ten", 0)]
+        )
+        assert [placement.added_marker for placement in placements] == ["", "", ""]
+        assert [placement.content_indentation for placement in placements] == [2, 3, 4]
+
+    def test_the_lines_that_follow_a_label_are_no_item_by_default(self):
+        entries = [("(A) first", 0, True), ("wrapped", 0, True)]
+        assert self.roles(labels(), entries) == [
+            ImplicitListRole.ITEM,
+            ImplicitListRole.NONE,
+        ]
+
+    def test_the_one_line_paragraphs_from_a_label_are_a_list(self):
+        entries = [
+            ("Title:", 0, True),
+            ("(A) first", 0, True),
+            ("Wrapped one", 0, True),
+            ("wrapped two", 0, True),
+            ("(B) second", 0, True),
+            ("Tail", 0, True),
+            ("A paragraph of running text", 0, False),
+        ]
+        assert self.roles(labels(indented_lines=True), entries) == [
+            ImplicitListRole.NONE,
+            ImplicitListRole.ITEM,
+            ImplicitListRole.CONTINUATION,
+            ImplicitListRole.CONTINUATION,
+            ImplicitListRole.ITEM,
+            ImplicitListRole.CONTINUATION,
+            ImplicitListRole.NONE,
+        ]
+
+    def test_a_run_on_a_page_outside_the_range_is_no_list(self):
+        entries = [("(A) first", 3, True), ("wrapped", 3, True)]
+        assert self.roles(labels((0, 2), indented_lines=True), entries) == [
+            ImplicitListRole.NONE,
+            ImplicitListRole.NONE,
+        ]
+
+    def test_the_lines_of_a_labelled_item_are_merged_into_it(self):
+        one_line_paragraphs = [
+            paragraph("(A) first line of the item,", PAGE_ONE),
+            paragraph("Second line of the item.", PAGE_ONE),
+            paragraph("(B) another item", PAGE_ONE),
+            paragraph("with a wrapped line.", PAGE_TWO),
+        ]
+        for one_line_paragraph in one_line_paragraphs:
+            one_line_paragraph.is_one_printed_line = True
+        text = markdown(
+            one_line_paragraphs
+            + [paragraph("Running text that is no list.", PAGE_TWO)],
+            declarations=[labels(indented_lines=True)],
+            page_markers=False,
+        )
+        assert (
+            "- (A) first line of the item, Second line of the item.\n"
+            "- (B) another item with a wrapped line.\n\nRunning text" in text
+        )
 
 
 class TestStartsAnItem:

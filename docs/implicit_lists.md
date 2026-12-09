@@ -29,12 +29,26 @@ ImplicitListMarkerBasedDeclaration(
     warning_message="Jhana descriptions",
     marker_patterns=(r"\([A-Z]\) ",),
     page_range=(444, 446),
+    indented_lines=True,
 )
 ```
 
 Other examples: `r"- "` (the bullet of the book, folded to a dash by a rule of
 the book) and `r"\d+\) "` (items numbered with a parenthesis). The marker is
-part of the text of the item and is written as it is.
+part of the text of the item and is written as it is, preceded by the bullet of
+a markdown list unless it is a marker of markdown already (a dash, a number
+and a parenthesis or a full stop): `(A) text` is written `- (A) text`.
+
+What bounds the list depends on `indented_lines`:
+
+- `indented_lines=False` (the default): each paragraph that starts with a marker
+  is an item, the paragraphs that follow are not part of it.
+- `indented_lines=True`: the items are cut in several paragraphs, one per
+  printed line (the label stands at the margin, the lines that follow are
+  indented, a hanging indent). A run of paragraphs that the original document
+  sets as one printed line each is a list from its first paragraph that starts
+  with a marker; the paragraphs of the run that start with no marker go on with
+  the item above them (see "Wrapped items").
 
 ## Items that start with nothing
 

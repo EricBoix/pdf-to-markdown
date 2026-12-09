@@ -63,6 +63,10 @@ class ImplicitListSpan:
     # ImplicitListGluedItemsDeclaration, ImplicitListFontBasedDeclaration and
     # ImplicitListItemArranger)
     cuts_paragraphs: bool = False
+    # The items of the list are the paragraphs that start with a marker (see
+    # ImplicitListMarkerBasedDeclaration): the other ones go on with the item
+    # above them
+    items_are_marked: bool = False
 
     def holds(self, index: int) -> bool:
         return self.first_index <= index <= self.last_index
@@ -185,13 +189,14 @@ class ImplicitListAnnotator:
                         comment_indentation=previous_item.content_indentation,
                     )
                     continue
-                marker_width = marker_width or self._markdown_marker_width(text)
-                added_marker = "" if marker_width else self.ADDED_MARKER
-                content_width = marker_width or len(self.ADDED_MARKER)
+                markdown_marker_width = self._markdown_marker_width(text)
+                added_marker = "" if markdown_marker_width else self.ADDED_MARKER
+                content_width = markdown_marker_width or len(self.ADDED_MARKER)
             elif marker_width:
                 depth = 0
-                added_marker = ""
-                content_width = marker_width
+                markdown_marker_width = self._markdown_marker_width(text)
+                added_marker = "" if markdown_marker_width else self.ADDED_MARKER
+                content_width = markdown_marker_width or len(self.ADDED_MARKER)
             else:
                 previous_item = None
                 continue
@@ -215,7 +220,10 @@ class ImplicitListAnnotator:
         """Whether a paragraph of the innermost list that encloses it
         goes on with the item above it: it starts with none of the item starts
         that the list declares (texts, or words set in the fonts of the lead
-        words), or (none declared) with a lowercase letter."""
+        words), or (none declared) with a lowercase letter. When the markers tell
+        the items, a paragraph that starts with none goes on."""
+        if declaration.items_are_marked:
+            return True
         if declaration.item_start_texts or declaration.item_start_fonts:
             return not (
                 text.startswith(tuple(declaration.item_start_texts))
@@ -309,10 +317,9 @@ class ImplicitListAnnotator:
         for declaration in self._marker_based_declarations:
             if not declaration.covers(page_number):
                 continue
-            for marker in declaration.markers:
-                match = marker.match(text)
-                if match:
-                    return match.end()
+            width = declaration.marker_width(text)
+            if width:
+                return width
         return 0
 
     def find_spans(self, entries: "list[tuple | None]") -> list[ImplicitListSpan]:
@@ -320,7 +327,11 @@ class ImplicitListAnnotator:
         declared lists and the lists told by their lead words. A declared list
         that starts elsewhere is not looked for here; one that starts here and ends
         nowhere is reported."""
-        return self._find_declared_spans(entries) + self._find_lead_word_spans(entries)
+        return (
+            self._find_declared_spans(entries)
+            + self._find_lead_word_spans(entries)
+            + self._find_marker_spans(entries)
+        )
 
     def starts_an_item_in(
         self, span: ImplicitListSpan, text: str, page_number: int
@@ -339,9 +350,40 @@ class ImplicitListAnnotator:
         spans = []
         for declaration in self._font_based_declarations:
             if declaration.indented_lines:
-                spans += self._find_indented_blocks(entries, declaration)
+                spans += [
+                    ImplicitListSpan(
+                        first_item,
+                        last_item,
+                        item_start_fonts=declaration.item_start_fonts,
+                    )
+                    for first_item, last_item in self._find_indented_blocks(
+                        entries,
+                        declaration,
+                        lambda text, page_number: self._starts_with_a_lead_word(
+                            text, page_number, declaration.item_start_fonts
+                        ),
+                    )
+                ]
             else:
                 spans += self._find_span_of_lead_words(entries, declaration)
+        return spans
+
+    def _find_marker_spans(
+        self, entries: "list[tuple | None]"
+    ) -> list[ImplicitListSpan]:
+        """The span of the lists of each marker based declaration whose items are
+        cut in several paragraphs, one per printed line."""
+        spans = []
+        for declaration in self._marker_based_declarations:
+            if declaration.indented_lines:
+                spans += [
+                    ImplicitListSpan(first_item, last_item, items_are_marked=True)
+                    for first_item, last_item in self._find_indented_blocks(
+                        entries,
+                        declaration,
+                        lambda text, page_number: bool(declaration.marker_width(text)),
+                    )
+                ]
         return spans
 
     def _find_span_of_lead_words(
@@ -374,12 +416,14 @@ class ImplicitListAnnotator:
     def _find_indented_blocks(
         self,
         entries: "list[tuple | None]",
-        declaration: ImplicitListFontBasedDeclaration,
-    ) -> list[ImplicitListSpan]:
-        """The runs of paragraphs set as one printed line each, from the first
-        that starts with a lead word. A paragraph on a page that the declaration
-        does not look at ends the run."""
-        spans = []
+        declaration: ImplicitListDeclarationBase,
+        starts_an_item,
+    ) -> list[tuple[int, int]]:
+        """The (first item, last paragraph) of the runs of paragraphs set as one
+        printed line each, from the first that starts an item (the test given).
+        A paragraph on a page that the declaration does not look at ends the
+        run."""
+        blocks = []
         index = 0
         while index < len(entries):
             if not self._is_one_printed_line(entries, index, declaration):
@@ -392,30 +436,20 @@ class ImplicitListAnnotator:
                 (
                     position
                     for position in range(index, run_end + 1)
-                    if self._starts_with_a_lead_word(
-                        entries[position][0],
-                        entries[position][1],
-                        declaration.item_start_fonts,
-                    )
+                    if starts_an_item(entries[position][0], entries[position][1])
                 ),
                 None,
             )
             if first_item is not None:
-                spans.append(
-                    ImplicitListSpan(
-                        first_item,
-                        run_end,
-                        item_start_fonts=declaration.item_start_fonts,
-                    )
-                )
+                blocks.append((first_item, run_end))
             index = run_end + 1
-        return spans
+        return blocks
 
     @staticmethod
     def _is_one_printed_line(
         entries: "list[tuple | None]",
         index: int,
-        declaration: ImplicitListFontBasedDeclaration,
+        declaration: ImplicitListDeclarationBase,
     ) -> bool:
         """Whether the entry is a paragraph set as one printed line, on a page
         that the declaration looks at."""

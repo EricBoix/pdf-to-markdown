@@ -368,8 +368,8 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
             # line of its own: provide the blank line separating the headers.
             md_file.write("\n")
         if self.sublevels:
-            self._heuristic_annotate_numbered_lists()
             self._heuristic_annotate_implicit_lists()
+            self._heuristic_annotate_numbered_lists()
             self.write_sublevels_to_markdown(
                 md_file, self.get_sublevels_with_page_breaks(), level + 1, page_markers
             )
@@ -430,7 +430,16 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
         paragraph_texts = [
             self._get_text_for_list_heuristics(sublevel) for sublevel in sublevels
         ]
-        placements = NumberedListAnnotator().heuristic_annotate(paragraph_texts)
+        implicit_placements = [
+            getattr(sublevel, "implicit_list_placement", None) for sublevel in sublevels
+        ]
+        lettered_flags = [
+            placement is not None and placement.lettered
+            for placement in implicit_placements
+        ]
+        placements = NumberedListAnnotator().heuristic_annotate(
+            paragraph_texts, lettered_flags
+        )
         for sublevel, placement in zip(sublevels, placements):
             if isinstance(sublevel, (Paragraph, Table)):
                 sublevel.numbered_list_placement = placement
@@ -578,7 +587,9 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
             )
         ) + self.LINE_MARKER
         implicit_placement = self.implicit_list_placement
-        if implicit_placement.role == ImplicitListRole.ITEM:
+        if implicit_placement.role == ImplicitListRole.ITEM and not (
+            implicit_placement.lettered
+        ):
             # An item of a list the original document sets without the markers
             # of markdown: indented in the list that encloses it, the lines that
             # follow a marker standing at the column where its text starts.
@@ -606,6 +617,14 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
             segments[-1].append(sublevel.text)
         if implicit_placement.added_marker and segments[0]:
             segments[0][0] = implicit_placement.added_marker + segments[0][0]
+        if placement.letter_number and segments[0]:
+            # The letter of a lettered item is written as a number
+            # (The letter may be a sentence of its own: no space then, the
+            # sentences are joined with one)
+            rest = segments[0][0][2:].lstrip()
+            segments[0][0] = f"{placement.letter_number}." + (
+                " " + rest if rest else ""
+            )
         maximum_line_length = getattr(
             self.hierarchical_toplevel, "maximum_line_length", None
         )

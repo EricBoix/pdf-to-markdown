@@ -8,7 +8,7 @@ indented inside the list (a comment at the column of the items would end the
 list).
 
 The structural information of a book declares its lists in
-`implicit_list_declarations`, one declaration per list, of five kinds. They
+`implicit_list_declarations`, one declaration per list, of six kinds. They
 have in common:
 
 - `warning_message`, the first argument: purely the beginning of the warnings
@@ -161,6 +161,32 @@ ImplicitListFontBasedDeclaration(
 
 The lead words are looked for among the fragments of that font on the page, not
 at the place of the paragraph.
+
+## Lettered lists nested in a numbered list
+
+Markdown has no lettered list: an `ImplicitListLetteredDeclaration` gives the
+pages where the items of a numbered list (1. 2. 3.) hold a nested list lettered
+"a. ", "b. ", "c. ":
+
+```python
+ImplicitListLetteredDeclaration(
+    warning_message="Lettered lists of the instructions",
+    page_range=(51, 52),
+)
+```
+
+- The lettered items are the paragraphs of these pages that start with the next
+  letter of the list of the numbered item above them. Each lettered list is
+  written as a list nested in that item, numbered from one: "a." is written
+  "1.".
+- The letters are a sequence of their own: the number that follows the letters
+  of an item ("3." after "a." and "b.") is the next item of the outer list, not
+  of the nested one.
+- The lines of an item (a hanging indent cuts it in several paragraphs, in a
+  box too) go on with the item above them, see "Wrapped items". A numbered
+  paragraph ends the lettered list.
+- A lettered paragraph with no numbered item above it, or out of the sequence of
+  the letters, is left as it is.
 
 ## Wrapped items
 

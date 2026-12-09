@@ -12,6 +12,9 @@ from pdf_to_markdown import (
     NumberedListAnnotator,
     NumberedListPlacement,
     NumberedListRole,
+    PageLayout,
+    Paragraph,
+    Sentence,
 )
 
 NONE = NumberedListPlacement()
@@ -203,3 +206,64 @@ class TestFailureNote:
         assert NumberedListAnnotator.annotate_failure("4. Review") == (
             "4. Review <!-- Converter note: failing on ordered list -->"
         )
+
+
+class TestLetteredItems:
+    """The lettered items (see ImplicitListLetteredDeclaration) are a list nested
+    in the numbered item above them, numbered from one."""
+
+    def test_letters_are_a_sequence_of_their_own(self):
+        texts = ["1. Posture", "a. sit", "b. straighten", "2. Relax", "a. release"]
+        flags = [False, True, True, False, True]
+        placements = NumberedListAnnotator().heuristic_annotate(texts, flags)
+        assert [placement.letter_number for placement in placements] == [0, 1, 2, 0, 1]
+        assert [placement.indentation for placement in placements] == [0, 3, 3, 0, 3]
+        assert all(placement.role == NumberedListRole.ITEM for placement in placements)
+
+    def test_the_number_after_two_letters_is_not_a_nested_item(self):
+        texts = ["1. One", "a. sit", "2. Two", "a. release", "b. relax", "3. Three"]
+        flags = [False, True, False, True, True, False]
+        placements = NumberedListAnnotator().heuristic_annotate(texts, flags)
+        assert [placement.indentation for placement in placements] == [0, 3, 0, 3, 3, 0]
+
+    def test_letters_of_the_last_item_are_indented_too(self):
+        texts = ["1. One", "2. Two", "a. sit", "b. relax"]
+        flags = [False, False, True, True]
+        placements = NumberedListAnnotator().heuristic_annotate(texts, flags)
+        assert [placement.letter_number for placement in placements] == [0, 0, 1, 2]
+        assert [placement.indentation for placement in placements] == [0, 0, 3, 3]
+
+    def test_an_unflagged_letter_is_left_alone(self):
+        texts = ["1. One", "a. sit", "2. Two"]
+        placements = NumberedListAnnotator().heuristic_annotate(texts)
+        assert [placement.letter_number for placement in placements] == [0, 0, 0]
+
+    def test_a_letter_out_of_sequence_is_left_alone(self):
+        texts = ["1. One", "c. sit", "2. Two"]
+        placements = NumberedListAnnotator().heuristic_annotate(
+            texts, [False, True, False]
+        )
+        assert placements[1].letter_number == 0
+
+    def test_a_letter_with_no_numbered_list_is_left_alone(self):
+        placements = NumberedListAnnotator().heuristic_annotate(["a. sit"], [True])
+        assert placements[0].letter_number == 0
+
+    def test_a_lettered_item_is_written_as_a_number(self):
+        texts = ["1. One", "a. sit", "b. relax", "2. Two"]
+        text = TestLetteredItems.written(texts, [False, True, True, False])
+        assert text == "1. One\n\n   1. sit\n\n   2. relax\n\n2. Two"
+
+    @staticmethod
+    def written(texts, lettered_flags):
+        paragraphs = []
+        for text in texts:
+            paragraph = Paragraph(PageLayout(1, 0))
+            paragraph.add_sublevel(Sentence(text, PageLayout(1, 0)))
+            paragraphs.append(paragraph)
+        placements = NumberedListAnnotator().heuristic_annotate(texts, lettered_flags)
+        lines = []
+        for paragraph, placement in zip(paragraphs, placements):
+            paragraph.numbered_list_placement = placement
+            lines.append(paragraph._get_markdown_lines())
+        return "\n\n".join(lines)

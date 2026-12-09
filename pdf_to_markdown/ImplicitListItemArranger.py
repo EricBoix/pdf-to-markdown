@@ -3,7 +3,7 @@ from .ImplicitListAnnotator import (
     ImplicitListRole,
     ImplicitListSpan,
 )
-from .Model import DocumentHierarchicalLevel, Paragraph
+from .Model import BoxParagraph, DocumentHierarchicalLevel, Paragraph
 
 
 class ImplicitListItemArranger:
@@ -36,11 +36,17 @@ class ImplicitListItemArranger:
                 sublevel, DocumentHierarchicalLevel
             ):
                 self.arrange(sublevel)
-        if not any(type(sublevel) is Paragraph for sublevel in sublevels):
+        if not any(self._is_arranged(sublevel) for sublevel in sublevels):
             return
         self._cut_glued_items(level)
         self._merge_continuations(level)
         level.renumber_sublevels()
+
+    @staticmethod
+    def _is_arranged(sublevel) -> bool:
+        """Whether a sublevel is a paragraph that may hold items: of the running
+        text or of a box (a list of steps), no caption nor quotation."""
+        return type(sublevel) in (Paragraph, BoxParagraph)
 
     def _cut_glued_items(self, level: DocumentHierarchicalLevel) -> None:
         sublevels = level.get_sublevels()
@@ -49,7 +55,7 @@ class ImplicitListItemArranger:
         # the ones that follow it.
         for index in reversed(range(len(sublevels))):
             paragraph = sublevels[index]
-            if type(paragraph) is not Paragraph:
+            if not self._is_arranged(paragraph):
                 continue
             enclosing = [span for span in spans if span.holds(index)]
             if not enclosing:
@@ -99,8 +105,8 @@ class ImplicitListItemArranger:
                 item = sublevel
             elif (
                 placement.role is ImplicitListRole.CONTINUATION
-                and type(item) is Paragraph
-                and type(sublevel) is Paragraph
+                and self._is_arranged(item)
+                and type(item) is type(sublevel)
             ):
                 # (The original indentation of the line is dropped: the line is
                 # placed on the item, not at its original column)

@@ -7,6 +7,7 @@ from .Errors import ConverterError
 from .FontBlockFinder import FontBlockFinder
 from .ImplicitListDeclarationBase import ImplicitListDeclarationBase
 from .ImplicitListFontBasedDeclaration import ImplicitListFontBasedDeclaration
+from .ImplicitListLetteredDeclaration import ImplicitListLetteredDeclaration
 from .ImplicitListMarkerBasedDeclaration import ImplicitListMarkerBasedDeclaration
 from .ImplicitListSpannedDeclaration import ImplicitListSpannedDeclaration
 from .PageFontRegistry import PageFontRegistry
@@ -46,6 +47,9 @@ class ImplicitListPlacement:
     # item and the previous one: it belongs to the previous item, otherwise it
     # would end the list.
     comment_indentation: int = 0
+    # The item is lettered (see ImplicitListLetteredDeclaration): the list that
+    # it is nested in, a numbered one, places it (see NumberedListAnnotator).
+    lettered: bool = False
 
 
 @dataclass(frozen=True)
@@ -169,6 +173,32 @@ class ImplicitListAnnotator:
             enclosing = [span for span in spans if span.holds(index)]
             enclosing_lists = len(enclosing)
             marker_width = self._marker_width(text, page_number)
+            if (
+                enclosing_lists
+                and not marker_width
+                and max(enclosing, key=lambda span: span.first_index).items_are_marked
+                and self._markdown_marker_width(text)
+            ):
+                # A numbered item ends the list of the items that bear a marker
+                previous_item = None
+                continue
+            if self.is_lettered_item(text, page_number):
+                placements[index] = ImplicitListPlacement(
+                    ImplicitListRole.ITEM, lettered=True
+                )
+                previous_item = placements[index]
+                continue
+            if (
+                previous_item is not None
+                and previous_item.lettered
+                and not self._markdown_marker_width(text)
+                and self._is_on_a_lettered_page(page_number)
+            ):
+                # The next printed line of a lettered item
+                placements[index] = ImplicitListPlacement(
+                    ImplicitListRole.CONTINUATION, tight=True
+                )
+                continue
             if enclosing_lists:
                 depth = enclosing_lists - 1
                 if (
@@ -232,6 +262,23 @@ class ImplicitListAnnotator:
                 )
             )
         return text.lstrip()[:1].islower()
+
+    def _is_on_a_lettered_page(self, page_number: int) -> bool:
+        return any(
+            isinstance(declaration, ImplicitListLetteredDeclaration)
+            and declaration.covers(page_number)
+            for declaration in self._marker_based_declarations
+        )
+
+    def is_lettered_item(self, text: str, page_number: int) -> bool:
+        """Whether a paragraph on a page starts with the letter of a lettered
+        item (see ImplicitListLetteredDeclaration)."""
+        return any(
+            isinstance(declaration, ImplicitListLetteredDeclaration)
+            and declaration.covers(page_number)
+            and declaration.marker_width(text)
+            for declaration in self._marker_based_declarations
+        )
 
     def _markdown_marker_width(self, text: str) -> int:
         """The width of the marker of markdown that starts a text, 0 when it has

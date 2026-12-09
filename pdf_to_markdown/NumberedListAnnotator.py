@@ -28,6 +28,9 @@ class NumberedListPlacement:
 
     role: NumberedListRole = NumberedListRole.NONE
     indentation: int = 0
+    # The number that the letter of a lettered item is written as ("c." is
+    # written "3."), 0 for any other paragraph.
+    letter_number: int = 0
 
 
 class NumberedListAnnotator:
@@ -73,7 +76,9 @@ class NumberedListAnnotator:
     _ITEM_REGEX = re.compile(r"(\d+)\. ")
 
     def heuristic_annotate(
-        self, paragraph_texts: list[str | object | None]
+        self,
+        paragraph_texts: list[str | object | None],
+        lettered_flags: list[bool] | None = None,
     ) -> list[NumberedListPlacement]:
         """Return the placement of each paragraph.
 
@@ -83,8 +88,16 @@ class NumberedListAnnotator:
         item of that list follows it (and ends the list otherwise). A numbered
         paragraph that belongs to no list is marked FAILED (and a warning is
         logged).
+
+        A flagged paragraph (lettered_flags, see ImplicitListLetteredDeclaration)
+        that starts with the next letter of the lettered list of the last item
+        is an item of a list nested in that item, numbered from one: the letters
+        are a sequence of their own, the numbering of the lists that enclose it
+        is not changed by it.
         """
         placements = [NumberedListPlacement()] * len(paragraph_texts)
+        # How many lettered items the last item of the open lists holds
+        letters_seen = 0
         # The number of the last item of each (nested) open list, outermost
         # list first.
         open_lists: list[int] = []
@@ -105,8 +118,20 @@ class NumberedListAnnotator:
                             self._indentation(open_lists, following_depth + 1),
                         )
                 continue
+            letter_number = self._letter_number(
+                text, bool(lettered_flags and lettered_flags[index]), letters_seen
+            )
+            if open_lists and letter_number:
+                letters_seen = letter_number
+                placements[index] = NumberedListPlacement(
+                    NumberedListRole.ITEM,
+                    self._indentation(open_lists, len(open_lists)),
+                    letter_number,
+                )
+                continue
             item_number = self._item_number(text)
             if item_number is not None:
+                letters_seen = 0
                 depth = self._depth_of_item(open_lists, item_number)
                 if depth is None:
                     self._logger.warning(
@@ -132,9 +157,30 @@ class NumberedListAnnotator:
                 else:
                     placements[index] = NumberedListPlacement(
                         NumberedListRole.CONTINUATION,
-                        self._indentation(open_lists, following_depth + 1),
+                        self._indentation(open_lists, following_depth + 1)
+                        + self._letters_width(
+                            letters_seen, following_depth, open_lists
+                        ),
                     )
         return placements
+
+    @staticmethod
+    def _letters_width(
+        letters_seen: int, following_depth: int, open_lists: list[int]
+    ) -> int:
+        """The width of the marker of the last lettered item, when the
+        continuation belongs to it (the next item is of the innermost list)."""
+        if letters_seen and following_depth == len(open_lists) - 1:
+            return len(str(letters_seen)) + 2
+        return 0
+
+    def _letter_number(self, text: str, is_flagged: bool, letters_seen: int) -> int:
+        """The number of a lettered item, 0 for a paragraph that is none: a
+        flagged one that starts with the letter that follows the last one."""
+        if not is_flagged or len(text) < 3 or text[1:3] != ". ":
+            return 0
+        position = ord(text[0]) - ord("a") + 1
+        return position if position == letters_seen + 1 else 0
 
     @staticmethod
     def _depth_of_item(open_lists: list[int], item_number: int) -> int | None:
@@ -222,6 +268,10 @@ class NumberedListAnnotator:
         content starts after its number: the width of the marker "N. " of the
         previous item is added to the indentation.
         """
+        if placement.role == NumberedListRole.ITEM and placement.letter_number:
+            if placement.letter_number > 1:
+                return placement.indentation + len(str(placement.letter_number - 1)) + 2
+            return placement.indentation
         if placement.role == NumberedListRole.ITEM:
             item_number = cls._ITEM_REGEX.match(text)
             if item_number and int(item_number.group(1)) > 1:
@@ -236,6 +286,8 @@ class NumberedListAnnotator:
         content of an item starts after its number, a line at the column of the
         item would end the list.
         """
+        if placement.role == NumberedListRole.ITEM and placement.letter_number:
+            return placement.indentation + len(str(placement.letter_number)) + 2
         if placement.role == NumberedListRole.ITEM:
             item_number = cls._ITEM_REGEX.match(text)
             if item_number:

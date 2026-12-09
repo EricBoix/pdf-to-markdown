@@ -29,6 +29,9 @@ class ConverterBase(DocumentBuilder):
         # See LineWrapper (None: the lines of the paragraphs are never broken)
         document.maximum_line_length = maximum_line_length
         DocumentBuilder.__init__(self, document, structural_info, diagnostics)
+        # See ImplicitListAnnotator (the fonts of the lead words of the items)
+        document.page_fonts = self._page_fonts
+        document.list_item_fonts = structural_info.list_item_fonts
         self.build_document()
 
     def break_document_into_chapters(self) -> None:

@@ -449,12 +449,17 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
         marker_patterns = getattr(
             self.hierarchical_toplevel, "list_item_marker_patterns", ()
         )
-        if not declarations and not marker_patterns:
+        list_item_fonts = getattr(self.hierarchical_toplevel, "list_item_fonts", ())
+        if not declarations and not marker_patterns and not list_item_fonts:
             return
         sublevels = self.get_sublevels()
         entries = [
             (
-                (sublevel.get_markdown_text(), sublevel.page_layout.page_number)
+                (
+                    sublevel.get_markdown_text(),
+                    sublevel.page_layout.page_number,
+                    sublevel.is_one_printed_line,
+                )
                 # (A caption stands apart from the running text, items included)
                 if isinstance(sublevel, Paragraph)
                 and not isinstance(sublevel, CaptionParagraph)
@@ -463,7 +468,10 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
             for sublevel in sublevels
         ]
         placements = ImplicitListAnnotator(
-            declarations, marker_patterns
+            declarations,
+            marker_patterns,
+            getattr(self.hierarchical_toplevel, "page_fonts", None),
+            getattr(self.hierarchical_toplevel, "list_item_fonts", ()),
         ).heuristic_annotate(entries)
         for sublevel, placement in zip(sublevels, placements):
             if isinstance(sublevel, Paragraph):
@@ -497,6 +505,10 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
         # Set by the owning level when converting to markdown (see
         # ImplicitListAnnotator)
         self.implicit_list_placement = ImplicitListPlacement()
+        # Whether the original document sets the paragraph as one printed line,
+        # as the lines of a list whose items are all indented are (see
+        # ImplicitListAnnotator). Set by the LevelBreaker.
+        self.is_one_printed_line = False
 
     remove_sentence = DocumentHierarchicalLevel.remove_sublevel
     # (The page breaks among the sentences are left aside.)
@@ -991,6 +1003,9 @@ class DocumentHierarchicalRoot:
         # See ImplicitListAnnotator (set from the structural information)
         self.implicit_list_declarations = ()
         self.list_item_marker_patterns = ()
+        # The fonts of the pages (see PageFontRegistry), None when not kept
+        self.page_fonts = None
+        self.list_item_fonts = ()
         # See LineWrapper (None: the lines of the paragraphs are never broken)
         self.maximum_line_length = None
         # Whether the layouts of the levels hold real pages (False for a

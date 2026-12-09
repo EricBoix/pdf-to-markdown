@@ -60,6 +60,11 @@ class TextExtractor:
             is not None
             or structural_info.rule_if_holds("FootnoteReferenceIsSetInASmallerSize")
             is not None
+            or bool(structural_info.list_item_fonts)
+            or any(
+                declaration.item_start_fonts
+                for declaration in structural_info.implicit_list_declarations
+            )
         )
         # The top lines of the pages, with their indentation, for the rule
         # IndentedTailStartsParagraph (kept whether the document holds the rule or

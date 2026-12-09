@@ -132,6 +132,10 @@ class StructuralInfoBase(ABC):
     # written as an item of a tight markdown list (see ImplicitListAnnotator).
     # The default declares none: no paragraph is taken for an item.
     list_item_marker_patterns: tuple[str, ...] = ()
+    # The base names of the fonts (without the prefix of a font subset) of the
+    # lead words that start the items of the lists set as indented blocks (e.g.
+    # a bold "Goal:"), see ImplicitListAnnotator. The default declares none.
+    list_item_fonts: tuple[str, ...] = ()
 
     # The levels of chapters of the book, from the one that stands right under the
     # document down to the one that holds the paragraphs (the depth of the

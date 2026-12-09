@@ -24,6 +24,7 @@ from .NumberedListAnnotator import (
 )
 from .ImplicitListAnnotator import (
     ImplicitListAnnotator,
+    ImplicitListSpan,
     ImplicitListPlacement,
     ImplicitListRole,
 )

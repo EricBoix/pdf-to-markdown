@@ -21,7 +21,9 @@ class ImplicitListDeclaration:
     A list whose items do not all stand on a line of their own (a hanging
     indent cuts an item in several paragraphs) declares the beginnings of its
     items, item_start_texts: a paragraph of the span that starts with none of
-    them goes on with the item above it, whatever its first letter.
+    them goes on with the item above it, whatever its first letter. The items
+    may also be told by the font of their first words, item_start_fonts (a bold
+    lead word such as "Goal:").
     """
 
     def __init__(
@@ -32,6 +34,7 @@ class ImplicitListDeclaration:
         end_page_number: int,
         end_text: str,
         item_start_texts: "tuple[str, ...] | list" = (),
+        item_start_fonts: "tuple[str, ...] | list" = (),
     ) -> None:
         """
         :param name: identifies the list (reported when it is not found).
@@ -46,6 +49,12 @@ class ImplicitListDeclaration:
             "Goal:"). None declared: a paragraph of the span is an item, unless
             it starts with a lowercase letter (it then goes on with the item
             above it).
+        :param item_start_fonts: the base names of the fonts (without the
+            prefix of a font subset) of the lead words of the items. A paragraph
+            of the span that starts with a text set in one of them, on its page,
+            is an item. Heuristic: the text is looked for among the fragments
+            of that font on the page, not at the place of the paragraph. Only
+            for a font that sets nothing but the lead words within the span.
         """
         if end_page_number < start_page_number:
             raise ConverterError(
@@ -58,3 +67,4 @@ class ImplicitListDeclaration:
         self.end_page_number = end_page_number
         self.end_text = end_text
         self.item_start_texts = tuple(item_start_texts)
+        self.item_start_fonts = tuple(item_start_fonts)

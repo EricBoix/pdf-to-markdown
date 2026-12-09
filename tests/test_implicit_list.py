@@ -17,6 +17,7 @@ from pdf_to_markdown import (
     ImplicitListPlacement,
     ImplicitListRole,
     PageBreakInserter,
+    PageFontRegistry,
     PageLayout,
     Paragraph,
     Sentence,
@@ -315,6 +316,99 @@ class TestMarkdown:
             page_markers=False,
         )
         assert "- First thing\n\nTitle of a picture\n\n- Last thing" in text
+
+    def test_the_lead_words_set_in_a_font_start_the_items(self):
+        page_fonts = PageFontRegistry()
+        page_fonts.add(
+            0,
+            [
+                ("/ABCDEF+MinionPro-Bold", "Goal:"),
+                ("/ABCDEF+MinionPro-Regular", " Do it."),
+                ("/ABCDEF+MinionPro-Bold", "Skills:"),
+                ("/ABCDEF+MinionPro-Regular", " Learn, then"),
+            ],
+        )
+        annotator = ImplicitListAnnotator(
+            [
+                ImplicitListDeclaration(
+                    "list",
+                    0,
+                    "Goal:",
+                    0,
+                    "Skills:",
+                    item_start_fonts=("MinionPro-Bold",),
+                )
+            ],
+            page_fonts=page_fonts,
+        )
+        placements = annotator.heuristic_annotate(
+            [("Goal: Do it.", 0), ("Skills: Learn, then", 0), ("Practice.", 0)]
+        )
+        assert [placement.role for placement in placements] == [
+            ImplicitListRole.ITEM,
+            ImplicitListRole.ITEM,
+            ImplicitListRole.NONE,
+        ]
+        placements = annotator.heuristic_annotate(
+            [("Goal: Do it.", 0), ("More about it.", 0), ("Skills: Learn.", 0)]
+        )
+        assert [placement.role for placement in placements] == [
+            ImplicitListRole.ITEM,
+            ImplicitListRole.CONTINUATION,
+            ImplicitListRole.ITEM,
+        ]
+
+    def test_an_indented_block_starting_with_a_lead_word_is_a_list(self):
+        page_fonts = PageFontRegistry()
+        page_fonts.add(
+            0,
+            [
+                ("/ABCDEF+MinionPro-Bold", "Goal:"),
+                ("/ABCDEF+MinionPro-Bold", "Mastery:"),
+            ],
+        )
+        annotator = ImplicitListAnnotator(
+            page_fonts=page_fonts, list_item_fonts=("MinionPro-Bold",)
+        )
+        placements = annotator.heuristic_annotate(
+            [
+                ("Running text that spans", 0, False),
+                ("Goal: Do it, and", 0, True),
+                ("do it well.", 0, True),
+                ("Mastery: Done.", 0, True),
+                ("More running text", 0, False),
+                ("Goal: Again.", 0, True),
+            ]
+        )
+        assert [placement.role for placement in placements] == [
+            ImplicitListRole.NONE,
+            ImplicitListRole.ITEM,
+            ImplicitListRole.CONTINUATION,
+            ImplicitListRole.ITEM,
+            ImplicitListRole.NONE,
+            ImplicitListRole.ITEM,
+        ]
+        assert [placement.tight for placement in placements] == [
+            False,
+            False,
+            True,
+            True,
+            False,
+            False,
+        ]
+
+    def test_a_block_with_no_lead_word_is_no_list(self):
+        page_fonts = PageFontRegistry()
+        annotator = ImplicitListAnnotator(
+            page_fonts=page_fonts, list_item_fonts=("MinionPro-Bold",)
+        )
+        placements = annotator.heuristic_annotate(
+            [("One line.", 0, True), ("Another line.", 0, True)]
+        )
+        assert [placement.role for placement in placements] == [
+            ImplicitListRole.NONE,
+            ImplicitListRole.NONE,
+        ]
 
     def test_a_page_marker_before_a_continuation_stays_inside_the_item(self):
         text = markdown(

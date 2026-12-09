@@ -391,6 +391,10 @@ class LevelBreaker:
             }.get(part.kind, Paragraph)
             new_paragraph = paragraph_class(new_layout)
             new_paragraph.append_text(part.text)
+            new_paragraph.is_one_printed_line = (
+                part.kind is PartKind.PARAGRAPH
+                and sum(1 for line in part.text.split("\n") if line.strip()) == 1
+            )
             self.break_level(new_paragraph)
             current_level.add_sublevel(new_paragraph)
             return False, remaining

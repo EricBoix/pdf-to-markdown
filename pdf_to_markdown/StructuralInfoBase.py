@@ -6,6 +6,7 @@ from .TableDeclaration import TableDeclaration
 from .typo_rules import (
     TypoRule,
     TypoRuleForCharacters,
+    TypoRuleForDocument,
     TypoRuleRegister,
     TypoRuleStatus,
 )
@@ -229,6 +230,15 @@ class StructuralInfoBase(ABC):
         return [
             rule
             for rule in self.rule_register.character_rules()
+            if self.rule_holds(rule.name)
+        ]
+
+    def document_rules(self) -> list[TypoRuleForDocument]:
+        """The rules acting on the whole document that the document holds, to be
+        applied once it is built (see DocumentBuilder.build_document)."""
+        return [
+            rule
+            for rule in self.rule_register.document_rules()
             if self.rule_holds(rule.name)
         ]
 

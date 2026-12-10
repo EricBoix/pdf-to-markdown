@@ -42,6 +42,7 @@ from .TableRowCutHasEmptyCellAndLowercaseStart import (
 from .TableRowIsOnItsPrintedPage import TableRowIsOnItsPrintedPage
 from .TypoRule import TypoRule
 from .TypoRuleForCharacters import TypoRuleForCharacters
+from .TypoRuleForDocument import TypoRuleForDocument
 from .TypoRuleForMerge import TypoRuleForMerge
 from .UnpunctuatedHeadContinues import UnpunctuatedHeadContinues
 from .UppercaseNameSplitAcrossLinesIsOneWord import (
@@ -143,6 +144,13 @@ class TypoRuleRegister:
             rule
             for rule in self._rules.values()
             if isinstance(rule, TypoRuleForCharacters)
+        ]
+
+    def document_rules(self) -> list[TypoRuleForDocument]:
+        return [
+            rule
+            for rule in self._rules.values()
+            if isinstance(rule, TypoRuleForDocument)
         ]
 
     def merge_rules(self) -> list[TypoRuleForMerge]:

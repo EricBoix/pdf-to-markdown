@@ -53,6 +53,7 @@ from .TypoFixer import TypoFixer
 from .SentenceBreaker import SentenceBreaker
 from .typo_rules import (
     TypoRule,
+    TypoRuleForDocument,
     TypoRuleForMerge,
     TypoRuleRegister,
     TypoRuleStatus,

@@ -159,6 +159,11 @@ class DocumentBuilder:
         # The document is final: tell each paragraph its place in the lists, for
         # the writing of the markdown.
         ListAnnotationPass().annotate(self.document)
+        # Last, the rules that act on the whole document (e.g. the repair of the
+        # words that the typesetter cut with a hyphen: the vocabulary of the
+        # whole book is the evidence).
+        for document_rule in self.structural_info.document_rules():
+            document_rule.apply_to_document(self.document, self._diagnostics)
 
     def break_document_into_chapters(self) -> None:
         """Break the pages of the pdf document into top level chapters."""

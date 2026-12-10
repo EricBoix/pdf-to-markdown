@@ -39,6 +39,7 @@ from .TableRowCutHasEmptyCellAndLowercaseStart import (
 from .TableRowIsOnItsPrintedPage import TableRowIsOnItsPrintedPage
 from .TypoRule import TypoRule
 from .TypoRuleForCharacters import TypoRuleForCharacters
+from .TypoRuleForDocument import TypoRuleForDocument
 from .TypoRuleForMerge import TypoRuleForMerge
 from .TypoRuleRegister import TypoRuleRegister
 from .TypoRuleStatus import TypoRuleStatus

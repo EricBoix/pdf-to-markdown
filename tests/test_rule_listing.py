@@ -2,7 +2,7 @@
 
 import json
 
-from pdf_to_markdown import RuleListing, StructuralInfoBase, print_rules
+from pdf_to_markdown import RuleListing, StructuralInfoBase
 from pdf_to_markdown.typo_rules import TypoRule
 
 
@@ -73,9 +73,3 @@ class TestJson:
     def test_the_json_holds_the_entries(self):
         listing = RuleListing(_Declaring())
         assert json.loads(listing.to_json()) == listing.entries()
-
-    def test_print_rules_writes_the_json_on_the_standard_output(self, capsys):
-        print_rules(_Declaring())
-        assert (
-            json.loads(capsys.readouterr().out) == RuleListing(_Declaring()).entries()
-        )

@@ -1,5 +1,4 @@
 from abc import ABC, abstractmethod
-from typing import Protocol
 
 from .Model import (
     TopLevelChapter,
@@ -17,7 +16,7 @@ from .PageLayout import PageLayout
 from .StructuralInfoBase import StructuralInfoBase
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
-from .LevelBreaker import LevelBreaker, TextWithLayout
+from .LevelBreaker import ContentWithLayout, LevelBreaker, TextWithLayout
 from .TextSanitizer import TextSanitizer
 from .ParagraphMerger import ParagraphMerger
 from .ImplicitListAnnotator import ImplicitListAnnotator
@@ -35,13 +34,6 @@ from .typo_rules import (
     SentencesEndWhereTheEnglishTokenizerSaysSo,
     UppercaseNameSplitAcrossLinesIsOneWord,
 )
-
-
-class ContentWithLayout(Protocol):
-    """Protocol for content with page layout."""
-
-    text: str
-    page_layout: PageLayout
 
 
 class DocumentBuilder(TextSanitizer, ABC):

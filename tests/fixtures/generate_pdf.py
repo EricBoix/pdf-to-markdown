@@ -38,14 +38,14 @@ def make_fixture_pdf(path: str) -> None:
     pdf.output(str(path))
 
 
-def make_superchapter_fixture_pdf(path: str) -> None:
+def make_top_level_chapter_fixture_pdf(path: str) -> None:
     """Write a 5-page PDF whose chapters are split into numbered sub-chapters.
 
     Page layout:
-        0 — "Part One" heading (super chapter)
+        0 — "Part One" heading (top level chapter)
         1 — sub-chapter "1. Alpha" with a two-sentence body
         2 — sub-chapter "2. Beta" with a one-sentence body
-        3 — "Part Two" heading (super chapter)
+        3 — "Part Two" heading (top level chapter)
         4 — sub-chapter "3. Gamma" with a one-sentence body
     """
     pdf = FPDF()

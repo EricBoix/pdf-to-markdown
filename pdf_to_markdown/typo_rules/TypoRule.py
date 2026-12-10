@@ -21,6 +21,9 @@ class TypoRule(ABC):
     configurable: ClassVar[bool] = True
     # The slug of the rule: always the name of the class (see __init_subclass__)
     name: ClassVar[str]
+    # What the rule acts on: "merge" (see TypoRuleForMerge), "character" (see
+    # TypoRuleForCharacters) or "other", as listed by RuleListing
+    kind: ClassVar[str] = "other"
 
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)

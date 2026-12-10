@@ -48,7 +48,7 @@ def test_leaves_of_a_chapter_come_in_reading_order():
 
 
 def test_leaves_are_found_whatever_their_depth():
-    super_chapter = TopLevelChapter("Super chapter")
+    top_level_chapter = TopLevelChapter("Top level chapter")
     direct = _paragraph()
     first_sub_chapter = MesoChapter("First")
     in_first = _paragraph()
@@ -59,8 +59,8 @@ def test_leaves_are_found_whatever_their_depth():
     quote = _paragraph(BlockQuoteParagraph)
     second_sub_chapter.add_sublevel(quote)
     for sublevel in (direct, first_sub_chapter, second_sub_chapter):
-        super_chapter.add_sublevel(sublevel)
-    assert list(super_chapter.leaves_in_reading_order()) == [
+        top_level_chapter.add_sublevel(sublevel)
+    assert list(top_level_chapter.leaves_in_reading_order()) == [
         direct,
         in_first,
         table,
@@ -79,9 +79,9 @@ def test_a_paragraph_is_a_leaf_whose_sentences_are_not_visited():
 def test_level_without_sublevel_has_no_leaf():
     assert list(TopLevelChapter("Empty").leaves_in_reading_order()) == []
     sub_chapter_without_content = MesoChapter("Empty")
-    super_chapter = TopLevelChapter("Super chapter")
-    super_chapter.add_sublevel(sub_chapter_without_content)
-    assert list(super_chapter.leaves_in_reading_order()) == []
+    top_level_chapter = TopLevelChapter("Top level chapter")
+    top_level_chapter.add_sublevel(sub_chapter_without_content)
+    assert list(top_level_chapter.leaves_in_reading_order()) == []
 
 
 def test_something_else_than_a_level_or_a_leaf_is_reported():

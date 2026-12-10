@@ -83,8 +83,8 @@ def build_fixture_document(pdf_path: str) -> Document:
     return document
 
 
-class SuperChapterFixtureStructuralInfo(FixtureStructuralInfo):
-    """5-page fixture: pages 0 and 3 are super chapter headings, the pages in
+class TopLevelChapterFixtureStructuralInfo(FixtureStructuralInfo):
+    """5-page fixture: pages 0 and 3 are top level chapter headings, the pages in
     between hold numbered sub-chapters ("1. Alpha" ...)."""
 
     @property
@@ -107,19 +107,19 @@ class SuperChapterFixtureStructuralInfo(FixtureStructuralInfo):
     level_splitters = (FixtureStructuralInfo.chapter_splitter, sub_chapter_splitter)
 
 
-class SuperChapterFixtureConverter(ConverterBase):
-    """Concrete converter for the 5-page super chapter fixture PDF."""
+class TopLevelChapterFixtureConverter(ConverterBase):
+    """Concrete converter for the 5-page top level chapter fixture PDF."""
 
 
-def build_superchapter_fixture_document(pdf_path: str) -> Document:
-    """Run the full pipeline on the super chapter fixture PDF."""
+def build_top_level_chapter_fixture_document(pdf_path: str) -> Document:
+    """Run the full pipeline on the top level chapter fixture PDF."""
     document = Document("Fixture Document")
-    structural_info = SuperChapterFixtureStructuralInfo()
-    SuperChapterFixtureConverter(pdf_path, document, structural_info)
+    structural_info = TopLevelChapterFixtureStructuralInfo()
+    TopLevelChapterFixtureConverter(pdf_path, document, structural_info)
     return document
 
 
-class SectionFixtureStructuralInfo(SuperChapterFixtureStructuralInfo):
+class SectionFixtureStructuralInfo(TopLevelChapterFixtureStructuralInfo):
     """5-page fixture of three levels of chapters: page 0 is the part heading,
     the pages after it hold numbered chapters ("1. Alpha" ...) that hold
     sections ("Section Red" ...)."""
@@ -143,7 +143,7 @@ class SectionFixtureStructuralInfo(SuperChapterFixtureStructuralInfo):
     level_names = ("Part", "Chapter", "Section")
     level_splitters = (
         FixtureStructuralInfo.chapter_splitter,
-        SuperChapterFixtureStructuralInfo.sub_chapter_splitter,
+        TopLevelChapterFixtureStructuralInfo.sub_chapter_splitter,
         section_splitter,
     )
 

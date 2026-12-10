@@ -136,12 +136,13 @@ class TextSanitizer:
         if not sentence.startswith("'"):
             return False
         word_terminals = [
-            m.start() for m in re.finditer(r"(?<=[A-Za-z])'(?=\s)", sentence)
+            match.start() for match in re.finditer(r"(?<=[A-Za-z])'(?=\s)", sentence)
         ]
         if not word_terminals:
             return False
         inner_initials = [
-            m.start() for m in re.finditer(r"(?<=[\s,;:])'(?=[A-Za-z])", sentence)
+            match.start()
+            for match in re.finditer(r"(?<=[\s,;:])'(?=[A-Za-z])", sentence)
         ]
         return any(
             not any(init < terminal for init in inner_initials)

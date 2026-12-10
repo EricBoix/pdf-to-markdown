@@ -151,21 +151,6 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
         self.sublevels.append(sublevel)
         sublevel.set_owning_hierarchical_level(self)
 
-    def get_sublevel(self, index: int) -> T | L:
-        sublevels = self.get_sublevels()
-        if not sublevels or index >= len(sublevels):
-            raise ConverterError(
-                f"Sublevel index {index} out of bounds: should be smaller than {len(sublevels) if sublevels else 0}"
-            )
-        return sublevels[index]
-
-    def get_last_sublevel(self) -> T | L | None:
-        sublevels = self.get_sublevels()
-        if not sublevels:
-            self._logger.warning("No sublevels found.")
-            return None
-        return sublevels[-1]
-
     def remove_sublevel(self, sublevel: T | L) -> None:
         """
         Remove a sublevel from this hierarchical level.
@@ -268,19 +253,6 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
             f"unable to find the first sublevel of page number {page_number} in hierarchy {self.name}"
         )
         return None
-
-    def get_last_sublevel_of_given_page(self, page_number) -> T | L | None:
-        sublevel_of_that_page = None
-        for sublevel in self.sublevels:
-            if isinstance(sublevel, PageBreak):
-                continue
-            if sublevel.page_layout.page_number == page_number:
-                sublevel_of_that_page = sublevel
-        if sublevel_of_that_page is None:
-            self._logger.warning(
-                f"unable to find the last sublevel of page number {page_number} in hierarchy {self.name}"
-            )
-        return sublevel_of_that_page
 
     def describe(self) -> str:
         """What the messages call this level (the chapters tell their label and
@@ -893,7 +865,30 @@ ParagraphLeaf = Sentence | PageBreak
 ChapterLeaf = Table | PageBreak
 
 
-class TopLevelChapter(DocumentHierarchicalLevel[T, ChapterLeaf]):
+class ChapterLevel(DocumentHierarchicalLevel[T, ChapterLeaf]):
+    """What the levels that are chapters (TopLevelChapter, MesoChapter) share: the
+    label that the book gives to the level, its depth in the hierarchy of the
+    book and what the messages and the references call it."""
+
+    label: str
+    depth: int
+
+    def get_document_reference_long(self) -> str:
+        """A reference within the document for human consumption."""
+        return self._get_document_reference_long_of_owned_level(
+            self.label + " " + str(self._number)
+        )
+
+    def describe(self) -> str:
+        return f"{self.label} {self.name!r} (depth {self.depth})"
+
+    add_chapter = DocumentHierarchicalLevel.add_sublevel
+    remove_chapter = DocumentHierarchicalLevel.remove_sublevel
+    get_chapters = DocumentHierarchicalLevel.get_sublevels
+    renumber_chapters = DocumentHierarchicalLevel.renumber_sublevels
+
+
+class TopLevelChapter(ChapterLevel[T]):
     """The chapter that is a direct child of the Document: the only level that owns
     pages (the original pages of the document constituting it, that are broken
     into its sublevels).
@@ -920,22 +915,8 @@ class TopLevelChapter(DocumentHierarchicalLevel[T, ChapterLeaf]):
     def get_text_with_layout(self) -> list:
         return self.pages
 
-    def get_document_reference_long(self) -> str:
-        """A reference within the document for human consumption."""
-        return self._get_document_reference_long_of_owned_level(
-            self.label + " " + str(self._number)
-        )
 
-    def describe(self) -> str:
-        return f"{self.label} {self.name!r} (depth {self.depth})"
-
-    add_chapter = DocumentHierarchicalLevel.add_sublevel
-    remove_chapter = DocumentHierarchicalLevel.remove_sublevel
-    get_chapters = DocumentHierarchicalLevel.get_sublevels
-    renumber_chapters = DocumentHierarchicalLevel.renumber_sublevels
-
-
-class MesoChapter(DocumentHierarchicalLevel[T, ChapterLeaf]):
+class MesoChapter(ChapterLevel[T]):
     """A chapter that stands between the top level chapter and the paragraphs
     (a sub-chapter, a section...): it owns no page, its text is its own.
 
@@ -950,20 +931,6 @@ class MesoChapter(DocumentHierarchicalLevel[T, ChapterLeaf]):
         self.depth = depth
         # How the book calls this level (e.g. "SubChapter"), for the references
         self.label = label
-
-    def get_document_reference_long(self) -> str:
-        """A reference within the document for human consumption."""
-        return self._get_document_reference_long_of_owned_level(
-            self.label + " " + str(self._number)
-        )
-
-    def describe(self) -> str:
-        return f"{self.label} {self.name!r} (depth {self.depth})"
-
-    add_chapter = DocumentHierarchicalLevel.add_sublevel
-    remove_chapter = DocumentHierarchicalLevel.remove_sublevel
-    get_chapters = DocumentHierarchicalLevel.get_sublevels
-    renumber_chapters = DocumentHierarchicalLevel.renumber_sublevels
 
 
 class PublicationInfo:

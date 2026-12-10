@@ -1,4 +1,5 @@
 from abc import abstractmethod
+from typing import ClassVar
 
 from .TypoRule import TypoRule
 
@@ -10,6 +11,8 @@ class TypoRuleForCharacters(TypoRule):
     folding of the typographic quotes and dashes (a fact, see
     docs/rules_implicit.md).
     """
+
+    kind: ClassVar[str] = "character"
 
     @abstractmethod
     def fold(self, text: str) -> str:

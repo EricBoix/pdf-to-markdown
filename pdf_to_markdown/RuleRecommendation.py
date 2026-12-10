@@ -4,7 +4,7 @@ from collections import Counter
 from .Model import Sentence
 from .PageBreakSeen import PageBreakSeen
 from .StructuralInfoBase import StructuralInfoBase
-from .typo_rules import TypoRule, TypoRuleForCharacters, TypoRuleForMerge
+from .typo_rules import TypoRuleForMerge
 from .typo_rules.TypoRuleVerdict import TypoRuleVerdict
 
 
@@ -38,13 +38,11 @@ class RuleRecommendation:
         self._structural_info = structural_info
         self._page_breaks_seen = page_breaks_seen
 
-    @staticmethod
-    def _kind_of(rule: TypoRule) -> str:
-        if isinstance(rule, TypoRuleForMerge):
-            return "merge"
-        if isinstance(rule, TypoRuleForCharacters):
-            return "character"
-        return "other"
+    @classmethod
+    def of_converter(cls, converter) -> "RuleRecommendation":
+        """The evidence given by the conversion that a converter has made of its
+        document (the converter built the document, see ConverterBase)."""
+        return cls(converter.structural_info, converter.page_breaks_seen())
 
     @classmethod
     def _page_of(cls, sentence: Sentence) -> dict:
@@ -67,7 +65,7 @@ class RuleRecommendation:
         rule = self._structural_info.rule_register.get(slug)
         recommendation = {
             "slug": slug,
-            "kind": self._kind_of(rule),
+            "kind": rule.kind,
             "implicit": not rule.configurable,
             "status": self._structural_info.rule_status(slug).value,
         }

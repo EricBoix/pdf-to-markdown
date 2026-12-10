@@ -92,11 +92,6 @@ from .PageBreakInserter import PageBreakInserter
 from .SectionDropper import SectionDropper
 from .PageLayout import PageLayout
 from .Errors import ConverterError
-from .Traces import (
-    PrintDocument,
-    print_document_raw_pages,
-    print_rule_recommendation,
-    print_rules,
-)
+from .Traces import PrintDocument, PrintRawPages
 
 from .MarkdownToDocument import MarkdownToDocument

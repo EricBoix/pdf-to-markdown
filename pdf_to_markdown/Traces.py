@@ -1,7 +1,5 @@
 import pypdf
 from .Errors import ConverterError
-from .RuleListing import RuleListing
-from .RuleRecommendation import RuleRecommendation
 from .Model import (
     TopLevelChapter,
     MesoChapter,
@@ -12,49 +10,31 @@ from .Model import (
 # A set of debugging utilities.
 
 
-def print_rules(structural_info) -> None:
-    """
-    Print the typographic rules of the document as JSON on the standard output
-    (see RuleListing): the answer of a converter that is asked for its rules.
-    """
-    print(RuleListing(structural_info).to_json())
+class PrintRawPages:
+    def __init__(self, pdf_filename) -> None:
+        self._pdf_filename = pdf_filename
 
+    def pages(self) -> None:
+        """
+        Print the pages of the document.
+        """
+        reader = pypdf.PdfReader(self._pdf_filename)
 
-def print_rule_recommendation(converter, slug: str) -> None:
-    """
-    Print as JSON on the standard output the evidence that the conversion of the
-    document gives about a typographic rule (see RuleRecommendation): the answer
-    of a converter that is asked to recommend a rule. The converter is the one
-    that built the document.
-    """
-    print(
-        RuleRecommendation(
-            converter.structural_info, converter.page_breaks_seen()
-        ).to_json(slug)
-    )
+        print("##########################################################")
+        print("##########################################################")
+        print("##### RAW DOCUMENT WITH A PAGE BASED BREAKDOWN ###########")
+        print("##########################################################")
+        print("##########################################################\n")
+        print("Total number of pages: ", len(reader.pages))
 
+        for page_number in range(len(reader.pages)):
+            page = reader.pages[page_number]
+            print("############### Page number ", page_number, "############")
+            print(repr(page.extract_text(extraction_mode="layout")))
 
-def print_document_raw_pages(pdf_filename) -> None:
-    """
-    Print the pages of the document.
-    """
-    reader = pypdf.PdfReader(pdf_filename)
-
-    print("##########################################################")
-    print("##########################################################")
-    print("##### RAW DOCUMENT WITH A PAGE BASED BREAKDOWN ###########")
-    print("##########################################################")
-    print("##########################################################\n")
-    print("Total number of pages: ", len(reader.pages))
-
-    for page_number in range(len(reader.pages)):
-        page = reader.pages[page_number]
-        print("############### Page number ", page_number, "############")
-        print(repr(page.extract_text(extraction_mode="layout")))
-
-    print("##########################################################")
-    print("################## END OF RAW DOCUMENT ###################")
-    print("##########################################################\n")
+        print("##########################################################")
+        print("################## END OF RAW DOCUMENT ###################")
+        print("##########################################################\n")
 
 
 class PrintDocument:

@@ -18,6 +18,8 @@ class TypoRuleForMerge(TypoRule):
     decides.
     """
 
+    kind: ClassVar[str] = "merge"
+
     # A sentence is complete when it ends with a terminal punctuation mark,
     # possibly followed by closing quotes or brackets. A footnote number ending
     # the last sentence of a page ("...in the same system.11") is taken away

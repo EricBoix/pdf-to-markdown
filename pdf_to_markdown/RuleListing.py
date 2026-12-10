@@ -2,13 +2,14 @@ import inspect
 import json
 
 from .StructuralInfoBase import StructuralInfoBase
-from .typo_rules import TypoRule, TypoRuleForCharacters, TypoRuleForMerge
+from .typo_rules import TypoRule
 
 
 class RuleListing:
     """The typographic rules that a document knows, and what it declares about
-    each of them: what a tool needs to list them (see `print_rules` in Traces,
-    called by the converter of a document that is asked for its rules).
+    each of them: what a tool needs to list them (the converter of a document
+    that is asked for its rules prints `to_json()`, see the option --rules of the
+    main.py of a document).
 
     For each rule:
     - slug: the name of the rule (the name of its class);
@@ -27,14 +28,6 @@ class RuleListing:
         self._structural_info = structural_info
 
     @staticmethod
-    def _kind_of(rule: TypoRule) -> str:
-        if isinstance(rule, TypoRuleForMerge):
-            return "merge"
-        if isinstance(rule, TypoRuleForCharacters):
-            return "character"
-        return "other"
-
-    @staticmethod
     def statement_of(rule: TypoRule) -> str:
         """The first paragraph of the documentation of the rule, on one line."""
         documentation = inspect.getdoc(type(rule)) or ""
@@ -47,7 +40,7 @@ class RuleListing:
             {
                 "slug": rule.name,
                 "origin": "book" if rule.name in book_rule_names else "package",
-                "kind": self._kind_of(rule),
+                "kind": rule.kind,
                 "implicit": not rule.configurable,
                 "status": self._structural_info.rule_status(rule.name).value,
                 "statement": self.statement_of(rule),

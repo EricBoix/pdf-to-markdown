@@ -50,7 +50,7 @@ Add `--cov=pdf_to_markdown --cov-report=term-missing` for a coverage report.
 
 Extracting structure from PDFs requires inferring regex patterns for chapters, sub-chapters, figures, etc.
 
-1. Print raw PDF text using `pdf_to_markdown.print_document_raw_pages()`
+1. Print raw PDF text using `pdf_to_markdown.PrintRawPages(pdf_filename).pages()`
 2. Explore the raw output to identify structural patterns
 3. Test patterns with [regex101](https://regex101.com/) (select Python)
 4. Implement patterns using `pdf_to_markdown.Splitter`
@@ -99,20 +99,20 @@ are described in `docs/`:
 - [rules_possible.md](docs/rules_possible.md): the candidate rules, with the
   evidence found for and against.
 
-The converter of a document can list its rules: `print_rules(structural_info)`
-prints them as JSON, one entry per rule (its slug, whether the package or the
+The converter of a document can list its rules: `RuleListing(structural_info).to_json()`
+gives them as JSON, one entry per rule (its slug, whether the package or the
 book brings it, its kind, whether it is implicit, what the document declares
 about it, and its statement, the first paragraph of the documentation of its
-class). A converter typically calls it for an option such as `--rules`, which a
-tool can read.
+class). The `main.py` of a document typically prints it for an option such as
+`--rules`, which a tool can read.
 
-Once the document is built, `print_rule_recommendation(converter, slug)` prints
-as JSON the evidence that the conversion gives about a rule: for a rule that
+Once the document is built, `RuleRecommendation.of_converter(converter).to_json(slug)`
+gives as JSON the evidence that the conversion gives about a rule: for a rule that
 decides whether a page continues the paragraph of the page before, the number of
 page breaks where it applies, supported and contradicted (see
 `RuleRecommendation`), with examples. The page breaks are those that
 `ParagraphMerger` asked the rules about (`PageBreakSeen`), whatever the document
-declares. A converter typically calls it for an option such as
+declares. The `main.py` of a document typically prints it for an option such as
 `--rule-recommendation SLUG`.
 
 ## Model class diagram

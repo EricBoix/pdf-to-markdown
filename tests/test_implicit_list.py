@@ -616,8 +616,8 @@ def markdown(paragraphs, declarations=(), page_markers=True, maximum_line_length
     chapter.renumber_sublevels()
     document = Document("Test")
     document.add_chapter(chapter)
-    document.maximum_line_length = maximum_line_length
-    document.implicit_list_declarations = declarations
+    document.settings.maximum_line_length = maximum_line_length
+    document.settings.implicit_list_declarations = declarations
     # (As the DocumentBuilder does: one paragraph per item, then the page breaks)
     ImplicitListItemArranger(ImplicitListAnnotator(declarations)).arrange(chapter)
     PageBreakInserter().insert_page_breaks(document)
@@ -907,8 +907,10 @@ class TestItemArranger:
         self.split(chapter, item_start_texts)
         document = Document("Test")
         document.add_chapter(chapter)
-        document.maximum_line_length = None
-        document.implicit_list_declarations = [self.declaration(item_start_texts)]
+        document.settings.maximum_line_length = None
+        document.settings.implicit_list_declarations = [
+            self.declaration(item_start_texts)
+        ]
         PageBreakInserter().insert_page_breaks(document)
         md_file = MdUtils(file_name="unused")
         chapter.to_markdown(md_file, 2, page_markers=False)

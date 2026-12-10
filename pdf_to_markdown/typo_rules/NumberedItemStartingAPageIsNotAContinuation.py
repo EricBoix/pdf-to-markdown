@@ -20,7 +20,8 @@ class NumberedItemStartingAPageIsNotAContinuation(TypoRule):
 
     Action sites: ParagraphMerger (the first paragraph of a page) and the
     annotation of the numbered lists of a level (Model, the flag
-    numbered_list_heuristics_enabled of the document, set by ConverterBase).
+    numbered_list_heuristics_enabled of the ConversionSettings of the document, set
+    by ConverterBase).
     """
 
     def starts_next_item(self, preceding_texts: list[str], text: str) -> bool:

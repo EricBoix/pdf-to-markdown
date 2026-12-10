@@ -57,7 +57,7 @@ def _document(chapter, maximum_line_length=None):
     """The document holding the chapter, with its page breaks."""
     document = Document("Test")
     document.add_chapter(chapter)
-    document.maximum_line_length = maximum_line_length
+    document.settings.maximum_line_length = maximum_line_length
     PageBreakInserter().insert_page_breaks(document)
     return document
 

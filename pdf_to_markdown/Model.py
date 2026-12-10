@@ -24,6 +24,7 @@ from .ImplicitListAnnotator import (
     ImplicitListPlacement,
     ImplicitListRole,
 )
+from .ConversionSettings import ConversionSettings
 from .LineWrapper import LineWrapper
 from .PageLayout import PageLayout
 from .DebugComments import DebugComments
@@ -71,6 +72,15 @@ class Parent:
         while level.owning_hierarchical_level:
             level = level.owning_hierarchical_level
         return level
+
+    @property
+    def conversion_settings(self) -> ConversionSettings:
+        """The settings of the document that this element belongs to; the
+        defaults when it is not part of a document (a level built alone)."""
+        toplevel = self.hierarchical_toplevel
+        if isinstance(toplevel, DocumentHierarchicalRoot):
+            return toplevel.settings
+        return ConversionSettings()
 
 
 class Sentence(Numbered, Parent):
@@ -393,9 +403,7 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
         Heuristic, see NumberedListAnnotator. Nothing is done when the
         document has the numbered list heuristics disabled.
         """
-        if not getattr(
-            self.hierarchical_toplevel, "numbered_list_heuristics_enabled", True
-        ):
+        if not self.conversion_settings.numbered_list_heuristics_enabled:
             return
         # (A page break is transparent: a numbered list goes on across it.)
         sublevels = self.get_sublevels()
@@ -443,15 +451,14 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
         Heuristic, see ImplicitListAnnotator. Nothing is done when the document
         declares no list.
         """
-        declarations = getattr(
-            self.hierarchical_toplevel, "implicit_list_declarations", ()
-        )
+        settings = self.conversion_settings
+        declarations = settings.implicit_list_declarations
         if not declarations:
             return
         sublevels = self.get_sublevels()
         entries = self.implicit_list_entries()
         placements = ImplicitListAnnotator(
-            declarations, getattr(self.hierarchical_toplevel, "page_fonts", None)
+            declarations, settings.page_fonts
         ).heuristic_annotate(entries)
         for sublevel, placement in zip(sublevels, placements):
             if isinstance(sublevel, Paragraph):
@@ -597,9 +604,7 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
             segments[0][0] = f"{placement.letter_number}." + (
                 " " + rest if rest else ""
             )
-        maximum_line_length = getattr(
-            self.hierarchical_toplevel, "maximum_line_length", None
-        )
+        maximum_line_length = self.conversion_settings.maximum_line_length
         suffix = NumberedListAnnotator.failure_suffix() if failed else ""
         wrapped_parts: list[str] = []
         for position, segment in enumerate(segments):
@@ -956,14 +961,8 @@ class DocumentHierarchicalRoot:
     ) -> None:
         self.title = title
         self.publication_info = publication_info
-        # See NumberedListAnnotator (set from the structural information)
-        self.numbered_list_heuristics_enabled = True
-        # See ImplicitListAnnotator (set from the structural information)
-        self.implicit_list_declarations = ()
-        # The fonts of the pages (see PageFontRegistry), None when not kept
-        self.page_fonts = None
-        # See LineWrapper (None: the lines of the paragraphs are never broken)
-        self.maximum_line_length = None
+        # What the conversion tells the model (set by ConverterBase)
+        self.settings = ConversionSettings()
         # Whether the layouts of the levels hold real pages (False for a
         # document read from a markdown, see MarkdownToDocument): the page
         # markers are then not written unless explicitly asked for.

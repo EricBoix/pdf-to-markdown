@@ -17,6 +17,7 @@ from .Model import (
     Document,
     PublicationInfo,
 )
+from .ConversionSettings import ConversionSettings
 from .NumberedListAnnotator import (
     NumberedListAnnotator,
     NumberedListPlacement,

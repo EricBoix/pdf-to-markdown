@@ -142,170 +142,7 @@ class StructuralInfoBase(ABC):
     # lists its splitters (defined as inner classes) once they are defined.
     level_splitters: tuple = ()
 
-    @property
-    @abstractmethod
-    def pages_info(self) -> dict:
-        """Return dict mapping page numbers to their structural info."""
-        ...
-
-    @property
-    @abstractmethod
-    def total_page_number(self) -> int:
-        """Return total number of pages in the PDF document."""
-        ...
-
-    @property
-    def dropped_sections(self) -> list[str]:
-        """Titles of the sections (at any depth) to drop from the document.
-
-        Derived classes override this (a class attribute list is enough) with
-        the normalized titles, as produced by
-        TextSanitizer.normalize_chapter_name. The default drops nothing.
-        """
-        return []
-
-    @property
-    def table_declarations(self) -> list[TableDeclaration]:
-        """The tables of the document (see TableDeclaration).
-
-        Derived classes override this with the declarations of their tables.
-        The default declares none, in which case the tables (if any) are left
-        in the running text.
-        """
-        return []
-
-    @property
-    def implicit_list_declarations(self) -> list[ImplicitListDeclarationBase]:
-        """The lists of the document that the original document sets without the
-        markers of markdown: ImplicitListDeclaration (a list from its first to
-        its last item), ImplicitListEnumeratedDeclaration (a list whose items
-        the book enumerates), ImplicitListGluedItemsDeclaration (an enumerated
-        list whose items are glued in a paragraph), ImplicitListFontBasedDeclaration
-        (a list whose lead words are set in a font) and
-        ImplicitListMarkerBasedDeclaration (items that start with a marker).
-
-        Derived classes override this with the declarations of their lists. The
-        default declares none, in which case the lists (if any) are left as
-        paragraphs.
-        """
-        return []
-
-    def page_info(self, page_number) -> PageInfo:
-        """The checked declaration of a page (see PageInfo).
-
-        A page that pages_info does not declare gets the defaults. All the
-        declarations are checked at the first call, hence a wrong declaration
-        fails there whichever page is asked for.
-        """
-        if self._page_infos is None:
-            self._page_infos = {
-                declared_page_number: PageInfo.from_declaration(
-                    declared_page_number, declaration, self.EXTRA_PAGE_INFO_KEYS
-                )
-                for declared_page_number, declaration in self.pages_info.items()
-            }
-        return self._page_infos.get(page_number, PageInfo())
-
-    def rule_status(self, rule_name: str) -> TypoRuleStatus:
-        """What the document declares about a typographic rule: HOLDS when the
-        name is in valid_rules (an implicit rule always holds), DOES_NOT_HOLD
-        when it is in rejected_rules, UNKNOWN otherwise.
-
-        A name that is not the one of a rule is an error: it is a typo.
-        """
-        if not self.rule_register.get(rule_name).configurable:
-            return TypoRuleStatus.HOLDS
-        if rule_name in self.valid_rules:
-            return TypoRuleStatus.HOLDS
-        if rule_name in self.rejected_rules:
-            return TypoRuleStatus.DOES_NOT_HOLD
-        return TypoRuleStatus.UNKNOWN
-
-    def rule_holds(self, rule_name: str) -> bool:
-        return self.rule_status(rule_name) is TypoRuleStatus.HOLDS
-
-    def character_folding_rules(self) -> list[TypoRuleForCharacters]:
-        """The rules folding characters (diacritics, symbols...) that the document
-        holds, to give to TextSanitizer.sanitize_characters."""
-        return [
-            rule
-            for rule in self.rule_register.character_rules()
-            if self.rule_holds(rule.name)
-        ]
-
-    def document_rules(self) -> list[TypoRuleForDocument]:
-        """The rules acting on the whole document that the document holds, to be
-        applied once it is built (see DocumentBuilder.build_document)."""
-        return [
-            rule
-            for rule in self.rule_register.document_rules()
-            if self.rule_holds(rule.name)
-        ]
-
-    def rule_if_holds(self, rule_name: str) -> TypoRule | None:
-        """The rule when the document holds it, None otherwise. This is how the
-        code that acts on a rule gets it: the rules flow from the structural
-        information (rule_register), the code never builds a register of its
-        own."""
-        if not self.rule_holds(rule_name):
-            return None
-        return self.rule_register.get(rule_name)
-
-    def _check_rule_declarations(self) -> None:
-        """Refuse a declaration naming no rule, an implicit rule, or a rule that
-        is both valid and rejected."""
-        for rule_name in self.valid_rules | self.rejected_rules:
-            if not self.rule_register.get(rule_name).configurable:
-                raise ConverterError(
-                    f"The rule {rule_name} is implicit (always true): "
-                    "a document does not declare it."
-                )
-        both = self.valid_rules & self.rejected_rules
-        if both:
-            raise ConverterError(
-                f"The rules {sorted(both)} are declared both valid and rejected."
-            )
-
-    def check_level_declarations(self) -> None:
-        """Refuse a hierarchy that has no level, or whose number of splitters
-        differs from its number of levels. Only a conversion needs the levels:
-        it is checked when a document is built (see DocumentBuilder), not when
-        the structural information is created (e.g. to list its rules)."""
-        if not self.level_names:
-            raise ConverterError("The level_names of the document are empty.")
-        if len(self.level_splitters) != len(self.level_names):
-            raise ConverterError(
-                f"The document declares {len(self.level_names)} levels "
-                f"({list(self.level_names)}) but {len(self.level_splitters)} "
-                "level splitters."
-            )
-
-    def level_splitter(self, depth: int):
-        """The splitter that cuts a level of the given depth (1 is the level that
-        stands right under the document) into its sublevels: the splitter of the
-        level that follows, or the one of the paragraphs for the last level."""
-        if depth == len(self.level_names):
-            return self.lowest_level_to_paragraph_splitter()
-        return self.level_splitters[depth]()
-
-    def get_table_row_continues(self, page_number) -> bool | None:
-        """The declared decision about the row of a table cut by a page break.
-
-        The page is the one on which the table continues. None when the
-        decision is left to the heuristic of the TableExtractor.
-        """
-        return self.page_info(page_number).table_row_continues
-
-    def is_section_dropped(self, section_name: str) -> bool:
-        """Whether a section designated by its normalized title must be dropped.
-
-        The comparison ignores the case.
-        """
-        folded_name = section_name.casefold()
-        return any(
-            folded_name == dropped_section.casefold()
-            for dropped_section in self.dropped_sections
-        )
+    # --- Construction
 
     def __init__(self) -> None:
         # A StructuralInfo is configuration only: it is the same from one
@@ -335,14 +172,105 @@ class StructuralInfoBase(ABC):
         )
         self._check_rule_declarations()
 
-    def get_chapter_splitter(self):
-        """Get or create the chapter splitter for this document.
+    # --- Rules: what the document declares about the typographic rules (see TypoRule)
 
-        Each derived StructuralInfo defines a chapter_splitter inner class.
+    def rule_status(self, rule_name: str) -> TypoRuleStatus:
+        """What the document declares about a typographic rule: HOLDS when the
+        name is in valid_rules (an implicit rule always holds), DOES_NOT_HOLD
+        when it is in rejected_rules, UNKNOWN otherwise.
+
+        A name that is not the one of a rule is an error: it is a typo.
         """
-        if self._chapter_splitter_instance is None:
-            self._chapter_splitter_instance = self.chapter_splitter(self)
-        return self._chapter_splitter_instance
+        if not self.rule_register.get(rule_name).configurable:
+            return TypoRuleStatus.HOLDS
+        if rule_name in self.valid_rules:
+            return TypoRuleStatus.HOLDS
+        if rule_name in self.rejected_rules:
+            return TypoRuleStatus.DOES_NOT_HOLD
+        return TypoRuleStatus.UNKNOWN
+
+    def rule_holds(self, rule_name: str) -> bool:
+        return self.rule_status(rule_name) is TypoRuleStatus.HOLDS
+
+    def rule_if_holds(self, rule_name: str) -> TypoRule | None:
+        """The rule when the document holds it, None otherwise. This is how the
+        code that acts on a rule gets it: the rules flow from the structural
+        information (rule_register), the code never builds a register of its
+        own."""
+        if not self.rule_holds(rule_name):
+            return None
+        return self.rule_register.get(rule_name)
+
+    def character_folding_rules(self) -> list[TypoRuleForCharacters]:
+        """The rules folding characters (diacritics, symbols...) that the document
+        holds, to give to TextSanitizer.sanitize_characters."""
+        return [
+            rule
+            for rule in self.rule_register.character_rules()
+            if self.rule_holds(rule.name)
+        ]
+
+    def document_rules(self) -> list[TypoRuleForDocument]:
+        """The rules acting on the whole document that the document holds, to be
+        applied once it is built (see DocumentBuilder.build_document)."""
+        return [
+            rule
+            for rule in self.rule_register.document_rules()
+            if self.rule_holds(rule.name)
+        ]
+
+    def _check_rule_declarations(self) -> None:
+        """Refuse a declaration naming no rule, an implicit rule, or a rule that
+        is both valid and rejected."""
+        for rule_name in self.valid_rules | self.rejected_rules:
+            if not self.rule_register.get(rule_name).configurable:
+                raise ConverterError(
+                    f"The rule {rule_name} is implicit (always true): "
+                    "a document does not declare it."
+                )
+        both = self.valid_rules & self.rejected_rules
+        if both:
+            raise ConverterError(
+                f"The rules {sorted(both)} are declared both valid and rejected."
+            )
+
+    # --- Pages: what the document declares about its pages (see PageInfo)
+
+    @property
+    @abstractmethod
+    def pages_info(self) -> dict:
+        """Return dict mapping page numbers to their structural info."""
+        ...
+
+    @property
+    @abstractmethod
+    def total_page_number(self) -> int:
+        """Return total number of pages in the PDF document."""
+        ...
+
+    def page_info(self, page_number) -> PageInfo:
+        """The checked declaration of a page (see PageInfo).
+
+        A page that pages_info does not declare gets the defaults. All the
+        declarations are checked at the first call, hence a wrong declaration
+        fails there whichever page is asked for.
+        """
+        if self._page_infos is None:
+            self._page_infos = {
+                declared_page_number: PageInfo.from_declaration(
+                    declared_page_number, declaration, self.EXTRA_PAGE_INFO_KEYS
+                )
+                for declared_page_number, declaration in self.pages_info.items()
+            }
+        return self._page_infos.get(page_number, PageInfo())
+
+    def get_table_row_continues(self, page_number) -> bool | None:
+        """The declared decision about the row of a table cut by a page break.
+
+        The page is the one on which the table continues. None when the
+        decision is left to the heuristic of the TableExtractor.
+        """
+        return self.page_info(page_number).table_row_continues
 
     def page_is_dropped(self, page_number) -> bool:
         return (
@@ -408,6 +336,90 @@ class StructuralInfoBase(ABC):
         the page number (as string) as printed on the page (editor's choice)
         """
         return str(page_number)
+
+    # --- Content: the sections, tables and lists that the document declares
+
+    @property
+    def dropped_sections(self) -> list[str]:
+        """Titles of the sections (at any depth) to drop from the document.
+
+        Derived classes override this (a class attribute list is enough) with
+        the normalized titles, as produced by
+        TextSanitizer.normalize_chapter_name. The default drops nothing.
+        """
+        return []
+
+    def is_section_dropped(self, section_name: str) -> bool:
+        """Whether a section designated by its normalized title must be dropped.
+
+        The comparison ignores the case.
+        """
+        folded_name = section_name.casefold()
+        return any(
+            folded_name == dropped_section.casefold()
+            for dropped_section in self.dropped_sections
+        )
+
+    @property
+    def table_declarations(self) -> list[TableDeclaration]:
+        """The tables of the document (see TableDeclaration).
+
+        Derived classes override this with the declarations of their tables.
+        The default declares none, in which case the tables (if any) are left
+        in the running text.
+        """
+        return []
+
+    @property
+    def implicit_list_declarations(self) -> list[ImplicitListDeclarationBase]:
+        """The lists of the document that the original document sets without the
+        markers of markdown: ImplicitListDeclaration (a list from its first to
+        its last item), ImplicitListEnumeratedDeclaration (a list whose items
+        the book enumerates), ImplicitListGluedItemsDeclaration (an enumerated
+        list whose items are glued in a paragraph), ImplicitListFontBasedDeclaration
+        (a list whose lead words are set in a font) and
+        ImplicitListMarkerBasedDeclaration (items that start with a marker).
+
+        Derived classes override this with the declarations of their lists. The
+        default declares none, in which case the lists (if any) are left as
+        paragraphs.
+        """
+        return []
+
+    # --- Levels: the hierarchy of the document and the splitters that cut it
+
+    def check_level_declarations(self) -> None:
+        """Refuse a hierarchy that has no level, or whose number of splitters
+        differs from its number of levels. Only a conversion needs the levels:
+        it is checked when a document is built (see DocumentBuilder), not when
+        the structural information is created (e.g. to list its rules)."""
+        if not self.level_names:
+            raise ConverterError("The level_names of the document are empty.")
+        if len(self.level_splitters) != len(self.level_names):
+            raise ConverterError(
+                f"The document declares {len(self.level_names)} levels "
+                f"({list(self.level_names)}) but {len(self.level_splitters)} "
+                "level splitters."
+            )
+
+    def level_splitter(self, depth: int):
+        """The splitter that cuts a level of the given depth (1 is the level that
+        stands right under the document) into its sublevels: the splitter of the
+        level that follows, or the one of the paragraphs for the last level."""
+        if depth == len(self.level_names):
+            return self.lowest_level_to_paragraph_splitter()
+        return self.level_splitters[depth]()
+
+    def get_chapter_splitter(self):
+        """Get or create the chapter splitter for this document.
+
+        Each derived StructuralInfo defines a chapter_splitter inner class.
+        """
+        if self._chapter_splitter_instance is None:
+            self._chapter_splitter_instance = self.chapter_splitter(self)
+        return self._chapter_splitter_instance
+
+    # --- Extraction hooks: what a derived class may redefine for the text of a page
 
     def get_page_header(self, extracted_page) -> str:
         """The running header of the page, as a regular expression: what the rule

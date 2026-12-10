@@ -169,80 +169,92 @@ class ImplicitListAnnotator:
             if entry is None:
                 previous_item = None
                 continue
-            text, page_number = entry[0], entry[1]
-            enclosing = [span for span in spans if span.holds(index)]
-            enclosing_lists = len(enclosing)
-            marker_width = self._marker_width(text, page_number)
-            if (
-                enclosing_lists
-                and not marker_width
-                and max(enclosing, key=lambda span: span.first_index).items_are_marked
-                and self._markdown_marker_width(text)
-            ):
-                # A numbered item ends the list of the items that bear a marker
-                previous_item = None
-                continue
-            if self.is_lettered_item(text, page_number):
-                placements[index] = ImplicitListPlacement(
-                    ImplicitListRole.ITEM, lettered=True
-                )
-                previous_item = placements[index]
-                continue
+            placement, previous_item = self._place_paragraph(
+                index, entry[0], entry[1], spans, previous_item
+            )
+            if placement is not None:
+                placements[index] = placement
+        return placements
+
+    def _place_paragraph(
+        self,
+        index: int,
+        text: str,
+        page_number: int,
+        spans: list[ImplicitListSpan],
+        previous_item: ImplicitListPlacement | None,
+    ) -> "tuple[ImplicitListPlacement | None, ImplicitListPlacement | None]":
+        """The placement of the paragraph at the index (None when it has no place
+        in a list), and the item that the next paragraph follows: the item above
+        it, which this paragraph may be, may continue, or may end."""
+        enclosing = [span for span in spans if span.holds(index)]
+        enclosing_lists = len(enclosing)
+        marker_width = self._marker_width(text, page_number)
+        if (
+            enclosing_lists
+            and not marker_width
+            and max(enclosing, key=lambda span: span.first_index).items_are_marked
+            and self._markdown_marker_width(text)
+        ):
+            # A numbered item ends the list of the items that bear a marker
+            return None, None
+        if self.is_lettered_item(text, page_number):
+            placement = ImplicitListPlacement(ImplicitListRole.ITEM, lettered=True)
+            return placement, placement
+        if (
+            previous_item is not None
+            and previous_item.lettered
+            and not self._markdown_marker_width(text)
+            and self._is_on_a_lettered_page(page_number)
+        ):
+            # The next printed line of a lettered item
+            return (
+                ImplicitListPlacement(ImplicitListRole.CONTINUATION, tight=True),
+                previous_item,
+            )
+        if enclosing_lists:
+            depth = enclosing_lists - 1
             if (
                 previous_item is not None
-                and previous_item.lettered
-                and not self._markdown_marker_width(text)
-                and self._is_on_a_lettered_page(page_number)
-            ):
-                # The next printed line of a lettered item
-                placements[index] = ImplicitListPlacement(
-                    ImplicitListRole.CONTINUATION, tight=True
+                and previous_item.depth == depth
+                and not marker_width
+                and self._goes_on_with_the_item_above(
+                    text,
+                    page_number,
+                    max(enclosing, key=lambda span: span.first_index),
                 )
-                continue
-            if enclosing_lists:
-                depth = enclosing_lists - 1
-                if (
-                    previous_item is not None
-                    and previous_item.depth == depth
-                    and not marker_width
-                    and self._goes_on_with_the_item_above(
-                        text,
-                        page_number,
-                        max(enclosing, key=lambda span: span.first_index),
-                    )
-                ):
-                    placements[index] = ImplicitListPlacement(
+            ):
+                return (
+                    ImplicitListPlacement(
                         ImplicitListRole.CONTINUATION,
                         depth=depth,
                         tight=True,
                         content_indentation=previous_item.content_indentation,
                         comment_indentation=previous_item.content_indentation,
-                    )
-                    continue
-                markdown_marker_width = self._markdown_marker_width(text)
-                added_marker = "" if markdown_marker_width else self.ADDED_MARKER
-                content_width = markdown_marker_width or len(self.ADDED_MARKER)
-            elif marker_width:
-                depth = 0
-                markdown_marker_width = self._markdown_marker_width(text)
-                added_marker = "" if markdown_marker_width else self.ADDED_MARKER
-                content_width = markdown_marker_width or len(self.ADDED_MARKER)
-            else:
-                previous_item = None
-                continue
-            placement = ImplicitListPlacement(
-                ImplicitListRole.ITEM,
-                depth=depth,
-                tight=previous_item is not None,
-                added_marker=added_marker,
-                content_indentation=depth * self.INDENTATION_PER_DEPTH + content_width,
-                comment_indentation=(
-                    previous_item.content_indentation if previous_item else 0
-                ),
-            )
-            placements[index] = placement
-            previous_item = placement
-        return placements
+                    ),
+                    previous_item,
+                )
+            markdown_marker_width = self._markdown_marker_width(text)
+            added_marker = "" if markdown_marker_width else self.ADDED_MARKER
+            content_width = markdown_marker_width or len(self.ADDED_MARKER)
+        elif marker_width:
+            depth = 0
+            markdown_marker_width = self._markdown_marker_width(text)
+            added_marker = "" if markdown_marker_width else self.ADDED_MARKER
+            content_width = markdown_marker_width or len(self.ADDED_MARKER)
+        else:
+            return None, None
+        placement = ImplicitListPlacement(
+            ImplicitListRole.ITEM,
+            depth=depth,
+            tight=previous_item is not None,
+            added_marker=added_marker,
+            content_indentation=depth * self.INDENTATION_PER_DEPTH + content_width,
+            comment_indentation=(
+                previous_item.content_indentation if previous_item else 0
+            ),
+        )
+        return placement, placement
 
     def _goes_on_with_the_item_above(
         self, text: str, page_number: int, declaration: ImplicitListSpan

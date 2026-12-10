@@ -138,20 +138,7 @@ class DocumentBreaker:
             if self.structural_info.page_is_dropped(page_number):
                 continue
 
-            ### Create a new extracted page:
-            new_extracted_page_layout = PageLayout(
-                self.structural_info.convert_to_logical_page_number(page_number),
-                page_number,
-            )
-            new_extracted_page = ExtractedPage(
-                page_number,
-                new_extracted_page_layout,
-                self.reader.pages[page_number],  # Original page
-            )
-            new_extracted_page.set_text(self.extracted_texts[page_number])
-            new_extracted_page.removed_first_line_indentation = (
-                self.removed_first_line_indentations.get(page_number, 0)
-            )
+            new_extracted_page = self._create_extracted_page(page_number)
 
             page_opens_a_chapter = self.chapter_splitter.holds_new_chapter(
                 new_extracted_page
@@ -171,40 +158,8 @@ class DocumentBreaker:
                 # This new extracted page is the one of a new chapter. We must
                 # thus create it (a Chapter object) as such and define this new
                 # Chapter as the current_chapter:
-                new_chapter_name = self.chapter_splitter.get_chapter_name(
-                    new_extracted_page
-                )
-                if new_chapter_name is None:
-                    raise ConverterError(
-                        f"This looks like a new chapter yet it has no name.\nThis was the content of the extracted page: {new_extracted_page}"
-                    )
-
-                # Rule UppercaseNameSplitAcrossLinesIsOneWord (its trap), see
-                # docs/rules_implicit.md
-                for word in self._name_rule.contradicted_by(new_chapter_name):
-                    self._diagnostics.warn(
-                        f"UppercaseNameSplitAcrossLinesIsOneWord glued {word!r}, "
-                        f"which is longer than any word of a title: "
-                        f"{new_chapter_name!r}."
-                    )
-                sanitized_new_chapter_name = TextSanitizer.normalize_chapter_name(
-                    new_chapter_name,
-                    self._name_rule,
-                    self.structural_info.character_folding_rules(),
-                )
-                current_chapter = TopLevelChapter(
-                    sanitized_new_chapter_name,
-                    label=self.structural_info.level_names[0],
-                )
+                current_chapter = self._open_chapter(new_extracted_page)
                 current_chapter_page_number = new_extracted_page.page_number
-                self.document.add_chapter(current_chapter)
-                # Remove chapter name from page text
-                self.chapter_splitter.extract_chapter_name(
-                    new_extracted_page, new_chapter_name
-                )
-                # The first line of the page text is not the first line of the
-                # page anymore.
-                new_extracted_page.removed_first_line_indentation = 0
 
             # We are back to the default flow of treatment
             # The page knows its chapter before its text is treated (the
@@ -212,24 +167,81 @@ class DocumentBreaker:
             # of the page)
             new_extracted_page.chapter_name = current_chapter.name
             new_extracted_page.chapter_page_number = current_chapter_page_number
-            # The tables are cut out first: the sanitizing and the typo fixing
-            # of the book are meant for running text.
-            self.table_extractor.extract_tables(new_extracted_page)
-            # Rule RunningHeaderIsRemovedByPattern, see docs/rules_configurable.md
-            # (a page that opens a chapter has no header)
-            if self._header_rule is not None and not page_opens_a_chapter:
-                new_extracted_page.text = self._header_rule.remove(
-                    new_extracted_page.text,
-                    self.structural_info.get_page_header(new_extracted_page),
-                    new_extracted_page.page_number,
-                )
-            # Rule KeyPointIsAPullQuote, see docs/rules_configurable.md
-            if self._key_point_rule is not None:
-                self._write_key_points_as_pull_quotes(new_extracted_page)
-            self.structural_info.sanitize_page_text(new_extracted_page)
-            typo_fixes = self.structural_info.page_info(
-                new_extracted_page.page_number
-            ).typo_fixes
-            self.typo_fixer.fix(new_extracted_page, typo_fixes)
+            self._treat_page_text(new_extracted_page, page_opens_a_chapter)
             current_chapter.add_page(new_extracted_page)
         self.table_extractor.check_all_tables_closed()
+
+    def _create_extracted_page(self, page_number: int) -> ExtractedPage:
+        ### Create a new extracted page:
+        new_extracted_page_layout = PageLayout(
+            self.structural_info.convert_to_logical_page_number(page_number),
+            page_number,
+        )
+        new_extracted_page = ExtractedPage(
+            page_number,
+            new_extracted_page_layout,
+            self.reader.pages[page_number],  # Original page
+        )
+        new_extracted_page.set_text(self.extracted_texts[page_number])
+        new_extracted_page.removed_first_line_indentation = (
+            self.removed_first_line_indentations.get(page_number, 0)
+        )
+        return new_extracted_page
+
+    def _open_chapter(self, new_extracted_page: ExtractedPage) -> TopLevelChapter:
+        """The new chapter that the given page opens, added to the document."""
+        new_chapter_name = self.chapter_splitter.get_chapter_name(new_extracted_page)
+        if new_chapter_name is None:
+            raise ConverterError(
+                f"This looks like a new chapter yet it has no name.\nThis was the content of the extracted page: {new_extracted_page}"
+            )
+
+        # Rule UppercaseNameSplitAcrossLinesIsOneWord (its trap), see
+        # docs/rules_implicit.md
+        for word in self._name_rule.contradicted_by(new_chapter_name):
+            self._diagnostics.warn(
+                f"UppercaseNameSplitAcrossLinesIsOneWord glued {word!r}, "
+                f"which is longer than any word of a title: "
+                f"{new_chapter_name!r}."
+            )
+        sanitized_new_chapter_name = TextSanitizer.normalize_chapter_name(
+            new_chapter_name,
+            self._name_rule,
+            self.structural_info.character_folding_rules(),
+        )
+        new_chapter = TopLevelChapter(
+            sanitized_new_chapter_name,
+            label=self.structural_info.level_names[0],
+        )
+        self.document.add_chapter(new_chapter)
+        # Remove chapter name from page text
+        self.chapter_splitter.extract_chapter_name(new_extracted_page, new_chapter_name)
+        # The first line of the page text is not the first line of the
+        # page anymore.
+        new_extracted_page.removed_first_line_indentation = 0
+        return new_chapter
+
+    def _treat_page_text(
+        self, new_extracted_page: ExtractedPage, page_opens_a_chapter: bool
+    ) -> None:
+        """Cut the tables out of the text of the page, then apply the rules and
+        the sanitizing of the book to the running text."""
+        # The tables are cut out first: the sanitizing and the typo fixing
+        # of the book are meant for running text.
+        self.table_extractor.extract_tables(new_extracted_page)
+        # Rule RunningHeaderIsRemovedByPattern, see docs/rules_configurable.md
+        # (a page that opens a chapter has no header)
+        if self._header_rule is not None and not page_opens_a_chapter:
+            new_extracted_page.text = self._header_rule.remove(
+                new_extracted_page.text,
+                self.structural_info.get_page_header(new_extracted_page),
+                new_extracted_page.page_number,
+            )
+        # Rule KeyPointIsAPullQuote, see docs/rules_configurable.md
+        if self._key_point_rule is not None:
+            self._write_key_points_as_pull_quotes(new_extracted_page)
+        self.structural_info.sanitize_page_text(new_extracted_page)
+        typo_fixes = self.structural_info.page_info(
+            new_extracted_page.page_number
+        ).typo_fixes
+        self.typo_fixer.fix(new_extracted_page, typo_fixes)

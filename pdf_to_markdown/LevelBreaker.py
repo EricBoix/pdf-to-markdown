@@ -171,29 +171,7 @@ class LevelBreaker:
             content_layout = level_content.page_layout
             new_layout = content_layout.__copy__()
 
-            # Rules CaptionIsSetInACaptionFont and BoxIsATitledBlockInACaptionFont,
-            # see docs/rules_configurable.md
-            # Only the text that is about to be split into paragraphs holds
-            # captions and boxes: the chapters, the sub-chapters and the sections
-            # were found in the text as the page printed it.
-            if self._font_block_marker is not None and (
-                self._kind_of_sublevels() == MesoChapter
-            ):
-                # Rule TitleEndingAPageIsSetInATitleFont, see
-                # docs/rules_configurable.md
-                # A title that ends the page names a level that the text goes
-                # on in: the splitter of the level reads its placeholder.
-                content_text = self._font_block_marker.mark_ending_title(
-                    content_text, content_layout.page_number
-                )
-            if self._font_block_marker is not None and (
-                self._kind_of_sublevels() == Paragraph
-            ):
-                content_text = self._font_block_marker.mark(
-                    content_text,
-                    content_layout.page_number,
-                    title_above=self._name_above_the_text_of(content_layout),
-                )
+            content_text = self._mark_font_blocks(content_text, content_layout)
             parts = self.level_splitter.split(content_text)
             if self._deeper_pending is not None:
                 parts = self._with_the_deeper_name_carried_over(parts)
@@ -209,18 +187,7 @@ class LevelBreaker:
 
                 new_sublevel, parts = self._try_create_sublevel(new_layout, parts)
                 if new_sublevel:
-                    # Rule LevelIsOnItsPrintedPage, see docs/rules_implicit.md
-                    # The text of the sub-level was broken with the page it is
-                    # printed on (_try_create_sublevel), the sub-level itself
-                    # is on the page of its name.
-                    new_sublevel.page_layout = self._level_page_rule.page_of_level(
-                        name_layout, new_layout
-                    )
-                    if self._level_page_rule.contradicted_by(new_sublevel, name_layout):
-                        self._diagnostics.warn(
-                            f"The rule {self._level_page_rule.name} does not hold for "
-                            f"{new_sublevel}: it is not on the page of its name."
-                        )
+                    self._set_page_of_level(new_sublevel, name_layout, new_layout)
                     name_layout = None
                     current_level = new_sublevel
                     continue
@@ -232,6 +199,53 @@ class LevelBreaker:
                 if should_break:
                     break
         return self._name_to_carry_out(pending_name_text, pending_name_layout)
+
+    def _mark_font_blocks(self, content_text: str, content_layout: PageLayout) -> str:
+        """The text, with the blocks set in the fonts that the rules look for
+        marked."""
+        # Rules CaptionIsSetInACaptionFont and BoxIsATitledBlockInACaptionFont,
+        # see docs/rules_configurable.md
+        # Only the text that is about to be split into paragraphs holds
+        # captions and boxes: the chapters, the sub-chapters and the sections
+        # were found in the text as the page printed it.
+        if self._font_block_marker is not None and (
+            self._kind_of_sublevels() == MesoChapter
+        ):
+            # Rule TitleEndingAPageIsSetInATitleFont, see
+            # docs/rules_configurable.md
+            # A title that ends the page names a level that the text goes
+            # on in: the splitter of the level reads its placeholder.
+            content_text = self._font_block_marker.mark_ending_title(
+                content_text, content_layout.page_number
+            )
+        if self._font_block_marker is not None and (
+            self._kind_of_sublevels() == Paragraph
+        ):
+            content_text = self._font_block_marker.mark(
+                content_text,
+                content_layout.page_number,
+                title_above=self._name_above_the_text_of(content_layout),
+            )
+        return content_text
+
+    def _set_page_of_level(
+        self,
+        new_sublevel,
+        name_layout: PageLayout | None,
+        new_layout: PageLayout,
+    ) -> None:
+        # Rule LevelIsOnItsPrintedPage, see docs/rules_implicit.md
+        # The text of the sub-level was broken with the page it is
+        # printed on (_try_create_sublevel), the sub-level itself
+        # is on the page of its name.
+        new_sublevel.page_layout = self._level_page_rule.page_of_level(
+            name_layout, new_layout
+        )
+        if self._level_page_rule.contradicted_by(new_sublevel, name_layout):
+            self._diagnostics.warn(
+                f"The rule {self._level_page_rule.name} does not hold for "
+                f"{new_sublevel}: it is not on the page of its name."
+            )
 
     def _name_to_carry_out(
         self, pending_name_text: str, pending_name_layout: PageLayout | None

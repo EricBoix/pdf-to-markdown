@@ -98,44 +98,62 @@ class DocumentBuilder:
         continues the paragraph of the page before (once the document is built)."""
         return self._paragraph_merger.page_breaks_seen
 
+    def _for_each_top_level_chapter(self, step) -> None:
+        """Apply one pass of the construction of the document (a method that takes
+        a top level chapter) to each top level chapter, in reading order."""
+        for top_level_chapter in self.document.get_chapters():
+            step(top_level_chapter)
+
     def build_document(self) -> None:
         """Build the Document object out of converter extracted chapters."""
         self.break_document_into_chapters()
-        for chapter in self.document.get_chapters():
-            self.break_level(chapter)
+        self._for_each_top_level_chapter(self.break_level)
         self._font_block_marker.report_runs_never_read()
         # Dropping the sections first prevents a paragraph from being glued to
         # the text of a dropped section.
         self._section_dropper.drop_sections(self.document)
         # The blockquotes first: when a paragraph is merged the blockquotes
         # between its halves are moved, they must then be whole.
-        for top_level_chapter in self.document.get_chapters():
-            self._paragraph_merger.reconstitute_blockquotes_spreading_over_two_pages(
-                top_level_chapter
-            )
-        for top_level_chapter in self.document.get_chapters():
-            self._paragraph_merger.reconstitute_captions_spreading_over_two_pages(
-                top_level_chapter
-            )
-        for top_level_chapter in self.document.get_chapters():
-            self._paragraph_merger.reconstitute_paragraphs_spreading_over_two_pages(
-                top_level_chapter
-            )
+        self._for_each_top_level_chapter(
+            self._paragraph_merger.reconstitute_blockquotes_spreading_over_two_pages
+        )
+        self._for_each_top_level_chapter(
+            self._paragraph_merger.reconstitute_captions_spreading_over_two_pages
+        )
+        self._for_each_top_level_chapter(
+            self._paragraph_merger.reconstitute_paragraphs_spreading_over_two_pages
+        )
         # Once the paragraphs spreading over two pages are reconstituted the
         # blockquotes repeating a paragraph can be told apart.
         self._blockquote_deduplicator.remove_duplicated_blockquotes(self.document)
         # One paragraph per item of the implicit lists (the paragraphs are final:
         # the page breaks are still to come).
-        for top_level_chapter in self.document.get_chapters():
-            self._implicit_list_item_arranger.arrange(top_level_chapter)
+        self._for_each_top_level_chapter(self._implicit_list_item_arranger.arrange)
         # Last, once the order of the text is final: the page breaks stand
         # between what is on different pages.
-        # The pages that the rule IllustrationRepeatingBodyIsDropped dropped have
-        # no element: each leaves a note in the place of its marker.
+        left_out_pages = self._left_out_pages()
+        self._page_break_inserter.insert_page_breaks(
+            self.document,
+            left_out_pages,
+            self._blockquote_deduplicator.notes,
+        )
+        # The document is final: tell each paragraph its place in the lists, for
+        # the writing of the markdown.
+        ListAnnotationPass().annotate(self.document)
+        # Last, the rules that act on the whole document (e.g. the repair of the
+        # words that the typesetter cut with a hyphen: the vocabulary of the
+        # whole book is the evidence).
+        for document_rule in self.structural_info.document_rules():
+            document_rule.apply_to_document(self.document, self._diagnostics)
+
+    def _left_out_pages(self) -> list:
+        """The pages that the rule IllustrationRepeatingBodyIsDropped dropped have
+        no element: each leaves a note in the place of its marker. The (layout,
+        note) of each of them."""
         illustration_rule = self.structural_info.rule_if_holds(
             IllustrationRepeatingBodyIsDropped.name
         )
-        left_out_pages = (
+        return (
             [
                 (
                     PageLayout(
@@ -151,19 +169,6 @@ class DocumentBuilder:
             if illustration_rule is not None
             else []
         )
-        self._page_break_inserter.insert_page_breaks(
-            self.document,
-            left_out_pages,
-            self._blockquote_deduplicator.notes,
-        )
-        # The document is final: tell each paragraph its place in the lists, for
-        # the writing of the markdown.
-        ListAnnotationPass().annotate(self.document)
-        # Last, the rules that act on the whole document (e.g. the repair of the
-        # words that the typesetter cut with a hyphen: the vocabulary of the
-        # whole book is the evidence).
-        for document_rule in self.structural_info.document_rules():
-            document_rule.apply_to_document(self.document, self._diagnostics)
 
     def break_document_into_chapters(self) -> None:
         """Break the pages of the pdf document into top level chapters."""

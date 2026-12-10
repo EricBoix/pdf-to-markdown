@@ -120,6 +120,54 @@ class TextExtractor:
             return
         self._page_fonts.add(page_number, fragments, sizes)
 
+    def _read_page_text(self, page_number: int, original_page) -> str:
+        """The text of the page, in the layout mode when pypdf can, with the tabs
+        turned into spaces."""
+        try:
+            text = original_page.extract_text(extraction_mode="layout")
+        except NotImplementedError:
+            # Fallback for PDFs with filter arrays that pypdf can't handle
+            # in layout mode
+            text = original_page.extract_text()
+            # Rule LayoutTextCarriesIndentationAndColumns (its trap), see
+            # docs/rules_configurable.md
+            if self._layout_rule is not None:
+                self._diagnostics.warn(
+                    self._layout_rule.contradicted_by_fallback(page_number)
+                )
+        # Normalize tabs to spaces (some PDFs have tabs instead of spaces)
+        text = text.replace("\t", " ")
+        return text
+
+    def _normalize_page_text(self, text: str, page_number: int) -> str:
+        """The text of the page folded to ASCII, its ellipses spelled the one way
+        that keeps them within their sentence."""
+        # Fold to ASCII (typographic quotes and dashes, diacritics...) and
+        # spell the ellipses the one way that keeps them within their
+        # sentence (". . ." would be cut into one sentence per dot by the
+        # sentence tokenizer), see the class documentation.
+        text = TextSanitizer.sanitize_characters(text, self._folding_rules)
+        # Rule DiacriticsFoldToBaseLetters (its trap), see
+        # docs/rules_configurable.md
+        if self._diacritics_rule is not None:
+            unfolded_characters = self._diacritics_rule.unfolded_characters(text)
+            if unfolded_characters:
+                self._diagnostics.warn(
+                    self._diacritics_rule.message_for_unfolded_characters(
+                        unfolded_characters, page_number
+                    )
+                )
+        # Rule SpacedEllipsisIsAnEllipsis, see docs/rules_configurable.md
+        if self._spaced_ellipsis_rule is not None:
+            substitution_count = self._spaced_ellipsis_rule.substitution_count(text)
+            if substitution_count:
+                self._diagnostics.debug(
+                    f"{substitution_count} spaced ellipsis(es) on page "
+                    f"{page_number}"
+                )
+            text = self._spaced_ellipsis_rule.normalize(text)
+        return text
+
     def extract_all(self) -> dict[int, str]:
         """
         Extract text from all pages.
@@ -130,44 +178,8 @@ class TextExtractor:
             if self.structural_info.page_is_dropped(page_number):
                 continue
             original_page = self.reader.pages[page_number]
-            try:
-                text = original_page.extract_text(extraction_mode="layout")
-            except NotImplementedError:
-                # Fallback for PDFs with filter arrays that pypdf can't handle
-                # in layout mode
-                text = original_page.extract_text()
-                # Rule LayoutTextCarriesIndentationAndColumns (its trap), see
-                # docs/rules_configurable.md
-                if self._layout_rule is not None:
-                    self._diagnostics.warn(
-                        self._layout_rule.contradicted_by_fallback(page_number)
-                    )
-            # Normalize tabs to spaces (some PDFs have tabs instead of spaces)
-            text = text.replace("\t", " ")
-            # Fold to ASCII (typographic quotes and dashes, diacritics...) and
-            # spell the ellipses the one way that keeps them within their
-            # sentence (". . ." would be cut into one sentence per dot by the
-            # sentence tokenizer), see the class documentation.
-            text = TextSanitizer.sanitize_characters(text, self._folding_rules)
-            # Rule DiacriticsFoldToBaseLetters (its trap), see
-            # docs/rules_configurable.md
-            if self._diacritics_rule is not None:
-                unfolded_characters = self._diacritics_rule.unfolded_characters(text)
-                if unfolded_characters:
-                    self._diagnostics.warn(
-                        self._diacritics_rule.message_for_unfolded_characters(
-                            unfolded_characters, page_number
-                        )
-                    )
-            # Rule SpacedEllipsisIsAnEllipsis, see docs/rules_configurable.md
-            if self._spaced_ellipsis_rule is not None:
-                substitution_count = self._spaced_ellipsis_rule.substitution_count(text)
-                if substitution_count:
-                    self._diagnostics.debug(
-                        f"{substitution_count} spaced ellipsis(es) on page "
-                        f"{page_number}"
-                    )
-                text = self._spaced_ellipsis_rule.normalize(text)
+            text = self._read_page_text(page_number, original_page)
+            text = self._normalize_page_text(text, page_number)
             # Rules CaptionIsSetInACaptionFont, BoxIsATitledBlockInACaptionFont
             # and TitleEndingAPageIsSetInATitleFont, see
             # docs/rules_configurable.md

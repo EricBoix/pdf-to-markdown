@@ -315,32 +315,7 @@ class ParagraphMerger:
             )
             if not self._continues(head, tail, page_first_line_indentation):
                 continue
-            # The item of a numbered list (e.g. an endnote) starting a page
-            # is not the end of the paragraph above, even when the sentence
-            # of that paragraph is not recognized as complete (e.g. because
-            # it ends with a closing quotation mark).
-            if self._heuristic_starts_next_numbered_list_item(
-                ill_ending_paragraph, ill_starting_paragraph
-            ):
-                continue
-            # The item of a list (it starts with a marker of the book, or it
-            # belongs to a list that the book declares) starting a page is not
-            # the end of the paragraph above, e.g. the last item of the list
-            # above when it bears no final punctuation.
-            if self._implicit_lists.starts_an_item(
-                ill_starting_paragraph.get_markdown_text(),
-                ill_starting_paragraph.page_layout.page_number,
-            ):
-                continue
-            # Likewise, what starts the page that follows the last item of a
-            # list is no continuation of that item.
-            if (
-                self._implicit_lists.ends_a_list(
-                    ill_ending_paragraph.get_markdown_text(),
-                    ill_ending_paragraph.page_layout.page_number,
-                )
-                and not ill_starting_paragraph.get_markdown_text()[:1].islower()
-            ):
+            if self._a_list_separates(ill_ending_paragraph, ill_starting_paragraph):
                 continue
 
             self._merge_across_page_break(
@@ -349,6 +324,41 @@ class ParagraphMerger:
                 page_number,
                 next_page_number,
             )
+
+    def _a_list_separates(
+        self, ill_ending_paragraph: Paragraph, ill_starting_paragraph: Paragraph
+    ) -> bool:
+        """Whether the paragraph that starts a page belongs to a list, or follows
+        the last item of one, so that it is no continuation of the paragraph that
+        ends the page before."""
+        # The item of a numbered list (e.g. an endnote) starting a page
+        # is not the end of the paragraph above, even when the sentence
+        # of that paragraph is not recognized as complete (e.g. because
+        # it ends with a closing quotation mark).
+        if self._heuristic_starts_next_numbered_list_item(
+            ill_ending_paragraph, ill_starting_paragraph
+        ):
+            return True
+        # The item of a list (it starts with a marker of the book, or it
+        # belongs to a list that the book declares) starting a page is not
+        # the end of the paragraph above, e.g. the last item of the list
+        # above when it bears no final punctuation.
+        if self._implicit_lists.starts_an_item(
+            ill_starting_paragraph.get_markdown_text(),
+            ill_starting_paragraph.page_layout.page_number,
+        ):
+            return True
+        # Likewise, what starts the page that follows the last item of a
+        # list is no continuation of that item.
+        if (
+            self._implicit_lists.ends_a_list(
+                ill_ending_paragraph.get_markdown_text(),
+                ill_ending_paragraph.page_layout.page_number,
+            )
+            and not ill_starting_paragraph.get_markdown_text()[:1].islower()
+        ):
+            return True
+        return False
 
     def _heuristic_starts_next_numbered_list_item(
         self, ill_ending_paragraph: Paragraph, ill_starting_paragraph: Paragraph

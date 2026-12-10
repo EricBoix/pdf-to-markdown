@@ -70,15 +70,38 @@ class BlockquoteDeduplicator:
         for chapter in document.get_chapters():
             paragraphs += self._collect_paragraphs(chapter)
 
+        candidates_per_page = self._candidates_per_page(paragraphs)
+        duplicated_blockquotes = self._duplicated_blockquotes(
+            paragraphs, candidates_per_page
+        )
+
+        dropped_ids = {id(blockquote) for blockquote in duplicated_blockquotes}
+        for blockquote in duplicated_blockquotes:
+            self.notes.append(self._note_of_dropped(blockquote, dropped_ids))
+        for blockquote in duplicated_blockquotes:
+            parent = blockquote.owning_hierarchical_level
+            parent.remove_sublevel(blockquote)
+            parent.renumber_sublevels()
+
+    @staticmethod
+    def _candidates_per_page(paragraphs: list) -> dict[int, list[Paragraph]]:
+        """The paragraphs (blockquotes left aside) that a blockquote may repeat,
+        by each page that they are on."""
         candidates_per_page: dict[int, list[Paragraph]] = {}
         for paragraph in paragraphs:
             if isinstance(paragraph, BlockQuoteParagraph):
                 continue
             if not paragraph.get_sentences():
                 continue
-            for page_number in self._get_page_numbers(paragraph):
+            for page_number in BlockquoteDeduplicator._get_page_numbers(paragraph):
                 candidates_per_page.setdefault(page_number, []).append(paragraph)
+        return candidates_per_page
 
+    def _duplicated_blockquotes(
+        self, paragraphs: list, candidates_per_page: dict[int, list[Paragraph]]
+    ) -> list[BlockQuoteParagraph]:
+        """The blockquotes that repeat, in whole sentences, a paragraph of their
+        page or of the page before or after."""
         duplicated_blockquotes = []
         for blockquote in paragraphs:
             if not isinstance(blockquote, BlockQuoteParagraph):
@@ -104,40 +127,35 @@ class BlockquoteDeduplicator:
                 ):
                     duplicated_blockquotes.append(blockquote)
                     break
+        return duplicated_blockquotes
 
-        dropped_ids = {id(blockquote) for blockquote in duplicated_blockquotes}
-        for blockquote in duplicated_blockquotes:
-            # Rule BlockquoteRepeatingParagraphIsDropped (its trap: what is
-            # dropped is reported with its page, and by a note in the markdown)
-            self._diagnostics.debug(
-                f"Dropping blockquote duplicating a paragraph (page "
-                f"{blockquote.page_layout.page_number + 1}): "
-                f"{blockquote.get_document_reference_long()}"
-            )
-            parent = blockquote.owning_hierarchical_level
-            # The elements that stay around the blockquote: its neighbours that
-            # are not dropped themselves
-            siblings = parent.get_sublevels()
-            position = siblings.index(blockquote)
-            staying_after = [
-                sibling
-                for sibling in siblings[position + 1 :]
-                if id(sibling) not in dropped_ids
-            ]
-            staying_before = [
-                sibling
-                for sibling in siblings[:position]
-                if id(sibling) not in dropped_ids
-            ]
-            self.notes.append(
-                DroppedElementNote(
-                    page_layout=blockquote.page_layout,
-                    note=self._rule.NOTE,
-                    before=staying_after[0] if staying_after else None,
-                    after=staying_before[-1] if staying_before else None,
-                )
-            )
-        for blockquote in duplicated_blockquotes:
-            parent = blockquote.owning_hierarchical_level
-            parent.remove_sublevel(blockquote)
-            parent.renumber_sublevels()
+    def _note_of_dropped(
+        self, blockquote: BlockQuoteParagraph, dropped_ids: set[int]
+    ) -> DroppedElementNote:
+        """The note that takes the place of a blockquote that is dropped."""
+        # Rule BlockquoteRepeatingParagraphIsDropped (its trap: what is
+        # dropped is reported with its page, and by a note in the markdown)
+        self._diagnostics.debug(
+            f"Dropping blockquote duplicating a paragraph (page "
+            f"{blockquote.page_layout.page_number + 1}): "
+            f"{blockquote.get_document_reference_long()}"
+        )
+        parent = blockquote.owning_hierarchical_level
+        # The elements that stay around the blockquote: its neighbours that
+        # are not dropped themselves
+        siblings = parent.get_sublevels()
+        position = siblings.index(blockquote)
+        staying_after = [
+            sibling
+            for sibling in siblings[position + 1 :]
+            if id(sibling) not in dropped_ids
+        ]
+        staying_before = [
+            sibling for sibling in siblings[:position] if id(sibling) not in dropped_ids
+        ]
+        return DroppedElementNote(
+            page_layout=blockquote.page_layout,
+            note=self._rule.NOTE,
+            before=staying_after[0] if staying_after else None,
+            after=staying_before[-1] if staying_before else None,
+        )

@@ -30,6 +30,9 @@ from .PageFontRegistry import PageFontRegistry
 from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TableRegistry import SpanningCellText, TableRegistry
 from .typo_rules import (
+    BlockquoteRepeatingParagraphIsDropped,
+    ReadingOrderIsLineOrder,
+    IllustrationRepeatingBodyIsDropped,
     LevelIsOnItsPrintedPage,
     SentencesEndWhereTheEnglishTokenizerSaysSo,
     UppercaseNameSplitAcrossLinesIsOneWord,
@@ -72,7 +75,9 @@ class DocumentBuilder:
             structural_info, diagnostics=self._diagnostics
         )
         self._blockquote_deduplicator = BlockquoteDeduplicator(
-            rule=structural_info.rule_if_holds("BlockquoteRepeatingParagraphIsDropped"),
+            rule=structural_info.rule_if_holds(
+                BlockquoteRepeatingParagraphIsDropped.name
+            ),
             diagnostics=self._diagnostics,
         )
         # The paragraphs of the implicit lists: one paragraph per item
@@ -82,7 +87,9 @@ class DocumentBuilder:
             )
         )
         self._page_break_inserter = PageBreakInserter(
-            reading_order_rule=structural_info.rule_if_holds("ReadingOrderIsLineOrder"),
+            reading_order_rule=structural_info.rule_if_holds(
+                ReadingOrderIsLineOrder.name
+            ),
             diagnostics=self._diagnostics,
         )
 
@@ -126,7 +133,7 @@ class DocumentBuilder:
         # The pages that the rule IllustrationRepeatingBodyIsDropped dropped have
         # no element: each leaves a note in the place of its marker.
         illustration_rule = self.structural_info.rule_if_holds(
-            "IllustrationRepeatingBodyIsDropped"
+            IllustrationRepeatingBodyIsDropped.name
         )
         left_out_pages = (
             [

@@ -27,11 +27,11 @@ class ChapterSplitter:
 
     def holds_new_chapter(self, extracted_page) -> bool:
         # First check static declaration in pages_info
-        if self.structural_info._holds_new_chapter(extracted_page.page_number):
+        if self.structural_info.holds_new_chapter(extracted_page.page_number):
             return True
         # A page may be declared not to open a chapter (the regex is fooled by
         # e.g. a centered sub-title followed by blank lines)
-        if self.structural_info._forbids_new_chapter(extracted_page.page_number):
+        if self.structural_info.forbids_new_chapter(extracted_page.page_number):
             return False
         # Then check regex pattern
         match = re.search(self.separator_regex, extracted_page.text)
@@ -43,8 +43,8 @@ class ChapterSplitter:
 
     def get_chapter_name(self, extracted_page) -> str | None:
         # First check static declaration in pages_info
-        if self.structural_info._holds_new_chapter(extracted_page.page_number):
-            return self.structural_info._get_chapter_name(extracted_page.page_number)
+        if self.structural_info.holds_new_chapter(extracted_page.page_number):
+            return self.structural_info.get_chapter_name(extracted_page.page_number)
         # Then use regex extraction
         chapter_name = re.split(self.extractor_regex, extracted_page.text)
         if not chapter_name:

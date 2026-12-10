@@ -3,6 +3,16 @@ from .ImplicitListFontBasedDeclaration import ImplicitListFontBasedDeclaration
 from .PageFontRegistry import PageFontRegistry
 from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TextSanitizer import TextSanitizer
+from .typo_rules import (
+    SpacedEllipsisIsAnEllipsis,
+    LayoutTextCarriesIndentationAndColumns,
+    DiacriticsFoldToBaseLetters,
+    IllustrationRepeatingBodyIsDropped,
+    CaptionIsSetInACaptionFont,
+    BoxIsATitledBlockInACaptionFont,
+    TitleEndingAPageIsSetInATitleFont,
+    FootnoteReferenceIsSetInASmallerSize,
+)
 
 
 class TextExtractor:
@@ -38,28 +48,28 @@ class TextExtractor:
         # The rules (None when the document does not hold them) come from the
         # structural information
         self._spaced_ellipsis_rule = structural_info.rule_if_holds(
-            "SpacedEllipsisIsAnEllipsis"
+            SpacedEllipsisIsAnEllipsis.name
         )
         self._layout_rule = structural_info.rule_if_holds(
-            "LayoutTextCarriesIndentationAndColumns"
+            LayoutTextCarriesIndentationAndColumns.name
         )
         self._folding_rules = structural_info.character_folding_rules()
         self._diacritics_rule = structural_info.rule_if_holds(
-            "DiacriticsFoldToBaseLetters"
+            DiacriticsFoldToBaseLetters.name
         )
         self._illustration_rule = structural_info.rule_if_holds(
-            "IllustrationRepeatingBodyIsDropped"
+            IllustrationRepeatingBodyIsDropped.name
         )
         # The fonts of the pages are kept for the rules that look for blocks set in
         # a caption font (the text itself is left as it is: see FontBlockMarker)
         self._page_fonts = page_fonts
         self._fonts_are_needed = page_fonts is not None and (
-            structural_info.rule_if_holds("CaptionIsSetInACaptionFont") is not None
-            or structural_info.rule_if_holds("BoxIsATitledBlockInACaptionFont")
+            structural_info.rule_if_holds(CaptionIsSetInACaptionFont.name) is not None
+            or structural_info.rule_if_holds(BoxIsATitledBlockInACaptionFont.name)
             is not None
-            or structural_info.rule_if_holds("TitleEndingAPageIsSetInATitleFont")
+            or structural_info.rule_if_holds(TitleEndingAPageIsSetInATitleFont.name)
             is not None
-            or structural_info.rule_if_holds("FootnoteReferenceIsSetInASmallerSize")
+            or structural_info.rule_if_holds(FootnoteReferenceIsSetInASmallerSize.name)
             is not None
             or any(
                 isinstance(declaration, ImplicitListFontBasedDeclaration)
@@ -117,7 +127,7 @@ class TextExtractor:
         """
         extracted_texts = {}
         for page_number in range(self.structural_info.total_page_number):
-            if self.structural_info._page_is_dropped(page_number):
+            if self.structural_info.page_is_dropped(page_number):
                 continue
             original_page = self.reader.pages[page_number]
             try:

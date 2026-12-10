@@ -15,7 +15,13 @@ from .PageFirstLineIndentation import (
 )
 from .PageFontRegistry import PageFontRegistry
 from .PageTopLinesRegistry import PageTopLinesRegistry
-from .typo_rules import TypoRuleForMerge, TypoRuleVerdict
+from .typo_rules import (
+    FootnoteReferenceIsSetInASmallerSize,
+    IndentedTailStartsParagraph,
+    NumberedItemStartingAPageIsNotAContinuation,
+    TypoRuleForMerge,
+    TypoRuleVerdict,
+)
 
 
 class ParagraphMerger:
@@ -61,7 +67,7 @@ class ParagraphMerger:
             "TableBetweenInterruptsTheTextFlow"
         )
         self._footnote_rule = structural_info.rule_if_holds(
-            "FootnoteReferenceIsSetInASmallerSize"
+            FootnoteReferenceIsSetInASmallerSize.name
         )
         if (
             self._footnote_rule is not None
@@ -75,7 +81,7 @@ class ParagraphMerger:
                 "it finds no footnote reference."
             )
         self._indented_tail_rule = structural_info.rule_if_holds(
-            "IndentedTailStartsParagraph"
+            IndentedTailStartsParagraph.name
         )
         self._merge_rules: list[TypoRuleForMerge] = (
             structural_info.rule_register.merge_rules()
@@ -184,14 +190,14 @@ class ParagraphMerger:
             if not page_requires_continuation(page_number):
                 continue
             next_page_number = (
-                self.structural_info._get_page_number_finishing_last_paragraph(
+                self.structural_info.get_page_number_finishing_last_paragraph(
                     page_number
                 )
             )
             # Rule MergeNeverCrossesAChapterOrSubChapter, see
             # docs/rules_implicit.md
             if self._chapter_rule.page_break_crosses_a_chapter(
-                self.structural_info._holds_new_chapter(next_page_number)
+                self.structural_info.holds_new_chapter(next_page_number)
             ):
                 continue
             yield page_number, next_page_number
@@ -359,7 +365,7 @@ class ParagraphMerger:
         # Rule NumberedItemStartingAPageIsNotAContinuation, see
         # docs/rules_configurable.md
         numbered_item_rule = self.structural_info.rule_if_holds(
-            "NumberedItemStartingAPageIsNotAContinuation"
+            NumberedItemStartingAPageIsNotAContinuation.name
         )
         if numbered_item_rule is None:
             return False

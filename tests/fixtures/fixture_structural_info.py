@@ -40,10 +40,10 @@ class FixtureStructuralInfo(StructuralInfoBase):
             self._structural_info = structural_info
 
         def holds_new_chapter(self, extracted_page) -> bool:
-            return self._structural_info._holds_new_chapter(extracted_page.page_number)
+            return self._structural_info.holds_new_chapter(extracted_page.page_number)
 
         def get_chapter_name(self, extracted_page):
-            return self._structural_info._get_chapter_name(extracted_page.page_number)
+            return self._structural_info.get_chapter_name(extracted_page.page_number)
 
         def extract_chapter_name(self, extracted_page, chapter_name):
             # Strip the chapter heading characters from the page text so the

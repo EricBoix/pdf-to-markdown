@@ -2,6 +2,11 @@ from .DiagnosticsReporter import DiagnosticsReporter
 from .FontBlockFinder import FontBlock, FontBlockFinder
 from .PageFontRegistry import PageFontRegistry
 from .StructuralInfoBase import StructuralInfoBase
+from .typo_rules import (
+    CaptionIsSetInACaptionFont,
+    BoxIsATitledBlockInACaptionFont,
+    TitleEndingAPageIsSetInATitleFont,
+)
 
 
 class FontBlockMarker:
@@ -28,12 +33,14 @@ class FontBlockMarker:
         self._page_fonts = page_fonts
         # The rules (None when the document does not hold them) come from the
         # structural information
-        self._caption_rule = structural_info.rule_if_holds("CaptionIsSetInACaptionFont")
+        self._caption_rule = structural_info.rule_if_holds(
+            CaptionIsSetInACaptionFont.name
+        )
         self._box_rule = structural_info.rule_if_holds(
-            "BoxIsATitledBlockInACaptionFont"
+            BoxIsATitledBlockInACaptionFont.name
         )
         self._title_rule = structural_info.rule_if_holds(
-            "TitleEndingAPageIsSetInATitleFont"
+            TitleEndingAPageIsSetInATitleFont.name
         )
         self._finder = FontBlockFinder(structural_info.caption_fonts)
         # For each page, the runs that were read in the text of the page, as the

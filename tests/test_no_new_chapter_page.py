@@ -35,17 +35,17 @@ class TestNoNewChapterPage:
             100,
         )
 
-    def _holds_new_chapter(self, page_number):
+    def holds_new_chapter(self, page_number):
         page = ExtractedPage(page_number, PageLayout(page_number, page_number), None)
         page.set_text(self.CHAPTER_LOOKING_TEXT)
         return self._splitter().holds_new_chapter(page)
 
     def test_page_without_the_flag_opens_a_chapter(self):
-        assert self._holds_new_chapter(3)
-        assert self._holds_new_chapter(0)
+        assert self.holds_new_chapter(3)
+        assert self.holds_new_chapter(0)
 
     def test_flagged_page_does_not_open_a_chapter(self):
-        assert not self._holds_new_chapter(1)
+        assert not self.holds_new_chapter(1)
 
     def test_page_declared_as_a_chapter_still_opens_one(self):
-        assert self._holds_new_chapter(2)
+        assert self.holds_new_chapter(2)

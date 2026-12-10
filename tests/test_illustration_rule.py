@@ -94,7 +94,7 @@ class _Declaring(StructuralInfoBase):
 class TestStructuralInformation:
     def test_a_page_dropped_by_the_rule_is_a_dropped_page(self):
         structural_info = _Declaring()
-        assert not structural_info._page_is_dropped(1)
+        assert not structural_info.page_is_dropped(1)
         structural_info.drop_page_repeating_the_body(1)
-        assert structural_info._page_is_dropped(1)
-        assert not structural_info._page_is_dropped(2)
+        assert structural_info.page_is_dropped(1)
+        assert not structural_info.page_is_dropped(2)

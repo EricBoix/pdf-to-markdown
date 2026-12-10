@@ -213,10 +213,10 @@ class TestParagraphMergerIgnoresBlockquotes:
             NumberedItemStartingAPageIsNotAContinuation.name
         }
 
-        def _get_page_number_finishing_last_paragraph(self, page_number):
+        def get_page_number_finishing_last_paragraph(self, page_number):
             return page_number + 1
 
-        def _holds_new_chapter(self, page_number):
+        def holds_new_chapter(self, page_number):
             return False
 
     def _merge(self, *paragraphs):

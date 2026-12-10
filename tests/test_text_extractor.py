@@ -36,7 +36,7 @@ def _make_mock(page_texts: list[str], held_rules=()):
     mock_si.rule_if_holds.side_effect = rules.get
     mock_si.character_folding_rules.return_value = folding_rules
     mock_si.total_page_number = len(page_texts)
-    mock_si._page_is_dropped.return_value = False
+    mock_si.page_is_dropped.return_value = False
     mock_si.strip_page_text_leading_whitespace.side_effect = (
         lambda page_text: page_text.lstrip()
     )
@@ -66,7 +66,7 @@ def test_extract_all_multiple_pages_keyed_by_index():
 def test_extract_all_dropped_page_skipped():
     reader, si = _make_mock(["Kept.", "Dropped.", "Kept."])
     # Mark page 1 as dropped.
-    si._page_is_dropped.side_effect = lambda page_number: page_number == 1
+    si.page_is_dropped.side_effect = lambda page_number: page_number == 1
     result = TextExtractor(reader, si).extract_all()
     assert 1 not in result
     assert 0 in result
@@ -85,7 +85,7 @@ def test_extract_all_layout_mode_fallback():
     mock_si.rule_if_holds.return_value = None
     mock_si.character_folding_rules.return_value = []
     mock_si.total_page_number = 1
-    mock_si._page_is_dropped.return_value = False
+    mock_si.page_is_dropped.return_value = False
     mock_si.strip_page_text_leading_whitespace.side_effect = (
         lambda page_text: page_text.lstrip()
     )

@@ -1,5 +1,8 @@
 from .DiagnosticsReporter import DiagnosticsReporter
 from .DocumentBuilder import DocumentBuilder
+from .typo_rules import (
+    NumberedItemStartingAPageIsNotAContinuation,
+)
 
 
 class ConverterBase(DocumentBuilder):
@@ -18,7 +21,9 @@ class ConverterBase(DocumentBuilder):
         # Rule NumberedItemStartingAPageIsNotAContinuation, see
         # docs/rules_configurable.md
         document.settings.numbered_list_heuristics_enabled = (
-            structural_info.rule_if_holds("NumberedItemStartingAPageIsNotAContinuation")
+            structural_info.rule_if_holds(
+                NumberedItemStartingAPageIsNotAContinuation.name
+            )
             is not None
         )
         # See ImplicitListAnnotator

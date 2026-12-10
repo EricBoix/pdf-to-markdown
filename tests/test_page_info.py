@@ -137,12 +137,12 @@ class TestStructuralInfoBasePageInfo:
                 3: {"no_new_chapter": True},
             }
         )
-        assert structural_info._page_is_dropped(1)
-        assert not structural_info._page_is_dropped(2)
-        assert structural_info._holds_new_chapter(2)
-        assert not structural_info._holds_new_chapter(1)
-        assert structural_info._forbids_new_chapter(3)
-        assert not structural_info._forbids_new_chapter(2)
+        assert structural_info.page_is_dropped(1)
+        assert not structural_info.page_is_dropped(2)
+        assert structural_info.holds_new_chapter(2)
+        assert not structural_info.holds_new_chapter(1)
+        assert structural_info.forbids_new_chapter(3)
+        assert not structural_info.forbids_new_chapter(2)
 
     def test_chapter_name_and_info_are_the_ones_declared_by_the_chapter_page(self):
         structural_info = _DeclaringStructuralInfo(
@@ -153,8 +153,8 @@ class TestStructuralInfoBasePageInfo:
                 }
             }
         )
-        assert structural_info._get_chapter_name(2) == "Two"
-        assert structural_info._get_chapter_info(2) == {
+        assert structural_info.get_chapter_name(2) == "Two"
+        assert structural_info.get_chapter_info(2) == {
             "name": "Two",
             "illumination_delimiter": "W",
         }

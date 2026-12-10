@@ -43,7 +43,7 @@ class _StructuralInfoHoldingTheRule(DeclaresTheMergeRules, StructuralInfoBase):
     pages_info = {}
     total_page_number = 3
 
-    def _holds_new_chapter(self, page_number):
+    def holds_new_chapter(self, page_number):
         return False
 
 
@@ -51,7 +51,7 @@ class _StructuralInfoNotHoldingTheRule(DeclaresTheMergeRules, StructuralInfoBase
     pages_info = {}
     total_page_number = 3
 
-    def _holds_new_chapter(self, page_number):
+    def holds_new_chapter(self, page_number):
         return False
 
 

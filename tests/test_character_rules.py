@@ -71,7 +71,7 @@ class TestTrap:
         reader.pages = [page]
         structural_info = _StructuralInfo()
         structural_info.strip_page_text_leading_whitespace = lambda text: text
-        structural_info._page_is_dropped = lambda page_number: False
+        structural_info.page_is_dropped = lambda page_number: False
         with caplog.at_level("WARNING", logger="pdf_to_markdown"):
             TextExtractor(reader, structural_info).extract_all()
         assert "DiacriticsFoldToBaseLetters" in caplog.text

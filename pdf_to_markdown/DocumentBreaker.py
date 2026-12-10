@@ -12,6 +12,10 @@ from .TextSanitizer import TextSanitizer
 from .TypoFixer import TypoFixer
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
+from .typo_rules import (
+    RunningHeaderIsRemovedByPattern,
+    KeyPointIsAPullQuote,
+)
 
 
 class DocumentBreaker:
@@ -38,9 +42,9 @@ class DocumentBreaker:
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         self.chapter_splitter = structural_info.get_chapter_splitter()
         self._header_rule = structural_info.rule_if_holds(
-            "RunningHeaderIsRemovedByPattern"
+            RunningHeaderIsRemovedByPattern.name
         )
-        self._key_point_rule = structural_info.rule_if_holds("KeyPointIsAPullQuote")
+        self._key_point_rule = structural_info.rule_if_holds(KeyPointIsAPullQuote.name)
         # The rule (implicit) comes from the rule register of the structural
         # information
         self._name_rule = structural_info.rule_register.get(
@@ -131,7 +135,7 @@ class DocumentBreaker:
         current_chapter_page_number = None
         for page_number in range(0, self.structural_info.total_page_number):
 
-            if self.structural_info._page_is_dropped(page_number):
+            if self.structural_info.page_is_dropped(page_number):
                 continue
 
             ### Create a new extracted page:

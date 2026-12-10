@@ -30,7 +30,7 @@ class _StructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
     }
     footnote_reference_sizes = frozenset({11})
 
-    def _holds_new_chapter(self, page_number):
+    def holds_new_chapter(self, page_number):
         return False
 
 

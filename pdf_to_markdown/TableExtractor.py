@@ -5,6 +5,9 @@ from .TableDeclaration import TableDeclaration
 from .TableLayoutParser import TableLayoutParser
 from .TablePlaceholder import TablePlaceholder
 from .TableRegistry import SpanningCellText, TableContent, TableRegistry
+from .typo_rules import (
+    TableRowCutHasEmptyCellAndLowercaseStart,
+)
 
 
 class _OpenTable:
@@ -39,7 +42,7 @@ class TableExtractor:
         # The rule comes from the structural information (None when the
         # document does not hold it)
         self._row_cut_rule = structural_info.rule_if_holds(
-            "TableRowCutHasEmptyCellAndLowercaseStart"
+            TableRowCutHasEmptyCellAndLowercaseStart.name
         )
         self._declarations = structural_info.table_declarations
         self._registry = table_registry

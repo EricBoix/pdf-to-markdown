@@ -334,7 +334,7 @@ class StructuralInfoBase(ABC):
             self._chapter_splitter_instance = self.chapter_splitter(self)
         return self._chapter_splitter_instance
 
-    def _page_is_dropped(self, page_number) -> bool:
+    def page_is_dropped(self, page_number) -> bool:
         return (
             self.page_info(page_number).drop_page
             or page_number in self._pages_repeating_the_body
@@ -354,26 +354,26 @@ class StructuralInfoBase(ABC):
         """
         The derived classes might overload this definition with their specific considerations.
         """
-        return self._page_is_dropped(page_number)
+        return self.page_is_dropped(page_number)
 
-    def _get_chapter_info(self, chapter_page_number) -> dict:
+    def get_chapter_info(self, chapter_page_number) -> dict:
         """The raw chapter_info declared by the page that opens a chapter (the
         page itself for a page that does open one, see ExtractedPage)."""
         return self.pages_info[chapter_page_number][self.KEY_CHAPTER_INFO]
 
-    def _get_chapter_name(self, chapter_page_number) -> str | None:
+    def get_chapter_name(self, chapter_page_number) -> str | None:
         """The name declared by the page that opens a chapter."""
         return self.page_info(chapter_page_number).chapter_name
 
-    def _forbids_new_chapter(self, page_number) -> bool:
+    def forbids_new_chapter(self, page_number) -> bool:
         """Whether the page is declared not to open a chapter (see
         ChapterSplitter.holds_new_chapter), whatever its text looks like."""
         return self.page_info(page_number).no_new_chapter
 
-    def _holds_new_chapter(self, page_number) -> bool:
+    def holds_new_chapter(self, page_number) -> bool:
         return self.page_info(page_number).is_chapter
 
-    def _get_page_number_finishing_last_paragraph(self, page_number) -> int:
+    def get_page_number_finishing_last_paragraph(self, page_number) -> int:
         """
         A page that is followed by one (or many) skipped pages will need to skip such pages in order to retrieve the end of its last paragraph.
         Return the page number of the first page that holds the content of the end of the paragraph.

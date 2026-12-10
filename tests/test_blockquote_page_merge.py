@@ -37,7 +37,7 @@ class _StructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
     def pages_info(self) -> dict:
         return self._declared_pages_info
 
-    def _holds_new_chapter(self, page_number):
+    def holds_new_chapter(self, page_number):
         return page_number in self._new_chapter_pages
 
 

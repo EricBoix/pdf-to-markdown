@@ -21,6 +21,7 @@ from pdf_to_markdown import (
     ImplicitListMarkerBasedDeclaration,
     ImplicitListPlacement,
     ImplicitListRole,
+    ListAnnotationPass,
     PageBreakInserter,
     PageFontRegistry,
     PageLayout,
@@ -621,6 +622,7 @@ def markdown(paragraphs, declarations=(), page_markers=True, maximum_line_length
     # (As the DocumentBuilder does: one paragraph per item, then the page breaks)
     ImplicitListItemArranger(ImplicitListAnnotator(declarations)).arrange(chapter)
     PageBreakInserter().insert_page_breaks(document)
+    ListAnnotationPass().annotate(document)
     md_file = MdUtils(file_name="unused")
     chapter.to_markdown(md_file, 2, page_markers=page_markers)
     return md_file.file_data_text
@@ -912,6 +914,7 @@ class TestItemArranger:
             self.declaration(item_start_texts)
         ]
         PageBreakInserter().insert_page_breaks(document)
+        ListAnnotationPass().annotate(document)
         md_file = MdUtils(file_name="unused")
         chapter.to_markdown(md_file, 2, page_markers=False)
         assert (

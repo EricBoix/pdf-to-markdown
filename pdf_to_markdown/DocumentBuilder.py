@@ -21,6 +21,7 @@ from .TextSanitizer import TextSanitizer
 from .ParagraphMerger import ParagraphMerger
 from .ImplicitListAnnotator import ImplicitListAnnotator
 from .ImplicitListItemArranger import ImplicitListItemArranger
+from .ListAnnotationPass import ListAnnotationPass
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
 from .PageBreakInserter import PageBreakInserter
 from .PageBreakSeen import PageBreakSeen
@@ -147,6 +148,9 @@ class DocumentBuilder(TextSanitizer, ABC):
             left_out_pages,
             self._blockquote_deduplicator.notes,
         )
+        # The document is final: tell each paragraph its place in the lists, for
+        # the writing of the markdown.
+        ListAnnotationPass().annotate(self.document)
 
     @abstractmethod
     def break_document_into_chapters(self) -> None:

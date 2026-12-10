@@ -350,8 +350,6 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
             # line of its own: provide the blank line separating the headers.
             md_file.write("\n")
         if self.sublevels:
-            self._heuristic_annotate_implicit_lists()
-            self._heuristic_annotate_numbered_lists()
             self.write_sublevels_to_markdown(
                 md_file, self.get_sublevels_with_page_breaks(), level + 1, page_markers
             )
@@ -397,33 +395,6 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
         missing_newlines = 1 if not previous_text else max(0, 2 - trailing_newlines)
         md_file.write("\n" * missing_newlines + text)
 
-    def _heuristic_annotate_numbered_lists(self) -> None:
-        """Tell each paragraph its place in the numbered lists of this level.
-
-        Heuristic, see NumberedListAnnotator. Nothing is done when the
-        document has the numbered list heuristics disabled.
-        """
-        if not self.conversion_settings.numbered_list_heuristics_enabled:
-            return
-        # (A page break is transparent: a numbered list goes on across it.)
-        sublevels = self.get_sublevels()
-        paragraph_texts = [
-            self._get_text_for_list_heuristics(sublevel) for sublevel in sublevels
-        ]
-        implicit_placements = [
-            getattr(sublevel, "implicit_list_placement", None) for sublevel in sublevels
-        ]
-        lettered_flags = [
-            placement is not None and placement.lettered
-            for placement in implicit_placements
-        ]
-        placements = NumberedListAnnotator().heuristic_annotate(
-            paragraph_texts, lettered_flags
-        )
-        for sublevel, placement in zip(sublevels, placements):
-            if isinstance(sublevel, (Paragraph, Table)):
-                sublevel.numbered_list_placement = placement
-
     def implicit_list_entries(self) -> "list[tuple | None]":
         """What the ImplicitListAnnotator is told about each sublevel: the (text,
         page number, is one printed line) of a paragraph, None for a sublevel that
@@ -442,37 +413,6 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
             )
             for sublevel in self.get_sublevels()
         ]
-
-    def _heuristic_annotate_implicit_lists(self) -> None:
-        """Tell each paragraph its place in the lists of this level that the
-        original document sets without the markers of markdown, to write them
-        as tight lists.
-
-        Heuristic, see ImplicitListAnnotator. Nothing is done when the document
-        declares no list.
-        """
-        settings = self.conversion_settings
-        declarations = settings.implicit_list_declarations
-        if not declarations:
-            return
-        sublevels = self.get_sublevels()
-        entries = self.implicit_list_entries()
-        placements = ImplicitListAnnotator(
-            declarations, settings.page_fonts
-        ).heuristic_annotate(entries)
-        for sublevel, placement in zip(sublevels, placements):
-            if isinstance(sublevel, Paragraph):
-                sublevel.implicit_list_placement = placement
-
-    @staticmethod
-    def _get_text_for_list_heuristics(sublevel) -> "str | object | None":
-        """What the NumberedListAnnotator is told about a sublevel."""
-        if isinstance(sublevel, Paragraph):
-            return sublevel.get_markdown_text()
-        if isinstance(sublevel, Table):
-            return NumberedListAnnotator.TABLE_SIBLING
-        # Any other sibling (e.g. a sub-chapter) ends the lists.
-        return None
 
 
 class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):

@@ -6,6 +6,7 @@ from mdutils.fileutils.fileutils import MarkDownFile
 
 from pdf_to_markdown import (
     Document,
+    ListAnnotationPass,
     TopLevelChapter,
     PageLayout,
     Paragraph,
@@ -148,6 +149,7 @@ class MarkdownToDocument:
 
         if document is not None:
             document.renumber_sublevels()
+            ListAnnotationPass().annotate(document)
 
         return document
 

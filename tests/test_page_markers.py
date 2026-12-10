@@ -9,6 +9,7 @@ from pdf_to_markdown import (
     BlockQuoteParagraph,
     ConverterError,
     Document,
+    ListAnnotationPass,
     PageBreak,
     PageBreakInserter,
     PageLayout,
@@ -65,6 +66,7 @@ def _document(chapter, maximum_line_length=None):
 def _lines(chapter, page_markers=True, maximum_line_length=None):
     """The markdown of a chapter, as lines (the blank lines kept)."""
     document = _document(chapter, maximum_line_length)
+    ListAnnotationPass().annotate(document)
     md_file = MdUtils(file_name="unused")
     DocumentHierarchicalLevel.write_sublevels_to_markdown(
         md_file, document.get_chapters_with_page_breaks(), 2, page_markers

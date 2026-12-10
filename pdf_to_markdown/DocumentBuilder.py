@@ -1,5 +1,3 @@
-from abc import ABC, abstractmethod
-
 from .Model import (
     TopLevelChapter,
     MesoChapter,
@@ -15,6 +13,7 @@ from .Model import (
 from .PageLayout import PageLayout
 from .StructuralInfoBase import StructuralInfoBase
 from .DiagnosticsReporter import DiagnosticsReporter
+from .DocumentBreaker import DocumentBreaker
 from .Errors import ConverterError
 from .LevelBreaker import ContentWithLayout, LevelBreaker, TextWithLayout
 from .TextSanitizer import TextSanitizer
@@ -37,15 +36,17 @@ from .typo_rules import (
 )
 
 
-class DocumentBuilder(TextSanitizer, ABC):
+class DocumentBuilder:
     """Builds document hierarchy by breaking levels into sublevels."""
 
     def __init__(
         self,
+        pdf_filename,
         document: DocumentHierarchicalRoot,
         structural_info: StructuralInfoBase,
         diagnostics: DiagnosticsReporter | None = None,
     ) -> None:
+        self.pdf_filename = pdf_filename
         self.document = document
         self.structural_info = structural_info
         structural_info.check_level_declarations()
@@ -92,7 +93,7 @@ class DocumentBuilder(TextSanitizer, ABC):
 
     def build_document(self) -> None:
         """Build the Document object out of converter extracted chapters."""
-        self.break_document_into_chapters()  # Calling the derived version
+        self.break_document_into_chapters()
         for chapter in self.document.get_chapters():
             self.break_level(chapter)
         self._font_block_marker.report_runs_never_read()
@@ -152,10 +153,18 @@ class DocumentBuilder(TextSanitizer, ABC):
         # the writing of the markdown.
         ListAnnotationPass().annotate(self.document)
 
-    @abstractmethod
     def break_document_into_chapters(self) -> None:
-        """Break document into chapters. Must be implemented by subclass."""
-        pass
+        """Break the pages of the pdf document into top level chapters."""
+        document_breaker = DocumentBreaker(
+            self.pdf_filename,
+            self.document,
+            self.structural_info,
+            self._table_registry,
+            self._page_fonts,
+            diagnostics=self._diagnostics,
+            page_top_lines=self._page_top_lines,
+        )
+        document_breaker.break_document_into_chapters()
 
     def break_paragraph_into_sentences(self, paragraph: Paragraph) -> None:
         paragraph_layout = paragraph.page_layout
@@ -179,7 +188,9 @@ class DocumentBuilder(TextSanitizer, ABC):
         """A table is not broken into sentences: its cell texts are sanitized."""
 
         def sanitize_cell(cell_text: str) -> str:
-            sanitized_text = self.normalize_newlines_and_multiple_whitespaces(cell_text)
+            sanitized_text = TextSanitizer.normalize_newlines_and_multiple_whitespaces(
+                cell_text
+            )
             if isinstance(cell_text, SpanningCellText):
                 return SpanningCellText(sanitized_text)
             return sanitized_text

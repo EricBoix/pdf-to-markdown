@@ -9,6 +9,7 @@ the page break.
 from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
+    MarkdownWriter,
     ExtractedPage,
     PageLayout,
     NumberedListPlacement,
@@ -299,7 +300,7 @@ class TestTableSplitting:
 class TestTableMarkdown:
     def _markdown_of(self, table):
         md_file = MdUtils(file_name="unused")
-        table.to_markdown(md_file, 3)
+        MarkdownWriter(md_file).write_sublevels([table], 3)
         return md_file.file_data_text
 
     def test_table_with_column_headings_has_its_caption_above(self):
@@ -529,7 +530,7 @@ class TestTableWithSpanningLabelsAndRows:
             ],
         )
         md_file = MdUtils(file_name="unused")
-        table.to_markdown(md_file, 3)
+        MarkdownWriter(md_file).write_sublevels([table], 3)
         assert md_file.file_data_text.strip("\n").split("\n")[-1] == (
             "| **Milestone One** | ──────────────── |"
         )

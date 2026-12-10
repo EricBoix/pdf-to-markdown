@@ -1,7 +1,6 @@
 from abc import ABC
 from typing import Generic, TypeVar
 import nltk
-from mdutils.mdutils import MdUtils
 
 # Ensure NLTK data is available (downloads once if missing)
 for resource, path in [
@@ -14,22 +13,11 @@ for resource, path in [
 import logging
 
 from .Errors import ConverterError
-from .NumberedListAnnotator import (
-    NumberedListAnnotator,
-    NumberedListPlacement,
-    NumberedListRole,
-)
-from .ImplicitListAnnotator import (
-    ImplicitListAnnotator,
-    ImplicitListPlacement,
-    ImplicitListRole,
-)
+from .NumberedListAnnotator import NumberedListPlacement
+from .ImplicitListAnnotator import ImplicitListPlacement
 from .ConversionSettings import ConversionSettings
-from .LineWrapper import LineWrapper
 from .PageLayout import PageLayout
-from .DebugComments import DebugComments
 from .PageMarker import PageMarker
-from .TableRegistry import SpanningCellText
 
 # Type variable for sublevel types in DocumentHierarchicalLevel
 T = TypeVar("T", bound="DocumentHierarchicalLevel | None")
@@ -121,11 +109,6 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
     The type parameter T specifies the allowed sublevel type (a level) and the
     type parameter L the leaves that this level holds directly.
     """
-
-    # Trailing punctuation characters that markdownlint rule MD026 rejects in
-    # a header (the rule's default set, which notably excludes '?').
-    HEADER_TRAILING_PUNCTUATION = ".,;:!。，；：！"
-    MARKDOWNLINT_DISABLE_MD026 = "<!-- markdownlint-disable-line MD026 -->"
 
     _logger = logging.getLogger("pdf_to_markdown")
 
@@ -316,85 +299,6 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
         self.owning_hierarchical_level.remove_sublevel(other)
         self.owning_hierarchical_level.renumber_sublevels()
 
-    @classmethod
-    def get_header_line(cls, name: str, level: int) -> str:
-        """The (atx) markdown header of the given name, at the given level."""
-        header = "#" * level + " " + name
-        if name.endswith(tuple(cls.HEADER_TRAILING_PUNCTUATION)):
-            # The punctuation legitimately comes from the original document:
-            # silence markdownlint (MD026) for this very line only.
-            header += DebugComments.only_if_enabled(cls.MARKDOWNLINT_DISABLE_MD026)
-        return header
-
-    def to_markdown(self, md_file: MdUtils, level, page_markers: bool = False) -> None:
-        """
-        Add this hierarchical level's content to the given MdUtils object.
-
-        When page_markers is set, the page breaks (see PageBreak) are written as
-        page markers (see PageMarker): they are skipped otherwise.
-        """
-        if not self.name:
-            raise ConverterError("No name for markdown conversion.")
-        # MdUtils.new_header() ends with a newline and MdUtils.new_paragraph()
-        # starts with two newlines: a header followed by a paragraph would thus
-        # get two blank lines instead of one. Hence we write the (atx) header
-        # ourselves, without its trailing newline.
-        header = self.get_header_line(self.name, level)
-        self._write_after_blank_line(md_file, header)
-        # (The page breaks are no sublevel of the document: get_sublevels leaves
-        # them aside.)
-        if self.get_sublevels() and not isinstance(
-            self.get_sublevels()[0], (Paragraph, Table)
-        ):
-            # A sub header (unlike a paragraph) does not start with a blank
-            # line of its own: provide the blank line separating the headers.
-            md_file.write("\n")
-        if self.sublevels:
-            self.write_sublevels_to_markdown(
-                md_file, self.get_sublevels_with_page_breaks(), level + 1, page_markers
-            )
-        self._end_with_a_newline(md_file)
-
-    @staticmethod
-    def _end_with_a_newline(md_file: MdUtils) -> None:
-        """A level ends with a newline, but the text never ends with more than a
-        blank line: the levels that end together (the last section of the last
-        sub-chapter of a chapter) must not stack their newlines (markdownlint rule
-        MD012)."""
-        previous_text = md_file.file_data_text
-        trailing_newlines = len(previous_text) - len(previous_text.rstrip("\n"))
-        if trailing_newlines < 2:
-            md_file.new_line()
-
-    @staticmethod
-    def write_sublevels_to_markdown(
-        md_file: MdUtils, sublevels: list, level, page_markers: bool
-    ) -> None:
-        """Add the sublevels (levels, leaves and page breaks) to the given MdUtils
-        object, in order. A page break is written in the way the element that
-        follows it needs (see PageBreak)."""
-        for index, sublevel in enumerate(sublevels):
-            if sublevel is None:
-                continue
-            if isinstance(sublevel, PageBreak):
-                following = sublevels[index + 1] if index + 1 < len(sublevels) else None
-                sublevel.to_markdown(md_file, level, page_markers, following)
-            else:
-                sublevel.to_markdown(md_file, level, page_markers=page_markers)
-
-    @staticmethod
-    def _write_after_blank_line(md_file: MdUtils, text: str) -> None:
-        """Write the text on a line of its own, after one blank line."""
-        # markdownlint rule MD022 requires a blank line before a header, that
-        # is two newlines. What precedes depends on the previous sibling: a
-        # paragraph does not end with a newline (MdUtils.new_paragraph()
-        # starts with two newlines, but does not end with any) whereas a
-        # level ends with a newline.
-        previous_text = md_file.file_data_text
-        trailing_newlines = len(previous_text) - len(previous_text.rstrip("\n"))
-        missing_newlines = 1 if not previous_text else max(0, 2 - trailing_newlines)
-        md_file.write("\n" * missing_newlines + text)
-
     def implicit_list_entries(self) -> "list[tuple | None]":
         """What the ImplicitListAnnotator is told about each sublevel: the (text,
         page number, is one printed line) of a paragraph, None for a sublevel that
@@ -447,123 +351,12 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
             "Paragraph " + str(self._number) + " of subchapter "
         )
 
-    def to_markdown(
-        self,
-        md_file: MdUtils,
-        dummy_level,
-        page_markers: bool = False,
-    ) -> None:
-        """
-        Add this paragraph's content to the given MdUtils object.
-        Overrides base class to output sentences instead of sublevels.
-
-        The page break that precedes the paragraph is written by the owning
-        level (see PageBreak), those within the paragraph by _get_markdown_lines.
-        """
-        sentences = self.get_sentences()
-        if not sentences:
-            self._logger.warning("Useless paragraph with no sentences.")
-            self._logger.warning("Optimisation inquiry required.")
-            return
-        # Note: we can not delegate the markdown generation to
-        # Sentence.to_markdown() since we would have to use md_file.new_line()
-        # which (as expected) adds an unwanted mandatory line break
-        if self.implicit_list_placement.tight:
-            # The item of a list follows the item above it on the next line
-            # (a blank line would turn a tight list into a loose one)
-            md_file.write("\n" + self._get_markdown_lines(page_markers))
-        else:
-            md_file.new_paragraph(self._get_markdown_lines(page_markers))
-
     def get_markdown_text(self) -> str:
         """The text of the paragraph, as written in markdown (no list role)."""
         return " ".join([sentence.text for sentence in self.get_sentences()])
 
     # What every line of the paragraph starts with (e.g. "> " of a blockquote)
     LINE_MARKER = ""
-
-    def _get_markdown_lines(self, page_markers: bool = False) -> str:
-        """The paragraph as emitted: list role applied, then lines broken.
-
-        The lines are broken last, once the numbered list role is known (it
-        provides the indentation of the lines and an optional trailing note),
-        at the end of sentences when possible (see LineWrapper). Lines are
-        only separated by a single newline: no new paragraph is introduced.
-
-        A page break between two sentences (see PageBreak) is, when the page
-        markers are asked for, a line of its own, between the two sentences.
-        """
-        placement = self.numbered_list_placement
-        failed = placement.role == NumberedListRole.FAILED
-        line_prefix = ("" if failed else " " * placement.indentation) + self.LINE_MARKER
-        # What the lines after a marker on a line of its own start with
-        inside_prefix = (
-            ""
-            if failed
-            else " "
-            * NumberedListAnnotator.indentation_inside(
-                self.get_markdown_text(), placement
-            )
-        ) + self.LINE_MARKER
-        implicit_placement = self.implicit_list_placement
-        if implicit_placement.role == ImplicitListRole.ITEM and not (
-            implicit_placement.lettered
-        ):
-            # An item of a list the original document sets without the markers
-            # of markdown: indented in the list that encloses it, the lines that
-            # follow a marker standing at the column where its text starts.
-            line_prefix = (
-                " "
-                * (
-                    implicit_placement.depth
-                    * ImplicitListAnnotator.INDENTATION_PER_DEPTH
-                )
-                + self.LINE_MARKER
-            )
-            inside_prefix = (
-                " " * implicit_placement.content_indentation + self.LINE_MARKER
-            )
-        # The texts of the sentences, cut where a marker stands on a line of
-        # its own: segments[index + 1] follows the marker comments[index].
-        segments: list[list[str]] = [[]]
-        comments: list[str] = []
-        for sublevel in self.get_sublevels_with_page_breaks():
-            if isinstance(sublevel, PageBreak):
-                if page_markers:
-                    comments.append(sublevel.comment)
-                    segments.append([])
-                continue
-            segments[-1].append(sublevel.text)
-        if implicit_placement.added_marker and segments[0]:
-            segments[0][0] = implicit_placement.added_marker + segments[0][0]
-        if placement.letter_number and segments[0]:
-            # The letter of a lettered item is written as a number
-            # (The letter may be a sentence of its own: no space then, the
-            # sentences are joined with one)
-            rest = segments[0][0][2:].lstrip()
-            segments[0][0] = f"{placement.letter_number}." + (
-                " " + rest if rest else ""
-            )
-        maximum_line_length = self.conversion_settings.maximum_line_length
-        suffix = NumberedListAnnotator.failure_suffix() if failed else ""
-        wrapped_parts: list[str] = []
-        for position, segment in enumerate(segments):
-            is_last = position == len(segments) - 1
-            # Two comments in a row (the note of a page left out of the text,
-            # then the marker of the next page) enclose no sentence: no empty
-            # line between them, it would end the paragraph.
-            if segment or position == 0:
-                wrapped_parts.append(
-                    LineWrapper.wrap_sentences(
-                        segment,
-                        maximum_line_length,
-                        line_prefix if position == 0 else inside_prefix,
-                        suffix=suffix if is_last else "",
-                    )
-                )
-            if not is_last:
-                wrapped_parts.append(inside_prefix + comments[position])
-        return "\n".join(wrapped_parts)
 
 
 class BlockQuoteParagraph(Paragraph):
@@ -580,19 +373,6 @@ class BlockQuoteParagraph(Paragraph):
 
     def __init__(self, layout: PageLayout) -> None:
         Paragraph.__init__(self, layout)
-
-    def to_markdown(
-        self,
-        md_file: MdUtils,
-        dummy_level,
-        page_markers: bool = False,
-    ) -> None:
-        sentences = self.get_sentences()
-        if not sentences:
-            self._logger.warning("Useless blockquote paragraph with no sentences.")
-            return
-        # (The marker of a page change stands outside of the blockquote.)
-        md_file.new_paragraph(self._get_markdown_lines(page_markers))
 
     def get_markdown_text(self) -> str:
         return "> " + Paragraph.get_markdown_text(self)
@@ -630,11 +410,6 @@ class Table(Numbered, Parent):
     structural info.
     """
 
-    # Markdown has no colspan: the cells that a spanning row leaves aside (and
-    # the cells of the header row that the caption does not use) are filled
-    # with this horizontal line.
-    SEPARATOR_FILLER = "────────────────"
-
     _logger = logging.getLogger("pdf_to_markdown")
 
     def __init__(
@@ -668,60 +443,6 @@ class Table(Numbered, Parent):
         page_reader = self.page_layout.reader_page_number if self.page_layout else "?"
         return f"Table {self.name!r} (page {page_reader})"
 
-    def to_markdown(
-        self,
-        md_file: MdUtils,
-        dummy_level,
-        page_markers: bool = False,
-    ) -> None:
-        """Add this table to the given MdUtils object.
-
-        The page break that precedes the table goes before it (never between its
-        rows), indented like the table, see PageBreak.
-        """
-        if not self.rows:
-            self._logger.warning(f"Useless table {self.name!r} with no rows.")
-            return
-        indentation = " " * self.numbered_list_placement.indentation
-        if self.has_column_headings and self.caption:
-            # A line above the table (not emphasized, which would trigger the
-            # markdownlint rule MD036).
-            md_file.new_paragraph(indentation + self.caption)
-        md_file.new_paragraph(
-            "\n".join(indentation + line for line in self.get_markdown_lines())
-        )
-
-    def get_markdown_lines(self) -> list[str]:
-        column_count = max(len(row) for row in self.rows)
-        if self.has_column_headings:
-            header_row = self.rows[0]
-            body_rows = self.rows[1:]
-        else:
-            # Markdown requires a header row: the caption takes that place.
-            header_row = [self.caption or ""] + [self.SEPARATOR_FILLER] * (
-                column_count - 1
-            )
-            body_rows = self.rows
-        delimiter_row = ["---"] * column_count
-        return [
-            self._row_to_markdown(row, column_count)
-            for row in [header_row, delimiter_row] + body_rows
-        ]
-
-    @classmethod
-    def _row_to_markdown(cls, row: list[str], column_count: int) -> str:
-        if row and isinstance(row[0], SpanningCellText):
-            # A row spanning all the columns: markdown has no colspan, see
-            # SEPARATOR_FILLER.
-            row = ["**" + row[0] + "**"] + [cls.SEPARATOR_FILLER] * (column_count - 1)
-        padded_row = row + [""] * (column_count - len(row))
-        # An empty cell is a single whitespace between its pipes (markdownlint
-        # rule MD060, compact style).
-        formatted_cells = [
-            " " + cell.replace("|", "\\|") + " " if cell else " " for cell in padded_row
-        ]
-        return "|" + "|".join(formatted_cells) + "|"
-
 
 class PageBreak(Parent):
     """Where the document goes on to another page of the original document.
@@ -738,7 +459,7 @@ class PageBreak(Parent):
     of the document, with no page twice and none going backwards.
 
     It is written in the markdown as a page marker (see PageMarker), when the
-    page markers are asked for (see DocumentHierarchicalRoot.to_markdown). A page
+    page markers are asked for (see Document.to_markdown). A page
     that the converter left out of the text has no element to stand before: its
     page break is a note telling what the converter did, in place of the marker.
     """
@@ -763,45 +484,6 @@ class PageBreak(Parent):
     def get_sentences(self) -> None:
         """A page break has no sentences (this is for the callers walking paragraphs)."""
         return None
-
-    def to_markdown(
-        self,
-        md_file: MdUtils,
-        dummy_level,
-        page_markers: bool = False,
-        following=None,
-    ) -> None:
-        """Add the page marker to the given MdUtils object, written the way what
-        follows it needs, when the page markers are asked for.
-
-        A page break within a paragraph is written by the paragraph itself (a
-        line of its own, see Paragraph._get_markdown_lines). This one stands
-        before the element that follows it:
-        - a paragraph: the marker is a paragraph of its own, indented so that it
-          does not end the numbered list that the paragraph belongs to (see
-          NumberedListAnnotator.indentation_of_comment_before);
-        - a table: indented like the table;
-        - a level: like its header, whatever precedes it (a level ends with a
-          newline): never two blank lines (markdownlint rule MD012).
-        """
-        if not page_markers:
-            return
-        if isinstance(following, Paragraph) and following.implicit_list_placement.tight:
-            # Between two items of a list: on the next line, at the column of
-            # the content of the item above, to which it belongs (a blank line
-            # or a comment at the column of the items would end the list)
-            indentation = " " * following.implicit_list_placement.comment_indentation
-            md_file.write("\n" + indentation + self.comment)
-        elif isinstance(following, Paragraph):
-            indentation = NumberedListAnnotator.indentation_of_comment_before(
-                following.get_markdown_text(), following.numbered_list_placement
-            )
-            md_file.new_paragraph(" " * indentation + self.comment)
-        elif isinstance(following, Table):
-            indentation = " " * following.numbered_list_placement.indentation
-            md_file.new_paragraph(indentation + self.comment)
-        else:
-            DocumentHierarchicalLevel._write_after_blank_line(md_file, self.comment)
 
 
 # The leaves that a paragraph holds directly, and those that a chapter (of any
@@ -917,55 +599,3 @@ class DocumentHierarchicalRoot:
             return chapter.name
         self._logger.warning(f"chapter with page number {page_number} not found.")
         return None
-
-    def to_markdown(
-        self,
-        filepath: str,
-        page_markers: bool | None = None,
-    ) -> None:
-        """
-        Generate a markdown file representing the document.
-
-        :param page_markers: write the page markers (see PageMarker) of the page
-            breaks of the document (see PageBreak), where the page changes. None
-            leaves the choice to the debug comments (see DebugComments), and to
-            whether the document knows its pages. Meant for the documents
-            extracted from a pdf: the pages of the other ones are not known (and
-            have no page break).
-        """
-        md_file = MdUtils(
-            file_name=filepath, title=self.title, title_header_style="atx"
-        )
-        if page_markers is None:
-            page_markers = DebugComments.enabled() and self.knows_pages
-        DocumentHierarchicalLevel.write_sublevels_to_markdown(
-            md_file, self.get_chapters_with_page_breaks() or [], 2, page_markers
-        )
-        # Appending a "table a content" makes the Markdown to Pdf conversion
-        # fail. This is because (well inquire on that) converting the table of
-        # contents requires converting markdown links (things of the form
-        # "[some name](#some-name-tag)") and resolving them, when they
-        # do not exist in the text:
-        #    md_file.new_table_of_contents(table_title="Contents", depth=2)
-        md_file.create_md_file()
-
-
-class Document(
-    DocumentHierarchicalRoot, DocumentHierarchicalLevel[TopLevelChapter, ChapterLeaf]
-):
-    """A document whose chapters are TopLevelChapters, whatever the depth of the
-    hierarchy of the book (see StructuralInfoBase.level_names)."""
-
-    DOCUMENT_LEVEL_NAME = "Document"
-
-    def __init__(
-        self, title: str, publication_info: "PublicationInfo | None" = None
-    ) -> None:
-        DocumentHierarchicalRoot.__init__(self, title, publication_info)
-        DocumentHierarchicalLevel.__init__(self, self.DOCUMENT_LEVEL_NAME)
-
-    add_chapter = DocumentHierarchicalLevel.add_sublevel
-    get_chapters = DocumentHierarchicalLevel.get_sublevels
-    get_chapters_with_page_breaks = (
-        DocumentHierarchicalLevel.get_sublevels_with_page_breaks
-    )

@@ -14,9 +14,10 @@ from .Model import (
     TopLevelChapter,
     MesoChapter,
     DocumentHierarchicalRoot,
-    Document,
     PublicationInfo,
 )
+from .Document import Document
+from .MarkdownWriter import MarkdownWriter
 from .ConversionSettings import ConversionSettings
 from .NumberedListAnnotator import (
     NumberedListAnnotator,

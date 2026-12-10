@@ -15,7 +15,7 @@ from pdf_to_markdown import (
     Sentence,
     TopLevelChapter,
 )
-from pdf_to_markdown.Model import DocumentHierarchicalLevel
+from pdf_to_markdown import MarkdownWriter
 
 PAGE_IV = PageLayout("iv", 3)
 PAGE_V = PageLayout("v", 4)
@@ -43,8 +43,8 @@ def _lines(leaves, left_out_pages, page_markers=True, diagnostics=None):
         document, left_out_pages
     )
     md_file = MdUtils(file_name="unused")
-    DocumentHierarchicalLevel.write_sublevels_to_markdown(
-        md_file, document.get_chapters_with_page_breaks(), 2, page_markers
+    MarkdownWriter(md_file, page_markers).write_sublevels(
+        document.get_chapters_with_page_breaks(), 2
     )
     return md_file.file_data_text.strip("\n").split("\n")
 

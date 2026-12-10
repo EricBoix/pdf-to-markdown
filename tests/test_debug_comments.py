@@ -1,7 +1,7 @@
 """The html comments of the converter are written only when asked for."""
 
 from pdf_to_markdown import DebugComments, NumberedListAnnotator
-from pdf_to_markdown.Model import DocumentHierarchicalLevel
+from pdf_to_markdown import MarkdownWriter
 
 MD026_GUARD = "<!-- markdownlint-disable-line MD026 -->"
 
@@ -25,12 +25,9 @@ class TestDebugComments:
 class TestEveryCommentFollowsTheSwitch:
     def test_markdownlint_guard(self, monkeypatch):
         monkeypatch.delenv(DebugComments.ENV_VAR, raising=False)
-        assert DocumentHierarchicalLevel.get_header_line("What?!", 2) == "## What?!"
+        assert MarkdownWriter.get_header_line("What?!", 2) == "## What?!"
         monkeypatch.setenv(DebugComments.ENV_VAR, "1")
-        assert (
-            DocumentHierarchicalLevel.get_header_line("Stop.", 2)
-            == "## Stop." + MD026_GUARD
-        )
+        assert MarkdownWriter.get_header_line("Stop.", 2) == "## Stop." + MD026_GUARD
 
     def test_converter_note(self, monkeypatch):
         monkeypatch.delenv(DebugComments.ENV_VAR, raising=False)

@@ -22,6 +22,7 @@ from pdf_to_markdown import (
     ImplicitListPlacement,
     ImplicitListRole,
     ListAnnotationPass,
+    MarkdownWriter,
     PageBreakInserter,
     PageFontRegistry,
     PageLayout,
@@ -624,7 +625,7 @@ def markdown(paragraphs, declarations=(), page_markers=True, maximum_line_length
     PageBreakInserter().insert_page_breaks(document)
     ListAnnotationPass().annotate(document)
     md_file = MdUtils(file_name="unused")
-    chapter.to_markdown(md_file, 2, page_markers=page_markers)
+    MarkdownWriter(md_file, page_markers).write_level(chapter, 2)
     return md_file.file_data_text
 
 
@@ -916,7 +917,7 @@ class TestItemArranger:
         PageBreakInserter().insert_page_breaks(document)
         ListAnnotationPass().annotate(document)
         md_file = MdUtils(file_name="unused")
-        chapter.to_markdown(md_file, 2, page_markers=False)
+        MarkdownWriter(md_file, False).write_level(chapter, 2)
         assert (
             "Intro.\n\n- Ann Smith is a teacher. She writes.\n"
             "- Bob Jones is a doctor. He runs.\n- Cy Brown is a cook.\n\nOutro."

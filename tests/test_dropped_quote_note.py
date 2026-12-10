@@ -13,7 +13,7 @@ from pdf_to_markdown import (
     Sentence,
     TopLevelChapter,
 )
-from pdf_to_markdown.Model import DocumentHierarchicalLevel
+from pdf_to_markdown import MarkdownWriter
 from pdf_to_markdown.typo_rules import BlockquoteRepeatingParagraphIsDropped
 
 NOTE_PREFIX = "<!-- Converter note: redundant quote removed"
@@ -40,8 +40,8 @@ def _markdown_lines(*paragraphs, page_markers=True):
     deduplicator.remove_duplicated_blockquotes(document)
     PageBreakInserter().insert_page_breaks(document, (), deduplicator.notes)
     md_file = MdUtils(file_name="unused")
-    DocumentHierarchicalLevel.write_sublevels_to_markdown(
-        md_file, document.get_chapters_with_page_breaks(), 2, page_markers
+    MarkdownWriter(md_file, page_markers).write_sublevels(
+        document.get_chapters_with_page_breaks(), 2
     )
     return md_file.file_data_text.strip("\n").split("\n")
 

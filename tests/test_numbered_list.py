@@ -7,7 +7,10 @@ only looks like an item is left untouched and a numbering that restarts at
 one while a list is open is a nested list.
 """
 
+from mdutils.mdutils import MdUtils
+
 from pdf_to_markdown import (
+    MarkdownWriter,
     DebugComments,
     NumberedListAnnotator,
     NumberedListPlacement,
@@ -265,5 +268,7 @@ class TestLetteredItems:
         lines = []
         for paragraph, placement in zip(paragraphs, placements):
             paragraph.numbered_list_placement = placement
-            lines.append(paragraph._get_markdown_lines())
+            lines.append(
+                MarkdownWriter(MdUtils(file_name="unused")).paragraph_lines(paragraph)
+            )
         return "\n\n".join(lines)

@@ -10,6 +10,7 @@ from pdf_to_markdown import (
     ConverterError,
     Document,
     ListAnnotationPass,
+    MarkdownWriter,
     PageBreak,
     PageBreakInserter,
     PageLayout,
@@ -19,7 +20,6 @@ from pdf_to_markdown import (
     Table,
     TopLevelChapter,
 )
-from pdf_to_markdown.Model import DocumentHierarchicalLevel
 from pdf_to_markdown.typo_rules import ReadingOrderIsLineOrder
 from pdf_to_markdown.NumberedListAnnotator import (
     NumberedListAnnotator,
@@ -68,8 +68,8 @@ def _lines(chapter, page_markers=True, maximum_line_length=None):
     document = _document(chapter, maximum_line_length)
     ListAnnotationPass().annotate(document)
     md_file = MdUtils(file_name="unused")
-    DocumentHierarchicalLevel.write_sublevels_to_markdown(
-        md_file, document.get_chapters_with_page_breaks(), 2, page_markers
+    MarkdownWriter(md_file, page_markers).write_sublevels(
+        document.get_chapters_with_page_breaks(), 2
     )
     return md_file.file_data_text.strip("\n").split("\n")
 
@@ -331,8 +331,8 @@ class TestMarkersOfTheLevelsAndTheLeaves:
         document = Document("Test")
         document.add_chapter(chapter())
         md_file = MdUtils(file_name="unused")
-        DocumentHierarchicalLevel.write_sublevels_to_markdown(
-            md_file, document.get_chapters_with_page_breaks(), 2, False
+        MarkdownWriter(md_file, False).write_sublevels(
+            document.get_chapters_with_page_breaks(), 2
         )
         assert with_page_breaks == md_file.file_data_text.strip("\n").split("\n")
 

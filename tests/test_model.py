@@ -9,6 +9,7 @@ import pytest
 from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
+    MarkdownWriter,
     Document,
     PageLayout,
     Paragraph,
@@ -119,7 +120,7 @@ class TestParagraphToMarkdown:
         para.add_sublevel(Sentence("Second sentence.", layout))
 
         md = MdUtils(file_name=str(tmp_path / "test"), title="Test")
-        para.to_markdown(md, 2)
+        MarkdownWriter(md).write_sublevels([para], 2)
 
         assert "First sentence." in md.file_data_text
         assert "Second sentence." in md.file_data_text

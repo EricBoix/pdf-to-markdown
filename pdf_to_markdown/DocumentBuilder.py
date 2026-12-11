@@ -15,7 +15,12 @@ from .StructuralInfoBase import StructuralInfoBase
 from .DiagnosticsReporter import DiagnosticsReporter
 from .DocumentBreaker import DocumentBreaker
 from .Errors import ConverterError
-from .LevelBreaker import ContentWithLayout, LevelBreaker, TextWithLayout
+from .LevelBreaker import (
+    ContentWithLayout,
+    LevelBreaker,
+    LevelBreakingContext,
+    TextWithLayout,
+)
 from .TextSanitizer import TextSanitizer
 from .ParagraphMerger import ParagraphMerger
 from .ImplicitListAnnotator import ImplicitListAnnotator
@@ -235,6 +240,18 @@ class DocumentBuilder:
         rules of the structural information."""
         return self.structural_info.rule_register.get("LevelIsOnItsPrintedPage")
 
+    def _level_breaking_context(self) -> LevelBreakingContext:
+        """What every LevelBreaker of this conversion is given."""
+        return LevelBreakingContext(
+            break_level_callback=self.break_level,
+            break_paragraphs_callback=self.break_any_level_chapter_into_paragraphs,
+            level_page_rule=self._level_page_rule(),
+            name_rule=self._name_rule(),
+            diagnostics=self._diagnostics,
+            table_registry=self._table_registry,
+            font_block_marker=self._font_block_marker,
+        )
+
     def break_any_level_chapter_into_paragraphs(
         self, chapter, contents: list[ContentWithLayout] | None = None
     ) -> None:
@@ -244,13 +261,7 @@ class DocumentBuilder:
             level_splitter=self.structural_info.lowest_level_to_paragraph_splitter(),
             sublevel_factory=Paragraph,
             sublevel_kind=Paragraph,
-            break_level_callback=self.break_level,
-            break_paragraphs_callback=self.break_any_level_chapter_into_paragraphs,
-            level_page_rule=self._level_page_rule(),
-            name_rule=self._name_rule(),
-            diagnostics=self._diagnostics,
-            table_registry=self._table_registry,
-            font_block_marker=self._font_block_marker,
+            context=self._level_breaking_context(),
         )
         breaker.break_into_sublevels(contents)
         chapter.renumber_sublevels()
@@ -300,12 +311,7 @@ class DocumentBuilder:
             level_splitter=self.structural_info.level_splitter(chapter.depth),
             sublevel_factory=meso_chapter_factory,
             sublevel_kind=MesoChapter,
-            font_block_marker=self._font_block_marker,
-            break_level_callback=self.break_level,
-            break_paragraphs_callback=self.break_any_level_chapter_into_paragraphs,
-            level_page_rule=self._level_page_rule(),
-            name_rule=self._name_rule(),
-            diagnostics=self._diagnostics,
+            context=self._level_breaking_context(),
             continue_callback=self.continue_chapter,
             # Only the top level chapter is broken with all its pages: the text
             # of any other chapter goes on in the pages that follow

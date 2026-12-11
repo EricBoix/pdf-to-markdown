@@ -9,7 +9,11 @@ from pdf_to_markdown import (
     SinglePatternSplitter,
     TopLevelChapter,
 )
-from pdf_to_markdown.LevelBreaker import LevelBreaker, TextWithLayout
+from pdf_to_markdown.LevelBreaker import (
+    LevelBreaker,
+    LevelBreakingContext,
+    TextWithLayout,
+)
 from pdf_to_markdown.typo_rules import (
     LevelIsOnItsPrintedPage,
     UppercaseNameSplitAcrossLinesIsOneWord,
@@ -30,12 +34,16 @@ def _breaker(level, **options):
         level_splitter=NAME_PATTERN,
         sublevel_factory=_meso_chapter_factory,
         sublevel_kind=MesoChapter,
-        break_level_callback=options.pop("break_level_callback", lambda level: None),
-        break_paragraphs_callback=options.pop(
-            "break_paragraphs_callback", lambda level, contents: None
+        context=LevelBreakingContext(
+            break_level_callback=options.pop(
+                "break_level_callback", lambda level: None
+            ),
+            break_paragraphs_callback=options.pop(
+                "break_paragraphs_callback", lambda level, contents: None
+            ),
+            level_page_rule=LevelIsOnItsPrintedPage(),
+            name_rule=UppercaseNameSplitAcrossLinesIsOneWord(),
         ),
-        level_page_rule=LevelIsOnItsPrintedPage(),
-        name_rule=UppercaseNameSplitAcrossLinesIsOneWord(),
         **options,
     )
 

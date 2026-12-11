@@ -58,6 +58,25 @@ class TextWithLayout:
     name_page_layout: PageLayout | None = None
 
 
+@dataclass(frozen=True)
+class LevelBreakingContext:
+    """What the builder of a document gives to every LevelBreaker that it creates:
+    the callbacks that break the levels and paragraphs it finds, the implicit
+    rules, and the collaborators shared by the whole conversion."""
+
+    break_level_callback: Callable[[DocumentHierarchicalLevel], "TextWithLayout | None"]
+    break_paragraphs_callback: Callable[
+        [DocumentHierarchicalLevel, "list[ContentWithLayout] | None"], None
+    ]
+    # The rules (implicit) come from the rule register of the structural
+    # information of the document
+    level_page_rule: LevelIsOnItsPrintedPage
+    name_rule: UppercaseNameSplitAcrossLinesIsOneWord
+    diagnostics: DiagnosticsReporter | None = None
+    table_registry: TableRegistry | None = None
+    font_block_marker: FontBlockMarker | None = None
+
+
 class LevelBreaker:
     """
     Breaks a DocumentHierarchicalLevel into sublevels using a splitter.
@@ -69,17 +88,7 @@ class LevelBreaker:
         level: DocumentHierarchicalLevel,
         level_splitter: Splitter,
         sublevel_factory: Callable[[PageLayout | None], DocumentHierarchicalLevel],
-        break_level_callback: Callable[
-            [DocumentHierarchicalLevel], "TextWithLayout | None"
-        ],
-        break_paragraphs_callback: Callable[
-            [DocumentHierarchicalLevel, list[ContentWithLayout] | None], None
-        ],
-        level_page_rule: LevelIsOnItsPrintedPage,
-        name_rule: UppercaseNameSplitAcrossLinesIsOneWord,
-        diagnostics: DiagnosticsReporter | None = None,
-        table_registry: TableRegistry | None = None,
-        font_block_marker: FontBlockMarker | None = None,
+        context: "LevelBreakingContext",
         continue_callback: (
             Callable[
                 [DocumentHierarchicalLevel, list[ContentWithLayout]],
@@ -96,16 +105,16 @@ class LevelBreaker:
         self._sublevel_kind = sublevel_kind
         # The rule (implicit) comes from the rule register of the structural
         # information of the document
-        self._level_page_rule = level_page_rule
-        self._name_rule = name_rule
+        self._level_page_rule = context.level_page_rule
+        self._name_rule = context.name_rule
         self.level = level
         self.level_splitter = level_splitter
         self.sublevel_factory = sublevel_factory
-        self.break_level = break_level_callback
-        self.break_paragraphs = break_paragraphs_callback
-        self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
-        self._table_registry = table_registry
-        self._font_block_marker = font_block_marker
+        self.break_level = context.break_level_callback
+        self.break_paragraphs = context.break_paragraphs_callback
+        self._diagnostics = DiagnosticsReporter.default_if_none(context.diagnostics)
+        self._table_registry = context.table_registry
+        self._font_block_marker = context.font_block_marker
         # What breaks the text that goes on in a sublevel that was already
         # broken (None: the text goes to the paragraph breaker), see
         # _handle_unbreakable_text. It may answer a name that ends the text.

@@ -1,5 +1,6 @@
 import json
 import re
+from dataclasses import dataclass
 import nltk
 import pypandoc
 from mdutils.fileutils.fileutils import MarkDownFile
@@ -63,82 +64,111 @@ class MarkdownToDocument:
             pypandoc.convert_file(self._filepath, "json", format="markdown-smart")
         )["blocks"]
 
+        reading = self._Reading(
+            footnotes={
+                "names": self._footnote_reference_order(self._filepath),
+                "seen": {},
+                "definitions": [],
+            }
+        )
+        for block in blocks:
+            self._dispatch_block(reading, block)
+        self._end_of_blocks(reading)
+        return reading.document
+
+    @dataclass
+    class _Reading:
+        """Where the reading of the blocks of pandoc stands: the document built
+        so far, the omit-section state and the footnotes met."""
+
+        footnotes: dict
         document: Document | None = None
         current_chapter: TopLevelChapter[Paragraph] | None = None
-        omit_next_header = False
+        omit_next_header: bool = False
         omitted_level: int | None = None
-        fn_state: dict = {
-            "names": self._footnote_reference_order(self._filepath),
-            "seen": {},
-            "definitions": [],
-        }
 
-        def flush_paragraph(text: str, blockquote: bool = False) -> None:
-            # Split text into sentences, merge stray footnote refs, and
-            # append the result as a Paragraph (or BlockQuoteParagraph).
-            if not text or current_chapter is None:
-                return
-            paragraph = (BlockQuoteParagraph if blockquote else Paragraph)(
-                self._DUMMY_LAYOUT
+    def _flush_paragraph(
+        self,
+        reading: "MarkdownToDocument._Reading",
+        text: str,
+        blockquote: bool = False,
+    ) -> None:
+        # Split text into sentences, merge stray footnote refs, and
+        # append the result as a Paragraph (or BlockQuoteParagraph).
+        if not text or reading.current_chapter is None:
+            return
+        paragraph = (BlockQuoteParagraph if blockquote else Paragraph)(
+            self._DUMMY_LAYOUT
+        )
+        for sent_text in self._merge_footnote_refs(nltk.sent_tokenize(text)):
+            paragraph.add_sublevel(Sentence(sent_text, self._DUMMY_LAYOUT))
+        paragraph.renumber_sublevels()
+        reading.current_chapter.add_sublevel(paragraph)
+
+    def _dispatch_block(
+        self, reading: "MarkdownToDocument._Reading", block: dict
+    ) -> None:
+        # Route one pandoc block to the appropriate handler, maintaining
+        # the omit-section state and building document/current_chapter
+        # incrementally.
+        block_type = block["t"]
+        if (
+            block_type == "RawBlock"
+            and block["c"][0] == "html"
+            and self._OMIT_MARKER in block["c"][1]
+        ):
+            reading.omit_next_header = True
+            return
+        if block_type == "Header":
+            self._read_header(reading, block)
+            return
+        if reading.omitted_level is not None:
+            return
+        if block_type == "Para":
+            self._flush_paragraph(
+                reading, self._extract_text(block["c"], reading.footnotes)
             )
-            for sent_text in self._merge_footnote_refs(nltk.sent_tokenize(text)):
-                paragraph.add_sublevel(Sentence(sent_text, self._DUMMY_LAYOUT))
-            paragraph.renumber_sublevels()
-            current_chapter.add_sublevel(paragraph)
+        elif block_type == "BlockQuote":
+            for inner in block["c"]:
+                if inner["t"] == "Para":
+                    self._flush_paragraph(
+                        reading,
+                        self._extract_text(inner["c"], reading.footnotes),
+                        blockquote=True,
+                    )
 
-        def dispatch_block(block: dict) -> None:
-            # Route one pandoc block to the appropriate handler, maintaining
-            # the omit-section state and building document/current_chapter
-            # incrementally.
-            nonlocal document, current_chapter, omit_next_header, omitted_level
-            t = block["t"]
-            if (
-                t == "RawBlock"
-                and block["c"][0] == "html"
-                and self._OMIT_MARKER in block["c"][1]
-            ):
-                omit_next_header = True
-                return
-            if t == "Header":
-                level, _attrs, inlines = block["c"]
-                if omitted_level is not None and level <= omitted_level:
-                    omitted_level = None
-                if omit_next_header or self._has_omit_marker(inlines):
-                    omitted_level = level
-                    omit_next_header = False
-                    return
-                title = self._extract_text(inlines, fn_state)
-                if level == 1:
-                    document = Document(title)
-                    # The source is a markdown: it has no pages (the layouts
-                    # are dummies), hence no page markers.
-                    document.knows_pages = False
-                elif level == 2:
-                    if current_chapter is not None:
-                        current_chapter.renumber_sublevels()
-                        document.add_chapter(current_chapter)
-                    current_chapter = TopLevelChapter(title)
-                return
-            if omitted_level is not None:
-                return
-            if t == "Para":
-                flush_paragraph(self._extract_text(block["c"], fn_state))
-            elif t == "BlockQuote":
-                for inner in block["c"]:
-                    if inner["t"] == "Para":
-                        flush_paragraph(
-                            self._extract_text(inner["c"], fn_state), blockquote=True
-                        )
+    def _read_header(self, reading: "MarkdownToDocument._Reading", block: dict) -> None:
+        """A header opens the document (level 1) or a chapter (level 2), unless it
+        is omitted, in which case so is all that stands beneath it."""
+        level, _attrs, inlines = block["c"]
+        if reading.omitted_level is not None and level <= reading.omitted_level:
+            reading.omitted_level = None
+        if reading.omit_next_header or self._has_omit_marker(inlines):
+            reading.omitted_level = level
+            reading.omit_next_header = False
+            return
+        title = self._extract_text(inlines, reading.footnotes)
+        if level == 1:
+            reading.document = Document(title)
+            # The source is a markdown: it has no pages (the layouts
+            # are dummies), hence no page markers.
+            reading.document.knows_pages = False
+        elif level == 2:
+            if reading.current_chapter is not None:
+                reading.current_chapter.renumber_sublevels()
+                reading.document.add_chapter(reading.current_chapter)
+            reading.current_chapter = TopLevelChapter(title)
 
-        for block in blocks:
-            dispatch_block(block)
-
+    def _end_of_blocks(self, reading: "MarkdownToDocument._Reading") -> None:
+        """Close the last chapter, add the definitions of the footnotes at its
+        end, number the document and annotate its lists."""
+        current_chapter = reading.current_chapter
         if current_chapter is not None:
             current_chapter.renumber_sublevels()
-            document.add_chapter(current_chapter)
+            reading.document.add_chapter(current_chapter)
 
-        if fn_state["definitions"] and current_chapter is not None:
-            for name, content in fn_state["definitions"]:
+        if reading.footnotes["definitions"] and current_chapter is not None:
+            for name, content in reading.footnotes["definitions"]:
                 paragraph = Paragraph(self._DUMMY_LAYOUT)
                 paragraph.add_sublevel(
                     Sentence(f"[^{name}]: {content}", self._DUMMY_LAYOUT)
@@ -147,11 +177,9 @@ class MarkdownToDocument:
                 current_chapter.add_sublevel(paragraph)
             current_chapter.renumber_sublevels()
 
-        if document is not None:
-            document.renumber_sublevels()
-            ListAnnotationPass().annotate(document)
-
-        return document
+        if reading.document is not None:
+            reading.document.renumber_sublevels()
+            ListAnnotationPass().annotate(reading.document)
 
     @staticmethod
     def _footnote_reference_order(filepath: str) -> list[str]:

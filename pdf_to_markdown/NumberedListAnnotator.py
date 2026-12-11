@@ -1,6 +1,6 @@
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 from .DebugComments import DebugComments
@@ -96,73 +96,130 @@ class NumberedListAnnotator:
         is not changed by it.
         """
         placements = [NumberedListPlacement()] * len(paragraph_texts)
-        # How many lettered items the last item of the open lists holds
-        letters_seen = 0
-        # The number of the last item of each (nested) open list, outermost
-        # list first.
-        open_lists: list[int] = []
+        numbering = self._Numbering()
         for index, text in enumerate(paragraph_texts):
             if text is None:
-                open_lists = []
+                numbering.open_lists = []
                 continue
             if text is self.TABLE_SIBLING:
-                if open_lists:
-                    following_depth = self._depth_of_following_item(
-                        paragraph_texts, index, open_lists
-                    )
-                    if following_depth is None:
-                        open_lists = []
-                    else:
-                        placements[index] = NumberedListPlacement(
-                            NumberedListRole.CONTINUATION,
-                            self._indentation(open_lists, following_depth + 1),
-                        )
-                continue
-            letter_number = self._letter_number(
-                text, bool(lettered_flags and lettered_flags[index]), letters_seen
-            )
-            if open_lists and letter_number:
-                letters_seen = letter_number
-                placements[index] = NumberedListPlacement(
-                    NumberedListRole.ITEM,
-                    self._indentation(open_lists, len(open_lists)),
-                    letter_number,
+                placement = self._place_table(numbering, paragraph_texts, index)
+            else:
+                placement = self._place_paragraph(
+                    numbering,
+                    paragraph_texts,
+                    index,
+                    bool(lettered_flags and lettered_flags[index]),
                 )
-                continue
-            item_number = self._item_number(text)
-            if item_number is not None:
-                letters_seen = 0
-                depth = self._depth_of_item(open_lists, item_number)
-                if depth is None:
-                    self._logger.warning(
-                        f"Numbered item that belongs to no list, original number kept, note added: {text[:60]!r}"
-                    )
-                    open_lists = []
-                    placements[index] = NumberedListPlacement(NumberedListRole.FAILED)
-                    continue
-                if depth == len(open_lists):
-                    open_lists.append(item_number)
-                else:
-                    del open_lists[depth + 1 :]
-                    open_lists[depth] = item_number
-                placements[index] = NumberedListPlacement(
-                    NumberedListRole.ITEM, self._indentation(open_lists, depth)
-                )
-            elif open_lists:
-                following_depth = self._depth_of_following_item(
-                    paragraph_texts, index, open_lists
-                )
-                if following_depth is None:
-                    open_lists = []
-                else:
-                    placements[index] = NumberedListPlacement(
-                        NumberedListRole.CONTINUATION,
-                        self._indentation(open_lists, following_depth + 1)
-                        + self._letters_width(
-                            letters_seen, following_depth, open_lists
-                        ),
-                    )
+            if placement is not None:
+                placements[index] = placement
         return placements
+
+    @dataclass
+    class _Numbering:
+        """Where the numbering stands while the paragraphs of a level are read."""
+
+        # The number of the last item of each (nested) open list, outermost
+        # list first.
+        open_lists: list[int] = field(default_factory=list)
+        # How many lettered items the last item of the open lists holds
+        letters_seen: int = 0
+
+    def _place_table(
+        self,
+        numbering: "NumberedListAnnotator._Numbering",
+        paragraph_texts: list[str | object | None],
+        index: int,
+    ) -> NumberedListPlacement | None:
+        """The placement of a table: a continuation of the list it lies in when
+        the next item of that list follows it, none (and the lists end)
+        otherwise."""
+        if not numbering.open_lists:
+            return None
+        following_depth = self._depth_of_following_item(
+            paragraph_texts, index, numbering.open_lists
+        )
+        if following_depth is None:
+            numbering.open_lists = []
+            return None
+        return NumberedListPlacement(
+            NumberedListRole.CONTINUATION,
+            self._indentation(numbering.open_lists, following_depth + 1),
+        )
+
+    def _place_paragraph(
+        self,
+        numbering: "NumberedListAnnotator._Numbering",
+        paragraph_texts: list[str | object | None],
+        index: int,
+        is_flagged_as_lettered: bool,
+    ) -> NumberedListPlacement | None:
+        """The placement of a paragraph (None when it has no place in a list),
+        the numbering being updated by what the paragraph is."""
+        text = paragraph_texts[index]
+        letter_number = self._letter_number(
+            text, is_flagged_as_lettered, numbering.letters_seen
+        )
+        if numbering.open_lists and letter_number:
+            numbering.letters_seen = letter_number
+            return NumberedListPlacement(
+                NumberedListRole.ITEM,
+                self._indentation(numbering.open_lists, len(numbering.open_lists)),
+                letter_number,
+            )
+        item_number = self._item_number(text)
+        if item_number is not None:
+            numbering.letters_seen = 0
+            return self._place_item(numbering, text, item_number)
+        if numbering.open_lists:
+            return self._place_between_items(numbering, paragraph_texts, index)
+        return None
+
+    def _place_item(
+        self,
+        numbering: "NumberedListAnnotator._Numbering",
+        text: str,
+        item_number: int,
+    ) -> NumberedListPlacement:
+        """The placement of a numbered item: of the list it belongs to, or FAILED
+        when it belongs to none (the lists then end)."""
+        depth = self._depth_of_item(numbering.open_lists, item_number)
+        if depth is None:
+            self._logger.warning(
+                f"Numbered item that belongs to no list, original number kept, note added: {text[:60]!r}"
+            )
+            numbering.open_lists = []
+            return NumberedListPlacement(NumberedListRole.FAILED)
+        if depth == len(numbering.open_lists):
+            numbering.open_lists.append(item_number)
+        else:
+            del numbering.open_lists[depth + 1 :]
+            numbering.open_lists[depth] = item_number
+        return NumberedListPlacement(
+            NumberedListRole.ITEM, self._indentation(numbering.open_lists, depth)
+        )
+
+    def _place_between_items(
+        self,
+        numbering: "NumberedListAnnotator._Numbering",
+        paragraph_texts: list[str | object | None],
+        index: int,
+    ) -> NumberedListPlacement | None:
+        """The placement of a paragraph that is no item and stands in the open
+        lists: a continuation of the item above when the next item follows, none
+        (and the lists end) otherwise."""
+        following_depth = self._depth_of_following_item(
+            paragraph_texts, index, numbering.open_lists
+        )
+        if following_depth is None:
+            numbering.open_lists = []
+            return None
+        return NumberedListPlacement(
+            NumberedListRole.CONTINUATION,
+            self._indentation(numbering.open_lists, following_depth + 1)
+            + self._letters_width(
+                numbering.letters_seen, following_depth, numbering.open_lists
+            ),
+        )
 
     @staticmethod
     def _letters_width(

@@ -13,7 +13,11 @@ from pdf_to_markdown import (
     MesoChapter,
     TopLevelChapter,
 )
-from pdf_to_markdown.LevelBreaker import LevelBreaker, TextWithLayout
+from pdf_to_markdown.LevelBreaker import (
+    LevelBreaker,
+    LevelBreakingContext,
+    TextWithLayout,
+)
 from pdf_to_markdown.typo_rules import (
     LevelIsOnItsPrintedPage,
     UppercaseNameSplitAcrossLinesIsOneWord,
@@ -53,11 +57,13 @@ def test_text_before_the_first_sub_chapter_is_given_to_the_paragraph_breaker():
         level=top_level_chapter,
         level_splitter=SinglePatternSplitter(r"\d+\. [A-Za-z ]+\n", r"[A-Za-z ]+"),
         sublevel_factory=sub_chapter_factory,
-        break_level_callback=lambda level: None,
-        level_page_rule=LevelIsOnItsPrintedPage(),
-        name_rule=UppercaseNameSplitAcrossLinesIsOneWord(),
-        break_paragraphs_callback=lambda level, contents: (
-            broken_paragraph_contents.extend(contents)
+        context=LevelBreakingContext(
+            break_level_callback=lambda level: None,
+            break_paragraphs_callback=lambda level, contents: (
+                broken_paragraph_contents.extend(contents)
+            ),
+            level_page_rule=LevelIsOnItsPrintedPage(),
+            name_rule=UppercaseNameSplitAcrossLinesIsOneWord(),
         ),
     ).break_into_sublevels()
 
@@ -102,10 +108,12 @@ class TestNameEndingAPage:
             level=top_level_chapter,
             level_splitter=SinglePatternSplitter(r"\d+\. [A-Za-z ]+\n", r"[A-Za-z ]+"),
             sublevel_factory=sub_chapter_factory,
-            break_level_callback=break_level,
-            level_page_rule=level_page_rule or LevelIsOnItsPrintedPage(),
-            name_rule=UppercaseNameSplitAcrossLinesIsOneWord(),
-            break_paragraphs_callback=lambda level, contents: None,
+            context=LevelBreakingContext(
+                break_level_callback=break_level,
+                break_paragraphs_callback=lambda level, contents: None,
+                level_page_rule=level_page_rule or LevelIsOnItsPrintedPage(),
+                name_rule=UppercaseNameSplitAcrossLinesIsOneWord(),
+            ),
         ).break_into_sublevels()
         return top_level_chapter, pages_of_the_text_of_the_levels
 
@@ -165,10 +173,12 @@ def test_a_glued_word_that_no_title_has_is_reported(caplog):
         level=top_level_chapter,
         level_splitter=SinglePatternSplitter(r"\d+\. [A-Z\n]+\n\n", r"[A-Z\n]+"),
         sublevel_factory=sub_chapter_factory,
-        break_level_callback=lambda level: None,
-        level_page_rule=LevelIsOnItsPrintedPage(),
-        name_rule=UppercaseNameSplitAcrossLinesIsOneWord(),
-        break_paragraphs_callback=lambda level, contents: None,
+        context=LevelBreakingContext(
+            break_level_callback=lambda level: None,
+            break_paragraphs_callback=lambda level, contents: None,
+            level_page_rule=LevelIsOnItsPrintedPage(),
+            name_rule=UppercaseNameSplitAcrossLinesIsOneWord(),
+        ),
     ).break_into_sublevels()
 
     assert [sub_chapter.name for sub_chapter in top_level_chapter.get_sublevels()] == [

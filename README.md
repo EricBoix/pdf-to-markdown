@@ -5,7 +5,7 @@ A Python package for converting PDF documents to Markdown format.
 ## Installation
 
 ```bash
-pip install git+https://github.com/EricBoix/pdf-to-markdown.git
+uv pip install git+https://github.com/EricBoix/pdf-to-markdown.git
 ```
 
 ### macOS special instructions
@@ -38,13 +38,15 @@ python -c "import importlib.metadata as m; print(m.version('pdf-to-markdown'))"
 ## Package testing
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -e ".[dev]"
-pytest
+uv sync --extra dev
+uv run pytest
 ```
 
 Add `--cov=pdf_to_markdown --cov-report=term-missing` for a coverage report.
+
+## Package testing against the full catalog
+
+Refer to the [validate converters skill](.claude/skills/validate-converters/SKILL.md).
 
 ## Converting a new PDF
 

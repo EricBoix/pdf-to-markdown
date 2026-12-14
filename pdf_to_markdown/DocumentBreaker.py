@@ -13,6 +13,7 @@ from .TypoFixer import TypoFixer
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
 from .typo_rules import (
+    IlluminatedLettering,
     RunningHeaderIsRemovedByPattern,
     KeyPointIsAPullQuote,
 )
@@ -45,6 +46,9 @@ class DocumentBreaker:
             RunningHeaderIsRemovedByPattern.name
         )
         self._key_point_rule = structural_info.rule_if_holds(KeyPointIsAPullQuote.name)
+        self._illumination_rule = structural_info.rule_if_holds(
+            IlluminatedLettering.name
+        )
         # The rule (implicit) comes from the rule register of the structural
         # information
         self._name_rule = structural_info.rule_register.get(
@@ -171,6 +175,31 @@ class DocumentBreaker:
             current_chapter.add_page(new_extracted_page)
         self.table_extractor.check_all_tables_closed()
 
+    def _repair_illumination(
+        self, new_extracted_page: ExtractedPage, page_opens_a_chapter: bool
+    ) -> None:
+        """Put back the letter of the illumination of a page that declares one.
+        A page that declares an illumination while the document does not hold
+        the rule IlluminatedLettering is left as it is, and reported."""
+        page_info = self.structural_info.page_info(new_extracted_page.page_number)
+        if not page_info.illumination:
+            return
+        if self._illumination_rule is None:
+            self._diagnostics.warn(
+                f"IlluminatedLettering: the page "
+                f"{new_extracted_page.page_number + 1} (index "
+                f"{new_extracted_page.page_number}) declares an illumination "
+                f"but the document does not hold the rule: the page is left "
+                f"as it is."
+            )
+            return
+        new_extracted_page.text = self._illumination_rule.repair(
+            new_extracted_page.text,
+            page_info.illumination_delimiter,
+            self.chapter_splitter.separator_regex if page_opens_a_chapter else None,
+            new_extracted_page.page_number,
+        )
+
     def _create_extracted_page(self, page_number: int) -> ExtractedPage:
         ### Create a new extracted page:
         new_extracted_page_layout = PageLayout(
@@ -240,6 +269,8 @@ class DocumentBreaker:
         # Rule KeyPointIsAPullQuote, see docs/rules_configurable.md
         if self._key_point_rule is not None:
             self._write_key_points_as_pull_quotes(new_extracted_page)
+        # Rule IlluminatedLettering, see docs/rules_configurable.md
+        self._repair_illumination(new_extracted_page, page_opens_a_chapter)
         self.structural_info.sanitize_page_text(new_extracted_page)
         typo_fixes = self.structural_info.page_info(
             new_extracted_page.page_number

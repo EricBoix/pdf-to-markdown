@@ -34,6 +34,8 @@ class PageInfo:
     KEY_NO_NEW_CHAPTER = "no_new_chapter"
     KEY_PARAGRAPH_FITS_ON_PAGE = "paragraph_fits_on_page"
     KEY_BLOCKQUOTE_FITS_ON_PAGE = "blockquote_fits_on_page"
+    KEY_ILLUMINATION = "illumination"
+    KEY_ILLUMINATION_DELIMITER = "illumination_delimiter"
 
     TYPE_CHAPTER = "chapter"
 
@@ -47,6 +49,8 @@ class PageInfo:
             KEY_NO_NEW_CHAPTER,
             KEY_PARAGRAPH_FITS_ON_PAGE,
             KEY_BLOCKQUOTE_FITS_ON_PAGE,
+            KEY_ILLUMINATION,
+            KEY_ILLUMINATION_DELIMITER,
         }
     )
 
@@ -63,6 +67,10 @@ class PageInfo:
     no_new_chapter: bool = False
     paragraph_fits_on_page: bool = False
     blockquote_fits_on_page: bool = False
+    # The page opens with an illumination (see the rule IlluminatedLettering) and
+    # the optional delimiter that locates its letter in the text of the page.
+    illumination: bool = False
+    illumination_delimiter: str | None = None
 
     @property
     def is_chapter(self) -> bool:
@@ -98,6 +106,20 @@ class PageInfo:
                 raise ConverterError(
                     f"Chapter page {page_number} missing name in chapter_info."
                 )
+        illumination = declaration.get(cls.KEY_ILLUMINATION, False)
+        illumination_delimiter = declaration.get(cls.KEY_ILLUMINATION_DELIMITER)
+        if illumination_delimiter is not None and not illumination:
+            raise ConverterError(
+                f"Page {page_number} declares an {cls.KEY_ILLUMINATION_DELIMITER} "
+                f"without the key {cls.KEY_ILLUMINATION}."
+            )
+        if illumination_delimiter is not None and (
+            not isinstance(illumination_delimiter, str) or not illumination_delimiter
+        ):
+            raise ConverterError(
+                f"Page {page_number}: the {cls.KEY_ILLUMINATION_DELIMITER} is "
+                f"a non empty string, not {illumination_delimiter!r}."
+            )
         return cls(
             kind=page_type,
             chapter_name=(
@@ -113,6 +135,8 @@ class PageInfo:
             blockquote_fits_on_page=bool(
                 declaration.get(cls.KEY_BLOCKQUOTE_FITS_ON_PAGE, False)
             ),
+            illumination=bool(illumination),
+            illumination_delimiter=illumination_delimiter,
         )
 
     @classmethod

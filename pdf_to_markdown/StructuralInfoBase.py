@@ -22,7 +22,6 @@ class StructuralInfoBase(ABC):
             "type": "chapter",              # "chapter" or "generic"
             "chapter_info": {               # required for "chapter" type
                 "name": "Preamble",
-                "illumination_delimiter": None,
             },
         },
         1: {
@@ -44,6 +43,15 @@ class StructuralInfoBase(ABC):
                                             # previous page with its first row
                                             # on this page, False forbids it
                                             # (absent: decided by heuristic)
+            "illumination": True,           # optional: the page opens with an
+                                            # illumination (a decorated first
+                                            # letter), see the rule
+                                            # IlluminatedLettering
+            "illumination_delimiter": "Wwords",
+                                            # optional, only with the key
+                                            # above: the letter followed by the
+                                            # text after it in the extracted
+                                            # text, that locates the letter
             "no_new_chapter": True,         # optional: the page does not open
                                             # a chapter, whatever its text
                                             # looks like (e.g. a centered

@@ -10,6 +10,7 @@ from .TitleEndingAPageIsSetInATitleFont import (
     TitleEndingAPageIsSetInATitleFont,
 )
 from .LevelIsOnItsPrintedPage import LevelIsOnItsPrintedPage
+from .IlluminatedLettering import IlluminatedLettering
 from .IllustrationRepeatingBodyIsDropped import IllustrationRepeatingBodyIsDropped
 from .KeyPointIsAPullQuote import KeyPointIsAPullQuote
 from .LayoutTextCarriesIndentationAndColumns import (

@@ -125,7 +125,10 @@ class StructuralInfoBase(ABC):
     # book, and the overrides of the pages or ranges of pages (a page number or
     # range(first, after_last) as the key, the fields that change as the value,
     # the others are inherited from the default). A derived class overrides
-    # them, a class attribute is enough.
+    # them, a class attribute is enough. The override of a single page may also
+    # be declared with the other declarations of that page, under the key
+    # "geometry_override" of pages_info (see PageInfo); a page is overridden in
+    # one place only.
     geometry: GeometryDeclaration = GeometryDeclaration()
     geometry_overrides: Mapping[int | range, Mapping[str, object]] = MappingProxyType(
         {}
@@ -197,10 +200,38 @@ class StructuralInfoBase(ABC):
             self.book_rules,
         )
         self._check_rule_declarations()
-        # Checked at once: the geometry declarations do not depend on the pages
-        self._geometry_declarations = GeometryDeclarations(
-            self.geometry, self.geometry_overrides
-        )
+        # Checked at once: the geometry declarations of the book do not depend on
+        # the pages. The pages declare theirs in pages_info, which a derived class
+        # may only be able to answer once built: they are added at the first use.
+        GeometryDeclarations(self.geometry, self.geometry_overrides)
+        self._geometry_declarations_of_the_pages: GeometryDeclarations | None = None
+
+    @property
+    def _geometry_declarations(self) -> GeometryDeclarations:
+        if self._geometry_declarations_of_the_pages is None:
+            self._geometry_declarations_of_the_pages = GeometryDeclarations(
+                self.geometry, self._geometry_overrides_of_the_book_and_its_pages()
+            )
+        return self._geometry_declarations_of_the_pages
+
+    def _geometry_overrides_of_the_book_and_its_pages(
+        self,
+    ) -> dict[int | range, Mapping[str, object]]:
+        """The overrides of the book (geometry_overrides) with those that the
+        pages declare in pages_info; one page, or one range, is overridden in one
+        place only."""
+        overrides = dict(self.geometry_overrides)
+        for page_number in self.pages_info:
+            page_override = self.page_info(page_number).geometry_override
+            if page_override is None:
+                continue
+            if page_number in overrides:
+                raise ConverterError(
+                    f"The geometry of page {page_number} is overridden both in "
+                    f"geometry_overrides and in its own declaration of pages_info."
+                )
+            overrides[page_number] = page_override
+        return overrides
 
     def _check_obsolete_size_declarations(self) -> None:
         for old_name, new_name in self.OBSOLETE_SIZE_DECLARATIONS.items():

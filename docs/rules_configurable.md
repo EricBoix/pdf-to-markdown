@@ -329,7 +329,8 @@ the list is at x = 89 on both, the body at x = 72, the table at x = 83; the list
 is indented by 3 on page 106 and by 1 on page 107).
 
 - **Declaration:** the rule in `valid_rules`, and in the geometry of the pages
-  concerned (`geometry_overrides`, see `GeometryDeclaration`)
+  concerned (`geometry_overrides`, or the key `geometry_override` of the page in
+  `pages_info`, see `GeometryDeclaration`)
   `indentation_origin_in_points` (the margin, 72) and
   `indentation_space_in_points` (the width of the space with which the layout
   text pads, 6: 17.3 points read as 3 spaces). A page without a declared origin

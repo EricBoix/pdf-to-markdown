@@ -370,3 +370,53 @@ class TestStructuralInfoStyles:
     def test_the_structural_information_tells_the_raised_marks_that_it_declares(self):
         assert _Declaring().geometry_declares_raised_marks()
         assert not _NotDeclaring().geometry_declares_raised_marks()
+
+
+class _BookWithPageOverrides(StructuralInfoBase):
+    total_page_number = 5
+    geometry = GeometryDeclaration(baseline_tolerance=3)
+    geometry_overrides = {range(3, 5): {"baseline_tolerance": 5}}
+
+    @property
+    def pages_info(self):
+        return {2: {"geometry_override": {"baseline_tolerance": 4}}}
+
+
+class TestOverrideDeclaredWithThePage:
+    def test_a_page_declares_its_own_override_next_to_those_of_the_book(self):
+        info = _BookWithPageOverrides()
+        assert info.geometry_declaration(1).baseline_tolerance == 3
+        assert info.geometry_declaration(2).baseline_tolerance == 4
+        assert info.geometry_declaration(3).baseline_tolerance == 5
+
+    def test_a_page_overridden_in_both_places_is_refused(self):
+        class _Twice(_BookWithPageOverrides):
+            geometry_overrides = {2: {"baseline_tolerance": 5}}
+
+        with pytest.raises(ConverterError, match="page 2"):
+            _Twice().geometry_declaration(0)
+
+    def test_a_page_override_over_a_range_of_the_book_is_refused(self):
+        class _Overlapping(_BookWithPageOverrides):
+            geometry_overrides = {range(1, 4): {"baseline_tolerance": 5}}
+
+        with pytest.raises(ConverterError, match="same page"):
+            _Overlapping().geometry_declaration(0)
+
+    def test_the_page_override_names_fields_of_the_declaration(self):
+        class _Unknown(_BookWithPageOverrides):
+            @property
+            def pages_info(self):
+                return {2: {"geometry_override": {"tolerance": 4}}}
+
+        with pytest.raises(ConverterError, match="unknown field"):
+            _Unknown().geometry_declaration(0)
+
+    def test_the_page_override_is_a_mapping(self):
+        class _NotAMapping(_BookWithPageOverrides):
+            @property
+            def pages_info(self):
+                return {2: {"geometry_override": 4}}
+
+        with pytest.raises(ConverterError, match="mapping"):
+            _NotAMapping().geometry_declaration(0)

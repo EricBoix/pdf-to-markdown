@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Mapping
 
 from .Errors import ConverterError
 
@@ -36,6 +37,7 @@ class PageInfo:
     KEY_BLOCKQUOTE_FITS_ON_PAGE = "blockquote_fits_on_page"
     KEY_ILLUMINATION = "illumination"
     KEY_ILLUMINATION_DELIMITER = "illumination_delimiter"
+    KEY_GEOMETRY_OVERRIDE = "geometry_override"
 
     TYPE_CHAPTER = "chapter"
 
@@ -51,6 +53,7 @@ class PageInfo:
             KEY_BLOCKQUOTE_FITS_ON_PAGE,
             KEY_ILLUMINATION,
             KEY_ILLUMINATION_DELIMITER,
+            KEY_GEOMETRY_OVERRIDE,
         }
     )
 
@@ -71,6 +74,10 @@ class PageInfo:
     # the optional delimiter that locates its letter in the text of the page.
     illumination: bool = False
     illumination_delimiter: str | None = None
+    # The fields of the geometry declaration of the book that this page changes
+    # (see GeometryDeclaration and StructuralInfoBase.geometry_overrides, the
+    # same declaration for the pages that share it). None when not declared.
+    geometry_override: Mapping[str, object] | None = None
 
     @property
     def is_chapter(self) -> bool:
@@ -120,6 +127,16 @@ class PageInfo:
                 f"Page {page_number}: the {cls.KEY_ILLUMINATION_DELIMITER} is "
                 f"a non empty string, not {illumination_delimiter!r}."
             )
+        geometry_override = declaration.get(cls.KEY_GEOMETRY_OVERRIDE)
+        if geometry_override is not None and (
+            not isinstance(geometry_override, Mapping)
+            or not all(isinstance(name, str) for name in geometry_override)
+        ):
+            raise ConverterError(
+                f"Page {page_number}: the {cls.KEY_GEOMETRY_OVERRIDE} is a mapping "
+                f"from the name of a field of the GeometryDeclaration to its "
+                f"value, not {geometry_override!r}."
+            )
         return cls(
             kind=page_type,
             chapter_name=(
@@ -137,6 +154,7 @@ class PageInfo:
             ),
             illumination=bool(illumination),
             illumination_delimiter=illumination_delimiter,
+            geometry_override=geometry_override,
         )
 
     @classmethod

@@ -7,8 +7,9 @@ class CaptionIsSetInACaptionFont(TypoRule):
     them: a block of lines set entirely in such a font, that is not a box, is a
     caption, never running text.
 
-    The fonts are those the book declares (StructuralInfoBase.caption_fonts, base
-    font names, without the prefix of a font subset). A line that mixes a caption
+    The fonts are those of the style that the book declares
+    (GeometryDeclaration.CAPTION: base font names, without the prefix of a font
+    subset). A line that mixes a caption
     font and another font is left to the running text. A block set in a caption
     font that is a box (see BoxIsATitledBlockInACaptionFont) is not a caption:
     the font alone cannot tell them apart, so a book that holds this rule holds
@@ -18,7 +19,7 @@ class CaptionIsSetInACaptionFont(TypoRule):
     text of the page (CaptionPlaceholder) so that no paragraph ever holds it.
     Trap: a text set in a caption font that cannot be located in the text of the
     page is reported with its page, and so is a rule that holds without any
-    declared font.
+    declared caption style.
     """
 
     def placeholder_for(self, block_lines: list[str]) -> str:

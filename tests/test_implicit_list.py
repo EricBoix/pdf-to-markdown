@@ -15,6 +15,7 @@ from pdf_to_markdown import (
     ImplicitListAnnotator,
     ImplicitListDeclaration,
     ImplicitListEnumeratedDeclaration,
+    GeometryDeclaration,
     ImplicitListFontBasedDeclaration,
     ImplicitListGluedItemsDeclaration,
     ImplicitListItemArranger,
@@ -50,9 +51,7 @@ def markers(page_range=None):
 
 
 def lead_words(page_range=None):
-    return ImplicitListFontBasedDeclaration(
-        "lead words", ("MinionPro-Bold",), page_range
-    )
+    return ImplicitListFontBasedDeclaration("lead words", ("bold",), page_range)
 
 
 def labels(page_range=None, indented_lines=False):
@@ -75,13 +74,24 @@ def plain(text):
     return [("/ABCDEF+MinionPro-Regular", text)]
 
 
+# The styles of the lead words that the declarations of the tests name
+LEAD_WORD_STYLES = GeometryDeclaration(
+    styles={
+        "bold": frozenset({("MinionPro-Bold", None)}),
+        "bold_italic": frozenset({("MinionPro-BoldIt", None)}),
+        "other_bold": frozenset({("Other-Bold", None)}),
+    }
+)
+
+
 def page_geometries_of(pages):
     """The geometry of pages: {page number: [fragments of each text, ...]}."""
     return geometry_registry_of(
         {
             page_number: [fragment for text in texts for fragment in text]
             for page_number, texts in pages.items()
-        }
+        },
+        LEAD_WORD_STYLES,
     )
 
 
@@ -94,11 +104,11 @@ class TestImplicitListDeclaration:
         with pytest.raises(ConverterError, match="^backwards: .*implicit list"):
             ImplicitListMarkerBasedDeclaration("backwards", ["- "], (5, 4))
         with pytest.raises(ConverterError, match="^backwards: .*implicit list"):
-            ImplicitListFontBasedDeclaration("backwards", ["Font"], (5, 4))
+            ImplicitListFontBasedDeclaration("backwards", ["style"], (5, 4))
 
-    def test_a_font_based_declaration_needs_a_font(self):
-        with pytest.raises(ConverterError, match="^no font: .*implicit list"):
-            ImplicitListFontBasedDeclaration("no font", [])
+    def test_a_font_based_declaration_needs_a_style(self):
+        with pytest.raises(ConverterError, match="^no style: .*implicit list"):
+            ImplicitListFontBasedDeclaration("no style", [])
 
     def test_a_marker_based_declaration_needs_valid_markers(self):
         with pytest.raises(ConverterError, match="^no marker: .*implicit list"):
@@ -312,11 +322,11 @@ class TestPageRange:
         assert annotator.starts_an_item("- one", 2)
         assert not annotator.starts_an_item("- one", 5)
 
-    def test_two_font_based_declarations_look_for_their_own_fonts(self):
+    def test_two_font_based_declarations_look_for_their_own_styles(self):
         annotator = ImplicitListAnnotator(
             [
                 lead_words((2, 2)),
-                ImplicitListFontBasedDeclaration("aims", ("Other-Bold",), (4, 4)),
+                ImplicitListFontBasedDeclaration("aims", ("other_bold",), (4, 4)),
             ],
             page_geometries_of(
                 {
@@ -343,8 +353,8 @@ class TestPageRange:
             ImplicitListRole.ITEM,
         ]
         assert [
-            annotator._lead_word_fonts(page_number) for page_number in (2, 3, 4)
-        ] == [("MinionPro-Bold",), (), ("Other-Bold",)]
+            annotator._lead_word_styles(page_number) for page_number in (2, 3, 4)
+        ] == [("bold",), (), ("other_bold",)]
 
 
 class TestOwnMarker:
@@ -458,7 +468,7 @@ class TestLeadWordsListWithoutIndentation:
 
     def diagram(self, page_range=None):
         return ImplicitListFontBasedDeclaration(
-            "diagram", ("MinionPro-BoldIt",), page_range, indented_lines=False
+            "diagram", ("bold_italic",), page_range, indented_lines=False
         )
 
     def test_the_list_goes_from_the_first_to_the_last_lead_word(self):
@@ -993,7 +1003,7 @@ class TestItemArranger:
         chapter.renumber_sublevels()
         declarations = [
             ImplicitListFontBasedDeclaration(
-                "diagram", ("MinionPro-BoldIt",), indented_lines=False
+                "diagram", ("bold_italic",), indented_lines=False
             )
         ]
         ImplicitListItemArranger(

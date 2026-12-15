@@ -61,6 +61,16 @@ class ParagraphMerger:
         self._implicit_lists = ImplicitListAnnotator(
             structural_info.implicit_list_declarations, self._page_geometries
         )
+        for declaration in structural_info.implicit_list_declarations:
+            for style_name in getattr(declaration, "item_start_styles", ()):
+                if not structural_info.geometry_declares_style(style_name):
+                    # ImplicitListFontBasedDeclaration (its trap), see
+                    # docs/implicit_lists.md
+                    self._diagnostics.warn(
+                        f"{declaration.warning_message}: the lead words of the "
+                        f"items are set in the style {style_name!r}, which the "
+                        f"geometry of the book does not declare: no item is found."
+                    )
         # The rules come from the rule register of the structural information
         self._chapter_rule = structural_info.rule_register.get(
             "MergeNeverCrossesAChapterOrSubChapter"

@@ -43,17 +43,22 @@ class GeometryDeclaration:
       the layout text pads the indentation of the body text (6 for 17.3 points
       read as 3 spaces); declared together with an origin.
     - styles: the named styles of the book, each a set of (base font name, size in
-      tenths) pairs; a font of None stands for any font. The geometry layer tags
-      each span with the names of the styles that it matches and gives no meaning
-      to the tag: the rules do (TITLE is read by the rule
+      tenths) pairs; a font of None stands for any font, a size of None for any
+      size (a pair names at least one of the two). The geometry layer tags each
+      span with the names of the styles that it matches and gives no meaning to
+      the tag: the rules do (TITLE is read by the rule
       TitleEndingAPageIsSetInATitleFont, FOOTNOTE_REFERENCE by the rule
-      FootnoteReferenceIsSetInASmallerSize). A style does not change the grouping
-      of the spans into lines.
+      FootnoteReferenceIsSetInASmallerSize, CAPTION by the rules
+      CaptionIsSetInACaptionFont and BoxIsATitledBlockInACaptionFont). The styles
+      that a book gives other names are read by the declarations that name them
+      (the lead words of a list, see ImplicitListFontBasedDeclaration). A style
+      does not change the grouping of the spans into lines.
     """
 
     # The names of the styles that the rules of the package read
     TITLE = "title"
     FOOTNOTE_REFERENCE = "footnote_reference"
+    CAPTION = "caption"
 
     baseline_tolerance: int = 3
     raised_mark_sizes_in_tenths: frozenset[int] = frozenset()
@@ -62,7 +67,7 @@ class GeometryDeclaration:
     first_line_indent_in_points: int = 0
     indentation_origin_in_points: int = 0
     indentation_space_in_points: int = 0
-    styles: Mapping[str, frozenset[tuple[str | None, int]]] = field(
+    styles: Mapping[str, frozenset[tuple[str | None, int | None]]] = field(
         default_factory=dict
     )
 
@@ -149,14 +154,17 @@ class GeometryDeclaration:
                     isinstance(pair, tuple)
                     and len(pair) == 2
                     and (pair[0] is None or isinstance(pair[0], str))
+                    and (pair[0] is not None or pair[1] is not None)
                 ):
                     raise ConverterError(
                         f"GeometryDeclaration: a pair of the style {style_name!r} "
-                        f"is (base font name or None, size in tenths), not {pair!r}."
+                        f"is (base font name or None, size in tenths or None), "
+                        f"naming at least one of the two, not {pair!r}."
                     )
-                cls._check_whole_number(
-                    f"the size of the style {style_name!r}", pair[1], 1
-                )
+                if pair[1] is not None:
+                    cls._check_whole_number(
+                        f"the size of the style {style_name!r}", pair[1], 1
+                    )
 
     def styles_of(self, base_font_name: str, size_in_tenths: int) -> frozenset[str]:
         """The names of the styles that a font and a size match."""
@@ -165,6 +173,7 @@ class GeometryDeclaration:
             for style_name, pairs in self.styles.items()
             if (base_font_name, size_in_tenths) in pairs
             or (None, size_in_tenths) in pairs
+            or (base_font_name, None) in pairs
         )
 
     @classmethod

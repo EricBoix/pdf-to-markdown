@@ -35,25 +35,26 @@ class ImplicitListFontBasedDeclaration(ImplicitListDeclarationBase):
     def __init__(
         self,
         warning_message: str,
-        item_start_fonts: "tuple[str, ...] | list",
+        item_start_styles: "tuple[str, ...] | list",
         page_range: "tuple[int, int] | None" = None,
         indented_lines: bool = True,
     ) -> None:
         """
         :param warning_message: the beginning of the warnings and of the errors
             about this declaration (see ImplicitListDeclarationBase).
-        :param item_start_fonts: the base names of the fonts (without the prefix
-            of a font subset) of the lead words of the items.
+        :param item_start_styles: the names of the styles of the geometry of the
+            book (GeometryDeclaration.styles) in which the lead words of the items
+            are set.
         :param page_range: the pages where the list is searched (see
             ImplicitListDeclarationBase).
         :param indented_lines: whether the lines of the list are all indented in
             the text of the pages (see above).
         """
         ImplicitListDeclarationBase.__init__(self, warning_message, page_range)
-        if not item_start_fonts:
+        if not item_start_styles:
             raise ConverterError(
-                f"{warning_message}: this implicit list declares no font for the "
+                f"{warning_message}: this implicit list declares no style for the "
                 "lead words of its items."
             )
-        self.item_start_fonts = tuple(item_start_fonts)
+        self.item_start_styles = tuple(item_start_styles)
         self.indented_lines = indented_lines

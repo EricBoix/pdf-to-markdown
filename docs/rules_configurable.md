@@ -209,11 +209,11 @@ caption is cut out of the text of its page and is an object of its own: it is
 never merged with a paragraph, never taken for the first or the last paragraph
 of a page, and written as a plain paragraph.
 
-- **Declaration:** the base names of the fonts (without the prefix of a font
-  subset) in the class attribute `caption_fonts` of the structural information,
-  next to the rule in `valid_rules`. A book that holds this rule holds
-  `BoxIsATitledBlockInACaptionFont` too, since the font alone cannot tell a
-  caption from a box.
+- **Declaration:** the style `GeometryDeclaration.CAPTION` of the geometry of the
+  book: the base names of the fonts (without the prefix of a font subset), each
+  with a size or with `None` for any size, next to the rule in `valid_rules`. A
+  book that holds this rule holds `BoxIsATitledBlockInACaptionFont` too, since
+  the font alone cannot tell a caption from a box.
 - **Boundary:** a line that mixes a caption font and another font is not part of
   a block and stays in the running text.
 - **Code:** `typo_rules/CaptionIsSetInACaptionFont.py`; the blocks are found by

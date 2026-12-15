@@ -121,13 +121,20 @@ ImplicitListGluedItemsDeclaration(
 
 A list whose items start with a word set in a font of their own (a bold "Goal:")
 needs no span or enumeration, an `ImplicitListFontBasedDeclaration` gives the
-fonts of the lead words (the base names, without the prefix of a font subset):
+names of the styles of the lead words: styles of the geometry of the book
+(`GeometryDeclaration.styles`, a set of (base font name, size) pairs, the size
+being `None` for any size), which the names tell apart from the other ones:
 
 ```python
 ImplicitListFontBasedDeclaration(
     warning_message="Summaries of the Stages",
-    item_start_fonts=("MinionPro-Bold",),
+    item_start_styles=("lead_word_in_bold",),
     page_range=(33, 39),
+)
+
+# in the geometry of the book
+GeometryDeclaration(
+    styles={"lead_word_in_bold": frozenset({("MinionPro-Bold", None)})}
 )
 ```
 
@@ -153,14 +160,15 @@ wrapped lines) go on with the item above them. What bounds the list depends on
 ```python
 ImplicitListFontBasedDeclaration(
     warning_message="Unification process",
-    item_start_fonts=("MinionPro-BoldIt",),
+    item_start_styles=("lead_word_in_bold_italics",),
     page_range=(293, 296),
     indented_lines=False,
 )
 ```
 
-The lead words are looked for among the fragments of that font on the page, not
-at the place of the paragraph.
+The lead words are looked for among the fragments of that style on the page, not
+at the place of the paragraph. A style that the geometry of the book does not
+declare finds no item: it is reported when the document is built (its trap).
 
 ## Lettered lists nested in a numbered list
 

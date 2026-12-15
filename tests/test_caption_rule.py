@@ -8,6 +8,7 @@ from pdf_to_markdown import (
     FontBlock,
     FontBlockFinder,
     FontBlockMarker,
+    GeometryDeclaration,
     PageGeometryRegistry,
     StructuralInfoBase,
 )
@@ -24,9 +25,30 @@ CAPTION_FONT = "CronosPro-LtCapt"
 BODY_FONT = "MinionPro-Regular"
 
 
+class _Finder:
+    """A FontBlockFinder fed with fragments that tell their font: those set in one
+    of the fonts are in the style of the captions, as the geometry layer tags them."""
+
+    def __init__(self, caption_fonts):
+        self._caption_fonts = frozenset(caption_fonts)
+        self._finder = FontBlockFinder()
+
+    def _in_the_style(self, fragments):
+        return [
+            (FontBlockFinder.base_font_name(font_name) in self._caption_fonts, text)
+            for font_name, text in fragments
+        ]
+
+    def runs(self, fragments):
+        return self._finder.runs(self._in_the_style(fragments))
+
+    def find_blocks(self, page_lines, fragments):
+        return self._finder.find_blocks(page_lines, self._in_the_style(fragments))
+
+
 class TestRuns:
     def test_consecutive_fragments_in_the_fonts_make_one_run(self):
-        finder = FontBlockFinder({CAPTION_FONT, "CronosPro-LtCaptIt"})
+        finder = _Finder({CAPTION_FONT, "CronosPro-LtCaptIt"})
         runs = finder.runs(
             [
                 ("/AAAABC+" + CAPTION_FONT, "Figure 1. "),
@@ -38,7 +60,7 @@ class TestRuns:
         assert runs == ["figure1themonk", "another"]
 
     def test_a_short_word_of_another_font_within_the_text_does_not_end_the_run(self):
-        finder = FontBlockFinder({CAPTION_FONT})
+        finder = _Finder({CAPTION_FONT})
         runs = finder.runs(
             [
                 (CAPTION_FONT, "The story, "),
@@ -62,7 +84,7 @@ class TestRuns:
 
 
 class TestFindBlocks:
-    finder = FontBlockFinder({CAPTION_FONT})
+    finder = _Finder({CAPTION_FONT})
     fragments = [
         (BODY_FONT, "Running text goes on for a while. "),
         (CAPTION_FONT, "Attempting to force your attention to remain stable is "),
@@ -137,7 +159,7 @@ class TestFindBlocks:
 
 class TestARunThatTheLinesDoNotReadAsAWholeIsNoBlock:
     def test_the_words_of_a_title_that_begin_a_caption_are_no_caption(self):
-        blocks, runs_read = FontBlockFinder({CAPTION_FONT}).find_blocks(
+        blocks, runs_read = _Finder({CAPTION_FONT}).find_blocks(
             [
                 "STAGE ONE",
                 "Establishing a Practice",
@@ -220,12 +242,14 @@ class _Declaring(StructuralInfoBase):
     valid_rules = frozenset(
         {"CaptionIsSetInACaptionFont", "BoxIsATitledBlockInACaptionFont"}
     )
-    caption_fonts = frozenset({CAPTION_FONT})
+    geometry = GeometryDeclaration(
+        styles={GeometryDeclaration.CAPTION: frozenset({(CAPTION_FONT, None)})}
+    )
     caption_maximum_lines = 4
 
 
 class _DeclaringNoFont(_Declaring):
-    caption_fonts = frozenset()
+    geometry = GeometryDeclaration()
 
 
 class TestDeclaredByTheDocument:
@@ -243,7 +267,7 @@ class TestDeclaredByTheDocument:
     def test_rules_that_hold_without_font_are_reported(self, caplog):
         caplog.set_level("WARNING", logger="pdf_to_markdown")
         FontBlockMarker(_DeclaringNoFont(), PageGeometryRegistry())
-        assert "declares no caption font" in caplog.text
+        assert "declares no caption style" in caplog.text
 
 
 class TestFontBlockMarker:
@@ -260,7 +284,8 @@ class TestFontBlockMarker:
                     (CAPTION_FONT, "Care for the mind like a skilled gardener."),
                     (BODY_FONT, "More text."),
                 ]
-            }
+            },
+            _Info.geometry,
         )
         return FontBlockMarker(_Info(), page_geometries)
 
@@ -315,7 +340,7 @@ class TestAPullQuoteSetPartlyInACaptionFont:
             "    KEY POINT ONE: THE MIND",
             "    The conscious mind does nothing at all.",
         ]
-        blocks, _ = FontBlockFinder({CAPTION_FONT}).find_blocks(
+        blocks, _ = _Finder({CAPTION_FONT}).find_blocks(
             lines,
             [
                 (BODY_FONT, "KEY POINT ONE: THE MIND"),

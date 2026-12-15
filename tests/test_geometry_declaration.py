@@ -420,3 +420,17 @@ class TestOverrideDeclaredWithThePage:
 
         with pytest.raises(ConverterError, match="mapping"):
             _NotAMapping().geometry_declaration(0)
+
+
+class TestAStyleOfAFontWhateverItsSize:
+    def test_a_font_without_a_size_matches_every_size(self):
+        declaration = GeometryDeclaration(
+            styles={GeometryDeclaration.CAPTION: frozenset({("CronosPro", None)})}
+        )
+        assert declaration.styles_of("CronosPro", 90) == {GeometryDeclaration.CAPTION}
+        assert declaration.styles_of("CronosPro", 120) == {GeometryDeclaration.CAPTION}
+        assert declaration.styles_of("MinionPro", 90) == frozenset()
+
+    def test_a_pair_names_a_font_or_a_size(self):
+        with pytest.raises(ConverterError, match="at least one"):
+            GeometryDeclaration(styles={"nothing": frozenset({(None, None)})})

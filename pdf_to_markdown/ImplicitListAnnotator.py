@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from enum import Enum
 
 from .Errors import ConverterError
-from .FontBlockFinder import FontBlockFinder
 from .ImplicitListDeclarationBase import ImplicitListDeclarationBase
 from .ImplicitListFontBasedDeclaration import ImplicitListFontBasedDeclaration
 from .ImplicitListLetteredDeclaration import ImplicitListLetteredDeclaration
@@ -62,7 +61,7 @@ class ImplicitListSpan:
     first_index: int
     last_index: int
     item_start_texts: tuple[str, ...] = ()
-    item_start_fonts: tuple[str, ...] = ()
+    item_start_styles: tuple[str, ...] = ()
     # The items are glued in paragraphs that are to be cut (see
     # ImplicitListGluedItemsDeclaration, ImplicitListFontBasedDeclaration and
     # ImplicitListItemArranger)
@@ -152,7 +151,7 @@ class ImplicitListAnnotator:
         )
         # The text of the pages without whitespaces, with the offset and the font
         # of each of its fragments (see _page_stream), kept once built
-        self._page_streams: dict[int, tuple[str, list[tuple[int, str]]]] = {}
+        self._page_streams: dict[int, tuple[str, list[tuple[int, frozenset[str]]]]] = {}
 
     def heuristic_annotate(
         self, entries: "list[tuple | None]"
@@ -268,11 +267,11 @@ class ImplicitListAnnotator:
         the items, a paragraph that starts with none goes on."""
         if declaration.items_are_marked:
             return True
-        if declaration.item_start_texts or declaration.item_start_fonts:
+        if declaration.item_start_texts or declaration.item_start_styles:
             return not (
                 text.startswith(tuple(declaration.item_start_texts))
                 or self._starts_with_a_lead_word(
-                    text, page_number, declaration.item_start_fonts
+                    text, page_number, declaration.item_start_styles
                 )
             )
         return text.lstrip()[:1].islower()
@@ -300,20 +299,22 @@ class ImplicitListAnnotator:
         match = self.MARKDOWN_LIST_MARKER.match(text)
         return match.end() if match else 0
 
-    def _lead_word_fonts(self, page_number: int) -> tuple[str, ...]:
-        """The fonts of the lead words that the font based declarations that
+    def _lead_word_styles(self, page_number: int) -> tuple[str, ...]:
+        """The styles of the lead words that the font based declarations that
         look at the page declare."""
         return tuple(
-            font
+            style_name
             for declaration in self._font_based_declarations
             if declaration.covers(page_number)
-            for font in declaration.item_start_fonts
+            for style_name in declaration.item_start_styles
         )
 
-    def _page_stream(self, page_number: int) -> tuple[str, list[tuple[int, str]]]:
+    def _page_stream(
+        self, page_number: int
+    ) -> tuple[str, list[tuple[int, frozenset[str]]]]:
         """The text of the page that the geometry was read for, without
         whitespaces, and for each of its spans (that holds text) the offset where it
-        starts in it and the base name of its font. The spans are read in the order
+        starts in it and the names of the styles that it matches. The spans are read in the order
         of the page: the lines from the top, the spans of a line from the left."""
         if page_number not in self._page_streams:
             parts: list[str] = []
@@ -323,30 +324,28 @@ class ImplicitListAnnotator:
             for span in geometry.spans if geometry is not None else ():
                 compact_fragment = "".join(span.text.split())
                 if compact_fragment:
-                    starts.append(
-                        (offset, FontBlockFinder.base_font_name(span.font_name))
-                    )
+                    starts.append((offset, span.styles))
                 parts.append(compact_fragment)
                 offset += len(compact_fragment)
             self._page_streams[page_number] = ("".join(parts), starts)
         return self._page_streams[page_number]
 
     def _starts_with_a_lead_word(
-        self, text: str, page_number: int, fonts: "tuple[str, ...]"
+        self, text: str, page_number: int, style_names: "tuple[str, ...]"
     ) -> bool:
         """Whether a text (a paragraph, or a sentence of one) starts where its page
-        sets a fragment in one of the fonts: the beginning of the text is the text
+        sets a fragment in one of the styles: the beginning of the text is the text
         of the page from the start of that fragment on. A sentence that merely
         starts with the words of a lead word, further in an item, does not."""
-        if not fonts:
+        if not style_names:
             return False
         stream, starts = self._page_stream(page_number)
         prefix = "".join(text.split())[: self.LEAD_WORD_PREFIX_LENGTH]
         if not prefix:
             return False
         return any(
-            font in fonts and stream.startswith(prefix, offset)
-            for offset, font in starts
+            not styles.isdisjoint(style_names) and stream.startswith(prefix, offset)
+            for offset, styles in starts
         )
 
     def starts_an_item(self, text: str, page_number: int) -> bool:
@@ -359,7 +358,7 @@ class ImplicitListAnnotator:
         goes on with a lowercase letter).
         """
         if self._marker_width(text, page_number) or self._starts_with_a_lead_word(
-            text, page_number, self._lead_word_fonts(page_number)
+            text, page_number, self._lead_word_styles(page_number)
         ):
             return True
         return any(
@@ -405,7 +404,7 @@ class ImplicitListAnnotator:
         item of the list: it starts with the beginning of an item that the list
         declares, or with a lead word."""
         return text.startswith(span.item_start_texts) or self._starts_with_a_lead_word(
-            text, page_number, span.item_start_fonts
+            text, page_number, span.item_start_styles
         )
 
     def _find_lead_word_spans(
@@ -419,13 +418,13 @@ class ImplicitListAnnotator:
                     ImplicitListSpan(
                         first_item,
                         last_item,
-                        item_start_fonts=declaration.item_start_fonts,
+                        item_start_styles=declaration.item_start_styles,
                     )
                     for first_item, last_item in self._find_indented_blocks(
                         entries,
                         declaration,
                         lambda text, page_number: self._starts_with_a_lead_word(
-                            text, page_number, declaration.item_start_fonts
+                            text, page_number, declaration.item_start_styles
                         ),
                     )
                 ]
@@ -464,7 +463,7 @@ class ImplicitListAnnotator:
             if entry is not None
             and declaration.covers(entry[1])
             and self._starts_with_a_lead_word(
-                entry[0], entry[1], declaration.item_start_fonts
+                entry[0], entry[1], declaration.item_start_styles
             )
         ]
         if not lead_word_indexes:
@@ -473,7 +472,7 @@ class ImplicitListAnnotator:
             ImplicitListSpan(
                 lead_word_indexes[0],
                 lead_word_indexes[-1],
-                item_start_fonts=declaration.item_start_fonts,
+                item_start_styles=declaration.item_start_styles,
                 cuts_paragraphs=True,
             )
         ]

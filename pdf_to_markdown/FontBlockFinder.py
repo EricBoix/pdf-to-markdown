@@ -26,12 +26,13 @@ class FontBlock:
 
 class FontBlockFinder:
     """Finds, in the text of a page, the blocks of lines that are set entirely in
-    given fonts (the fonts a book reserves for its captions and its boxes, see the
-    rules CaptionIsSetInACaptionFont and BoxIsATitledBlockInACaptionFont).
+    the style of the captions (the fonts a book reserves for its captions and its
+    boxes, see the rules CaptionIsSetInACaptionFont and
+    BoxIsATitledBlockInACaptionFont, and GeometryDeclaration.CAPTION).
 
     The text of a page comes from the layout extraction of pypdf, which does not
-    tell fonts. The fonts come from a second extraction of the page, as fragments
-    (name of the font, text). A run of consecutive fragments set in the fonts is
+    tell fonts. The fonts come from the geometry of the page, as fragments
+    (whether it is set in the style, text). A run of consecutive fragments set in the style is
     found in the text of the page when consecutive lines read it from its first
     letter to its last: a line that mixes such a font and another one is not part
     of a block, and a run that the lines do not read as a whole is not found (the
@@ -51,9 +52,6 @@ class FontBlockFinder:
     # in italics of a quotation) does not end the run when it is that short.
     MAXIMUM_LETTERS_INSERTED_IN_A_RUN = 3
 
-    def __init__(self, fonts: Iterable[str]) -> None:
-        self.fonts = frozenset(fonts)
-
     @classmethod
     def base_font_name(cls, font_name: str | None) -> str:
         """The name of a font without its leading slash and its subset prefix."""
@@ -63,21 +61,22 @@ class FontBlockFinder:
     def letters_of(cls, text: str) -> str:
         return cls._NOT_A_LETTER.sub("", cls._HTML_COMMENT.sub("", text).lower())
 
-    def runs(self, fragments: Iterable[tuple[str | None, str]]) -> list[str]:
-        """The letters of each run of consecutive fragments set in the fonts.
+    def runs(self, fragments: Iterable[tuple[bool, str]]) -> list[str]:
+        """The letters of each run of consecutive fragments set in the style.
 
-        :param fragments: (name of the font, text) in the order of the page
+        :param fragments: (whether it is set in the style, text) in the order of
+            the page
         """
         runs: list[str] = []
         in_a_run = False
         # What a word of another font (an italic "I", "it") adds, kept until the
         # run is seen to go on after it
         inserted = ""
-        for font_name, text in fragments:
+        for in_the_style, text in fragments:
             if not text.strip():
                 continue
             letters = self.letters_of(text)
-            if self.base_font_name(font_name) in self.fonts:
+            if in_the_style:
                 if in_a_run:
                     runs[-1] += inserted + letters
                 else:
@@ -95,7 +94,7 @@ class FontBlockFinder:
         return runs
 
     def find_blocks(
-        self, page_lines: list[str], fragments: Iterable[tuple[str | None, str]]
+        self, page_lines: list[str], fragments: Iterable[tuple[bool, str]]
     ) -> tuple[dict[int, FontBlock], set[int]]:
         """The blocks of the page, by the index of their first line, and the
         indexes of the runs (see runs) that the lines read.

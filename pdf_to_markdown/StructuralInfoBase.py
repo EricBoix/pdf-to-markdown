@@ -100,10 +100,10 @@ class StructuralInfoBase(ABC):
     # declares.
     diacritic_foldings: dict[str, str] | None = None
 
-    # The base names of the fonts (without the prefix of a font subset) in which
-    # the book sets the captions of its pictures, that the rules
+    # The fonts in which the book sets the captions of its pictures are its style
+    # GeometryDeclaration.CAPTION (see geometry), that the rules
     # CaptionIsSetInACaptionFont and BoxIsATitledBlockInACaptionFont look for.
-    caption_fonts: frozenset[str] = frozenset()
+
     # A block of more lines than that, set in a caption font, is no caption but a
     # box of the page (rule BoxIsATitledBlockInACaptionFont).
     caption_maximum_lines: int = 9
@@ -112,6 +112,7 @@ class StructuralInfoBase(ABC):
     # GeometryDeclaration.styles), by the name that they had: a book that still
     # holds one is refused, since it would silently find nothing.
     OBSOLETE_SIZE_DECLARATIONS: dict[str, str] = {
+        "caption_fonts": "the style GeometryDeclaration.CAPTION",
         "title_fonts": "the style GeometryDeclaration.TITLE",
         "title_fonts_in_tenths": "the style GeometryDeclaration.TITLE",
         "footnote_reference_sizes": "the style GeometryDeclaration.FOOTNOTE_REFERENCE",

@@ -43,7 +43,7 @@ class FontBlockMarker:
         self._title_rule = structural_info.rule_if_holds(
             TitleEndingAPageIsSetInATitleFont.name
         )
-        self._finder = FontBlockFinder(structural_info.caption_fonts)
+        self._finder = FontBlockFinder()
         # For each page, the runs that were read in the text of the page, as the
         # text reaches the splitter in pieces
         self._runs_read: dict[int, set[int]] = {}
@@ -61,13 +61,14 @@ class FontBlockMarker:
             )
         if (
             self._caption_rule is not None or self._box_rule is not None
-        ) and not structural_info.caption_fonts:
+        ) and not structural_info.geometry_declares_style(GeometryDeclaration.CAPTION):
             # Rules CaptionIsSetInACaptionFont and BoxIsATitledBlockInACaptionFont
             # (their trap), see docs/rules_configurable.md
             self._diagnostics.warn(
                 "A rule looking for the blocks set in a caption font holds but the "
-                "structural information declares no caption font (caption_fonts): "
-                "nothing can be recognized."
+                "structural information declares no caption style (the style "
+                f"{GeometryDeclaration.CAPTION!r} of its geometry): nothing can be "
+                "recognized."
             )
 
     @property
@@ -157,13 +158,17 @@ class FontBlockMarker:
         )
         return marked_lines
 
-    def _fragments_of(self, page_number: int) -> list[tuple[str | None, str]]:
-        """The pieces of text of the page with the name of their font, in the order
-        that the page is read (none for a page whose geometry was not read)."""
+    def _fragments_of(self, page_number: int) -> list[tuple[bool, str]]:
+        """The pieces of text of the page, each with whether it is set in the style
+        of the captions, in the order that the page is read (none for a page whose
+        geometry was not read)."""
         geometry = self._page_geometries.get_geometry(page_number)
         if geometry is None:
             return []
-        return [(span.font_name, span.text) for span in geometry.spans]
+        return [
+            (GeometryDeclaration.CAPTION in span.styles, span.text)
+            for span in geometry.spans
+        ]
 
     def _ends_in_a_title(self, lines: list[str], page_number: int) -> bool:
         """Whether the last line of the text is the last text of the page and is

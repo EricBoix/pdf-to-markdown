@@ -19,6 +19,7 @@ from .LayoutTextCarriesIndentationAndColumns import (
 )
 from .IndentedTailStartsParagraph import IndentedTailStartsParagraph
 from .LowercaseTailContinues import LowercaseTailContinues
+from .NonBreakingSpaceIsKept import NonBreakingSpaceIsKept
 from .MergeNeverCrossesAChapterOrSubChapter import (
     MergeNeverCrossesAChapterOrSubChapter,
 )

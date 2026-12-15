@@ -319,6 +319,28 @@ steward of the book, who updates the reference of the conversion.
   geometry of the page is read and aligned with its text.
 - **Trap:** a rule that holds without any declared raised mark size.
 
+## NonBreakingSpaceIsKept
+
+A non-breaking space of the pdf is a space of the text: "I haven't", never
+"Ihaven't". The layout mode of pypdf loses it when the pdf gives the same x to
+the fragments around it (the text position is not advanced between them): each
+fragment then looks like a jump backwards and opens a group of its own, no
+padding is computed between the groups, and the fragment holding only the
+non-breaking space is dropped as blank. The words are glued (page 149 of
+Mastering the Core Teachings of the Buddha: "Ihaven't found").
+
+- **Declaration:** the rule in `valid_rules`. It needs no geometry declaration.
+- **Boundary:** `FragmentReader` keeps the fragments that hold a non-breaking
+  space, and the rule puts a plain space back in the text of a line at each place
+  among its letters that a span holds a non-breaking space at, when the text has
+  no whitespace there, and only on a line whose letters are those of its spans.
+  A non-breaking space at the start or at the end of a line adds nothing. A space
+  that is lost with no non-breaking space in the pdf (the gap between "angels"
+  and a ligature "fl" is only a position) is no part of this rule.
+- **Code:** `typo_rules/NonBreakingSpaceIsKept.py`, of the kind
+  `TypoRuleForGeometry`; action site `TextExtractor.extract_all`, once the
+  geometry of the page is read and aligned with its text.
+
 ## TitleEndingAPageIsSetInATitleFont
 
 A line that ends a page is the title of a level (a sub-chapter, a section...)

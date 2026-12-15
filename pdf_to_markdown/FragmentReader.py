@@ -9,7 +9,8 @@ class FragmentReader:
     """Reads the fragments that the pypdf visitor hands over for a page as spans.
 
     The matrices give the place and the size of a fragment. The reader drops the
-    fragments that no line is made of: those without text, those outside the page
+    fragments that no line is made of: those without text (but for those that
+    hold a non-breaking space, see NonBreakingSpaceIsKept), those outside the page
     (the pages of some producers hold a few at a negative x) and the rotated ones
     (layout mode strips the rotated text too, so the layout lines do not hold
     it). The baseline is rounded to the point and the size is read in tenths of a
@@ -21,6 +22,8 @@ class FragmentReader:
     the same line as a geometry line only when both are folded the same way.
     """
 
+    NON_BREAKING_SPACE = "\xa0"
+
     def __init__(self, fold: Callable[[str], str] | None = None) -> None:
         self._fold = fold
 
@@ -31,7 +34,9 @@ class FragmentReader:
         spans: list[Span] = []
 
         def collect_fragment(text, cm_matrix, tm_matrix, font_dict, font_size):
-            if not text.strip():
+            # A fragment that holds only a non-breaking space is kept: it is the
+            # space that the rule NonBreakingSpaceIsKept puts back in the text
+            if not text.strip() and self.NON_BREAKING_SPACE not in text:
                 return
             product = MatrixProduct.of(tm_matrix, cm_matrix)
             if product.is_rotated or product.e < 0:

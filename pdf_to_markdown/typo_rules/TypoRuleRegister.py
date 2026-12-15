@@ -9,6 +9,7 @@ from .BoxIsATitledBlockInACaptionFont import BoxIsATitledBlockInACaptionFont
 from .CaptionIsSetInACaptionFont import CaptionIsSetInACaptionFont
 from .DiacriticsFoldToBaseLetters import DiacriticsFoldToBaseLetters
 from .FootnoteMarkIsDropped import FootnoteMarkIsDropped
+from .NonBreakingSpaceIsKept import NonBreakingSpaceIsKept
 from .FootnoteReferenceIsSetInASmallerSize import FootnoteReferenceIsSetInASmallerSize
 from .TitleEndingAPageIsSetInATitleFont import (
     TitleEndingAPageIsSetInATitleFont,
@@ -110,6 +111,7 @@ class TypoRuleRegister:
                 RunningHeaderIsRemovedByPattern(),
                 IlluminatedLettering(),
                 FootnoteMarkIsDropped(),
+                NonBreakingSpaceIsKept(),
                 KeyPointIsAPullQuote(),
                 BlockquoteRepeatingParagraphIsDropped(),
                 NumberedItemStartingAPageIsNotAContinuation(),

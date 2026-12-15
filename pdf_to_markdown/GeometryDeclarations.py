@@ -69,6 +69,14 @@ class GeometryDeclarations:
             for declaration in self._every_declaration()
         )
 
+    def declares_indentation_origin(self) -> bool:
+        """Whether the book, or one of its pages, declares where the left margin
+        of the text is."""
+        return any(
+            declaration.indentation_origin_in_points
+            for declaration in self._every_declaration()
+        )
+
     def _every_declaration(self) -> list[GeometryDeclaration]:
         return [self.default] + [declaration for _, declaration in self._overridden]
 

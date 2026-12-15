@@ -31,6 +31,17 @@ class GeometryDeclaration:
       below it the first line of a page must start to be indented, as the first
       line of a paragraph is (the rule IndentedTailStartsParagraph). 0 declares
       none: the rule then knows nothing of the indentation of a page.
+    - indentation_origin_in_points: in points, where the left margin of the text
+      is (72 for a margin of an inch). The layout text counts the indentation of
+      a line from the leftmost text of its page, so that a line at the same x is
+      indented by one space on a page whose leftmost text is a table and by three
+      on a page whose leftmost text is the body. A book that declares an origin
+      for a page, and holds the rule IndentationIsCountedFromTheDeclaredOrigin,
+      has the indentation of that page counted from the origin instead. 0 declares
+      none.
+    - indentation_space_in_points: in points, the width of the space with which
+      the layout text pads the indentation of the body text (6 for 17.3 points
+      read as 3 spaces); declared together with an origin.
     - styles: the named styles of the book, each a set of (base font name, size in
       tenths) pairs; a font of None stands for any font. The geometry layer tags
       each span with the names of the styles that it matches and gives no meaning
@@ -49,6 +60,8 @@ class GeometryDeclaration:
     raised_mark_maximum_offset: int = 0
     initial_sizes_in_tenths: frozenset[int] = frozenset()
     first_line_indent_in_points: int = 0
+    indentation_origin_in_points: int = 0
+    indentation_space_in_points: int = 0
     styles: Mapping[str, frozenset[tuple[str | None, int]]] = field(
         default_factory=dict
     )
@@ -65,6 +78,18 @@ class GeometryDeclaration:
         self._check_whole_number(
             "first_line_indent_in_points", self.first_line_indent_in_points, 0
         )
+        self._check_whole_number(
+            "indentation_origin_in_points", self.indentation_origin_in_points, 0
+        )
+        self._check_whole_number(
+            "indentation_space_in_points", self.indentation_space_in_points, 0
+        )
+        if self.indentation_origin_in_points and not self.indentation_space_in_points:
+            raise ConverterError(
+                "GeometryDeclaration: a book that declares an "
+                "indentation_origin_in_points declares an indentation_space_in_points "
+                "above 0."
+            )
         self._check_styles(self.styles)
         if self.raised_mark_sizes_in_tenths and self.raised_mark_maximum_offset == 0:
             raise ConverterError(

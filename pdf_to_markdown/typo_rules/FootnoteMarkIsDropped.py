@@ -2,6 +2,7 @@ import re
 
 from ..AlignedLine import AlignedLine
 from ..AlignedPage import AlignedPage
+from ..GeometryDeclaration import GeometryDeclaration
 from ..Span import SpanRole
 from .TypoRuleForGeometry import TypoRuleForGeometry
 
@@ -33,7 +34,12 @@ class FootnoteMarkIsDropped(TypoRuleForGeometry):
 
     WHITESPACE = re.compile(r"\s+")
 
-    def apply_to_page(self, page_text: str, aligned_page: AlignedPage) -> str:
+    def apply_to_page(
+        self,
+        page_text: str,
+        aligned_page: AlignedPage,
+        geometry_declaration: GeometryDeclaration,
+    ) -> str:
         lines = page_text.split("\n")
         for aligned_line in aligned_page.lines:
             marks = self._mark_ranges(aligned_line)

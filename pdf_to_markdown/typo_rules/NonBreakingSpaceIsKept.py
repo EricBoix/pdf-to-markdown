@@ -2,6 +2,7 @@ import re
 
 from ..AlignedLine import AlignedLine
 from ..AlignedPage import AlignedPage
+from ..GeometryDeclaration import GeometryDeclaration
 from .TypoRuleForGeometry import TypoRuleForGeometry
 
 
@@ -33,7 +34,12 @@ class NonBreakingSpaceIsKept(TypoRuleForGeometry):
     NON_BREAKING_SPACE = "\xa0"
     WHITESPACE = re.compile(r"\s+")
 
-    def apply_to_page(self, page_text: str, aligned_page: AlignedPage) -> str:
+    def apply_to_page(
+        self,
+        page_text: str,
+        aligned_page: AlignedPage,
+        geometry_declaration: GeometryDeclaration,
+    ) -> str:
         lines = page_text.split("\n")
         for aligned_line in aligned_page.lines:
             gaps = self._gaps(aligned_line)

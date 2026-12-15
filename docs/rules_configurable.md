@@ -318,6 +318,31 @@ steward of the book, who updates the reference of the conversion.
   geometry of the page is read and aligned with its text.
 - **Trap:** a rule that holds without any declared raised mark size.
 
+## IndentationIsCountedFromTheDeclaredOrigin
+
+The indentation of the lines of a page is counted from the left margin that the
+book declares, not from the leftmost text of the page. The layout text counts the
+leading whitespaces of a line from the leftmost text of its page: two lines at the
+same x are indented differently on two pages when the leftmost text of one of them
+is a table that starts further right (The Mind Illuminated, pages 106 and 107:
+the list is at x = 89 on both, the body at x = 72, the table at x = 83; the list
+is indented by 3 on page 106 and by 1 on page 107).
+
+- **Declaration:** the rule in `valid_rules`, and in the geometry of the pages
+  concerned (`geometry_overrides`, see `GeometryDeclaration`)
+  `indentation_origin_in_points` (the margin, 72) and
+  `indentation_space_in_points` (the width of the space with which the layout
+  text pads, 6: 17.3 points read as 3 spaces). A page without a declared origin
+  is left as it is.
+- **Effect:** every line of such a page is padded with the whole number of spaces
+  that the distance between its leftmost text and the origin makes, so that the
+  regular expressions of the book, written against the indentation of the other
+  pages, read it alike. It replaces a `typo_and_fix` that rewrote one space into
+  three on that page.
+- **Code:** `typo_rules/IndentationIsCountedFromTheDeclaredOrigin.py`, of the kind
+  `TypoRuleForGeometry`; action site `TextExtractor.extract_all`.
+- **Trap:** a rule that holds without any declared origin.
+
 ## NonBreakingSpaceIsKept
 
 A non-breaking space of the pdf is a space of the text: "I haven't", never

@@ -9,6 +9,8 @@ from .typo_rules import (
     LayoutTextCarriesIndentationAndColumns,
     DiacriticsFoldToBaseLetters,
     IllustrationRepeatingBodyIsDropped,
+    FootnoteMarkIsDropped,
+    IndentationIsCountedFromTheDeclaredOrigin,
 )
 
 
@@ -63,8 +65,9 @@ class TextExtractor:
         # The rules that rewrite the text of a page from its geometry (see
         # TypoRuleForGeometry)
         self._geometry_rules = structural_info.geometry_rules()
+        held_geometry_rules = {rule.name for rule in self._geometry_rules}
         if (
-            self._geometry_rules
+            FootnoteMarkIsDropped.name in held_geometry_rules
             and not structural_info.geometry_declares_raised_marks()
         ):
             # Rule FootnoteMarkIsDropped (its trap), see docs/rules_configurable.md
@@ -72,6 +75,17 @@ class TextExtractor:
                 "The rule FootnoteMarkIsDropped holds but the structural "
                 "information declares no raised mark size (geometry): nothing is "
                 "dropped."
+            )
+        if (
+            IndentationIsCountedFromTheDeclaredOrigin.name in held_geometry_rules
+            and not structural_info.geometry_declares_indentation_origin()
+        ):
+            # Rule IndentationIsCountedFromTheDeclaredOrigin (its trap), see
+            # docs/rules_configurable.md
+            self._diagnostics.warn(
+                "The rule IndentationIsCountedFromTheDeclaredOrigin holds but the "
+                "structural information declares no indentation origin "
+                "(geometry): nothing is padded."
             )
         # For each page, the number of whitespaces that were removed from the
         # indentation of its first line (see ExtractedPage).
@@ -92,7 +106,11 @@ class TextExtractor:
         if aligned_page is None:
             return page_text
         for rule in self._geometry_rules:
-            page_text = rule.apply_to_page(page_text, aligned_page)
+            page_text = rule.apply_to_page(
+                page_text,
+                aligned_page,
+                self.structural_info.geometry_declaration(page_number),
+            )
         return page_text
 
     def _folded(self, fragment_text: str) -> str:

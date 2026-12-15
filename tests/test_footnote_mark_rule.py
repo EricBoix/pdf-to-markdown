@@ -34,7 +34,7 @@ def _span(text, x_pt, baseline, size=BODY_SIZE):
 def _apply(page_text, spans, declaration=DECLARATION):
     geometry = GeometryBuilder(declaration).build(spans)
     aligned_page = LineAligner().align(page_text, geometry, 0)
-    return FootnoteMarkIsDropped().apply_to_page(page_text, aligned_page)
+    return FootnoteMarkIsDropped().apply_to_page(page_text, aligned_page, declaration)
 
 
 class TestDroppingTheMarks:

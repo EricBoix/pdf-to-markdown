@@ -25,9 +25,10 @@ def _span(text, x_pt, baseline=355, size=BODY_SIZE):
 
 
 def _apply(page_text, spans):
-    geometry = GeometryBuilder(GeometryDeclaration()).build(spans)
+    declaration = GeometryDeclaration()
+    geometry = GeometryBuilder(declaration).build(spans)
     aligned_page = LineAligner().align(page_text, geometry, 0)
-    return NonBreakingSpaceIsKept().apply_to_page(page_text, aligned_page)
+    return NonBreakingSpaceIsKept().apply_to_page(page_text, aligned_page, declaration)
 
 
 class TestKeepingTheSpace:

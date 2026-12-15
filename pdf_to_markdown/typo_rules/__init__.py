@@ -6,6 +6,9 @@ from .BoxIsATitledBlockInACaptionFont import BoxIsATitledBlockInACaptionFont
 from .CaptionIsSetInACaptionFont import CaptionIsSetInACaptionFont
 from .DiacriticsFoldToBaseLetters import DiacriticsFoldToBaseLetters
 from .FootnoteMarkIsDropped import FootnoteMarkIsDropped
+from .IndentationIsCountedFromTheDeclaredOrigin import (
+    IndentationIsCountedFromTheDeclaredOrigin,
+)
 from .FootnoteReferenceIsSetInASmallerSize import FootnoteReferenceIsSetInASmallerSize
 from .TitleEndingAPageIsSetInATitleFont import (
     TitleEndingAPageIsSetInATitleFont,

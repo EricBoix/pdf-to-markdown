@@ -1,6 +1,7 @@
 from abc import abstractmethod
 
 from ..AlignedPage import AlignedPage
+from ..GeometryDeclaration import GeometryDeclaration
 from .TypoRule import TypoRule
 
 
@@ -23,8 +24,14 @@ class TypoRuleForGeometry(TypoRule):
     kind = "geometry"
 
     @abstractmethod
-    def apply_to_page(self, page_text: str, aligned_page: AlignedPage) -> str:
+    def apply_to_page(
+        self,
+        page_text: str,
+        aligned_page: AlignedPage,
+        geometry_declaration: GeometryDeclaration,
+    ) -> str:
         """The text of the page rewritten. The aligned page is that of the text:
         its lines say where each line stands in it (AlignedLine.line_index) and
-        carry the spans of the line. A line without geometry is left as it is."""
+        carry the spans of the line. A line without geometry is left as it is. The
+        geometry declaration is the one that holds for the page."""
         ...

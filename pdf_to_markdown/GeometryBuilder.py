@@ -33,7 +33,7 @@ class GeometryBuilder:
         self.declaration = declaration
 
     def build(self, spans: Iterable[Span]) -> PageGeometry:
-        spans = list(spans)
+        spans = [self._with_styles(span) for span in spans]
         raised_mark_sizes = self.declaration.raised_mark_sizes_in_tenths
         initial_sizes = self.declaration.initial_sizes_in_tenths
         body = [
@@ -67,6 +67,11 @@ class GeometryBuilder:
                 if geometry_line.key
             )
         )
+
+    def _with_styles(self, span: Span) -> Span:
+        """The span tagged with the styles of the book that it matches."""
+        styles = self.declaration.styles_of(span.base_font_name, span.size_in_tenths)
+        return replace(span, styles=styles) if styles else span
 
     def _lines_of_the_body(self, body: list[Span]) -> list[_LineUnderConstruction]:
         lines: list[_LineUnderConstruction] = []

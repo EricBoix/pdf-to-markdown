@@ -6,6 +6,7 @@ from .Model import (
 )
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
+from .GeometryDeclaration import GeometryDeclaration
 from .ImplicitListAnnotator import ImplicitListAnnotator
 from .Model import Sentence
 from .PageBreakSeen import PageBreakSeen
@@ -71,16 +72,18 @@ class ParagraphMerger:
         self._footnote_rule = structural_info.rule_if_holds(
             FootnoteReferenceIsSetInASmallerSize.name
         )
-        if (
-            self._footnote_rule is not None
-            and not self._footnote_rule.footnote_reference_sizes_in_tenths
+        if self._footnote_rule is not None and not (
+            structural_info.geometry_declares_style(
+                GeometryDeclaration.FOOTNOTE_REFERENCE
+            )
         ):
             # Rule FootnoteReferenceIsSetInASmallerSize (its trap), see
             # docs/rules_configurable.md
             self._diagnostics.warn(
                 "The rule FootnoteReferenceIsSetInASmallerSize holds but the "
-                "structural information declares no size (footnote_reference_sizes_in_tenths): "
-                "it finds no footnote reference."
+                "structural information declares no footnote reference style (the "
+                f"style {GeometryDeclaration.FOOTNOTE_REFERENCE!r} of its "
+                "geometry): it finds no footnote reference."
             )
         self._indented_tail_rule = structural_info.rule_if_holds(
             IndentedTailStartsParagraph.name

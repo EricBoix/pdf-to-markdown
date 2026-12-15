@@ -4,6 +4,9 @@ see it."""
 
 from pdf_to_markdown import (
     FontBlockMarker,
+    GeometryBuilder,
+    GeometryDeclaration,
+    Span,
     StructuralInfoBase,
     TitlePlaceholder,
 )
@@ -20,14 +23,17 @@ class _Declaring(StructuralInfoBase):
     pages_info = {}
     total_page_number = 1
     valid_rules = frozenset({RULE_NAME})
-    title_fonts_in_tenths = frozenset({(TITLE_FONT, 166)})
+    geometry = GeometryDeclaration(
+        styles={GeometryDeclaration.TITLE: frozenset({(TITLE_FONT, 166)})}
+    )
 
 
 class _DeclaringNoFont(_Declaring):
-    title_fonts_in_tenths = frozenset()
+    geometry = GeometryDeclaration()
 
 
 def _marker(structural_info_class, last_fragment_font=TITLE_FONT, last_size=166):
+    structural_info = structural_info_class()
     page_geometries = geometry_registry_of(
         {
             5: [
@@ -38,9 +44,10 @@ def _marker(structural_info_class, last_fragment_font=TITLE_FONT, last_size=166)
                     last_size,
                 ),
             ]
-        }
+        },
+        structural_info.geometry,
     )
-    return FontBlockMarker(structural_info_class(), page_geometries)
+    return FontBlockMarker(structural_info, page_geometries)
 
 
 PAGE_TEXT = "Running text.\n\n   A Long Title of a Section"
@@ -48,13 +55,30 @@ MARKED_PAGE_TEXT = "Running text.\n\n<<title:A Long Title of a Section>>"
 
 
 class TestRule:
-    rule = TitleEndingAPageIsSetInATitleFont(frozenset({(TITLE_FONT, 166)}))
+    rule = TitleEndingAPageIsSetInATitleFont()
+    declaration = _Declaring.geometry
+
+    def _span(self, font_name, size_in_tenths):
+        (span,) = (
+            GeometryBuilder(self.declaration)
+            .build([Span("A Title", 56, 700, size_in_tenths, font_name)])
+            .spans
+        )
+        return span
 
     def test_a_font_and_a_size_of_the_titles(self):
-        assert self.rule.is_set_in_a_title_font(TITLE_FONT, 166)
+        assert self.rule.is_set_in_a_title_font(self._span(TITLE_FONT, 166))
+
+    def test_the_subset_prefix_of_the_font_does_not_count(self):
+        assert self.rule.is_set_in_a_title_font(
+            self._span("/AAAAAC+" + TITLE_FONT, 166)
+        )
 
     def test_the_same_font_at_another_size_is_no_title(self):
-        assert not self.rule.is_set_in_a_title_font(TITLE_FONT, 108)
+        assert not self.rule.is_set_in_a_title_font(self._span(TITLE_FONT, 108))
+
+    def test_another_font_at_the_size_of_the_titles_is_no_title(self):
+        assert not self.rule.is_set_in_a_title_font(self._span(BODY_FONT, 166))
 
     def test_the_title_is_replaced_by_its_placeholder(self):
         placeholder = self.rule.placeholder_for("   A Title  ")
@@ -90,7 +114,7 @@ class TestMarker:
     def test_a_rule_that_holds_without_font_is_reported(self, caplog):
         caplog.set_level("WARNING", logger="pdf_to_markdown")
         _marker(_DeclaringNoFont)
-        assert "declares no title font" in caplog.text
+        assert "declares no title style" in caplog.text
 
 
 class TestMarkingTheEndingTitleAlone:

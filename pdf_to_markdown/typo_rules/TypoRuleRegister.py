@@ -75,8 +75,6 @@ class TypoRuleRegister:
         cls,
         diacritic_foldings: Mapping[str, str] | None = None,
         caption_maximum_lines: int = 9,
-        title_fonts_in_tenths: frozenset[tuple[str, int]] = frozenset(),
-        footnote_reference_sizes_in_tenths: frozenset[int] = frozenset(),
         language: str = "english",
         book_rules: Iterable[TypoRule] = (),
     ) -> "TypoRuleRegister":
@@ -87,10 +85,8 @@ class TypoRuleRegister:
         The diacritics that DiacriticsFoldToBaseLetters folds are those a document
         declares (None: the default ones). A block of more lines than
         caption_maximum_lines, set in a caption font, is no caption (see
-        BoxIsATitledBlockInACaptionFont). The title_fonts_in_tenths are those of the
-        rule TitleEndingAPageIsSetInATitleFont, the footnote_reference_sizes_in_tenths
-        those of the rule FootnoteReferenceIsSetInASmallerSize. The sentences are cut by the
-        tokenizer of the language (see SentencesEndWhereTheEnglishTokenizerSaysSo).
+        BoxIsATitledBlockInACaptionFont). The sentences are cut by the tokenizer of the
+        language (see SentencesEndWhereTheEnglishTokenizerSayso).
 
         The book_rules are the rules that a book brings (see
         StructuralInfoBase.book_rules): registered after those of the package, and
@@ -107,10 +103,8 @@ class TypoRuleRegister:
                 SmileyGlyphsFoldToAnEmoticon(),
                 CaptionIsSetInACaptionFont(),
                 BoxIsATitledBlockInACaptionFont(caption_maximum_lines),
-                TitleEndingAPageIsSetInATitleFont(title_fonts_in_tenths),
-                FootnoteReferenceIsSetInASmallerSize(
-                    footnote_reference_sizes_in_tenths
-                ),
+                TitleEndingAPageIsSetInATitleFont(),
+                FootnoteReferenceIsSetInASmallerSize(),
                 LayoutTextCarriesIndentationAndColumns(),
                 IllustrationRepeatingBodyIsDropped(),
                 RunningHeaderIsRemovedByPattern(),

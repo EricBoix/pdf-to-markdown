@@ -1,4 +1,4 @@
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 from typing import Mapping
 
 from .Errors import ConverterError
@@ -27,12 +27,26 @@ class GeometryDeclaration:
       illumination), in tenths of a point: 286 is an initial of 28.6 points.
       An initial is attached to the line whose baseline is within the baseline
       tolerance of its own.
+    - styles: the named styles of the book, each a set of (base font name, size in
+      tenths) pairs; a font of None stands for any font. The geometry layer tags
+      each span with the names of the styles that it matches and gives no meaning
+      to the tag: the rules do (TITLE is read by the rule
+      TitleEndingAPageIsSetInATitleFont, FOOTNOTE_REFERENCE by the rule
+      FootnoteReferenceIsSetInASmallerSize). A style does not change the grouping
+      of the spans into lines.
     """
+
+    # The names of the styles that the rules of the package read
+    TITLE = "title"
+    FOOTNOTE_REFERENCE = "footnote_reference"
 
     baseline_tolerance: int = 3
     raised_mark_sizes_in_tenths: frozenset[int] = frozenset()
     raised_mark_maximum_offset: int = 0
     initial_sizes_in_tenths: frozenset[int] = frozenset()
+    styles: Mapping[str, frozenset[tuple[str | None, int]]] = field(
+        default_factory=dict
+    )
 
     def __post_init__(self) -> None:
         self._check_whole_number("baseline_tolerance", self.baseline_tolerance, 0)
@@ -43,6 +57,7 @@ class GeometryDeclaration:
             "raised_mark_sizes_in_tenths", self.raised_mark_sizes_in_tenths
         )
         self._check_sizes("initial_sizes_in_tenths", self.initial_sizes_in_tenths)
+        self._check_styles(self.styles)
         if self.raised_mark_sizes_in_tenths and self.raised_mark_maximum_offset == 0:
             raise ConverterError(
                 "GeometryDeclaration: a book that declares raised_mark_sizes_in_tenths "
@@ -77,6 +92,47 @@ class GeometryDeclaration:
             )
         for size in sizes:
             cls._check_whole_number(name, size, 1)
+
+    @classmethod
+    def _check_styles(cls, styles: object) -> None:
+        if not isinstance(styles, Mapping):
+            raise ConverterError(
+                f"GeometryDeclaration: styles is a mapping from the name of a style "
+                f"to a frozenset of (font, size in tenths) pairs, not {styles!r}."
+            )
+        for style_name, pairs in styles.items():
+            if not isinstance(style_name, str) or not style_name:
+                raise ConverterError(
+                    f"GeometryDeclaration: the name of a style is a non empty "
+                    f"string, not {style_name!r}."
+                )
+            if not isinstance(pairs, frozenset):
+                raise ConverterError(
+                    f"GeometryDeclaration: the style {style_name!r} is a frozenset "
+                    f"of (font, size in tenths) pairs, not {pairs!r}."
+                )
+            for pair in pairs:
+                if not (
+                    isinstance(pair, tuple)
+                    and len(pair) == 2
+                    and (pair[0] is None or isinstance(pair[0], str))
+                ):
+                    raise ConverterError(
+                        f"GeometryDeclaration: a pair of the style {style_name!r} "
+                        f"is (base font name or None, size in tenths), not {pair!r}."
+                    )
+                cls._check_whole_number(
+                    f"the size of the style {style_name!r}", pair[1], 1
+                )
+
+    def styles_of(self, base_font_name: str, size_in_tenths: int) -> frozenset[str]:
+        """The names of the styles that a font and a size match."""
+        return frozenset(
+            style_name
+            for style_name, pairs in self.styles.items()
+            if (base_font_name, size_in_tenths) in pairs
+            or (None, size_in_tenths) in pairs
+        )
 
     @classmethod
     def field_names(cls) -> frozenset[str]:

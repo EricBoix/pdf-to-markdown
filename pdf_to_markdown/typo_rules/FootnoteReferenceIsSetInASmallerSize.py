@@ -1,6 +1,7 @@
 import re
 from typing import Sequence
 
+from ..GeometryDeclaration import GeometryDeclaration
 from ..Span import Span
 from .TypoRule import TypoRule
 
@@ -16,10 +17,10 @@ class FootnoteReferenceIsSetInASmallerSize(TypoRule):
     characters around the number. The reference stays in the text: the rules are
     asked about the sentence without it.
 
-    The sizes are those the book declares (StructuralInfoBase.
-    footnote_reference_sizes_in_tenths, the effective size of the fragments in
-    tenths of a point, see FragmentSize). The number must
-    be read entirely from one fragment, right after the text that the sentence
+    The sizes are those of the style "footnote_reference" that the book declares in
+    its geometry (GeometryDeclaration.styles: the effective size of the fragments
+    in tenths of a point, see FragmentSize): the geometry layer tags the spans of
+    that style. The number must be read entirely from one fragment, right after the text that the sentence
     ends with (the page may end with a pull quote or a box, so it is not always
     the last fragment of the page). The superscript flag and the colour of a span
     are not available from the text extractor (see docs/rules_possible.md), and a
@@ -29,15 +30,10 @@ class FootnoteReferenceIsSetInASmallerSize(TypoRule):
 
     Action site: ParagraphMerger, which hands the rules the last sentence of a
     page without its reference.
-    Trap: a rule that holds without any declared size.
+    Trap: a rule that holds without any declared footnote reference style.
     """
 
     COMPARED_LETTERS = 20
-
-    def __init__(
-        self, footnote_reference_sizes_in_tenths: frozenset[int] = frozenset()
-    ) -> None:
-        self.footnote_reference_sizes_in_tenths = footnote_reference_sizes_in_tenths
 
     @staticmethod
     def _letters(text: str) -> str:
@@ -65,7 +61,7 @@ class FootnoteReferenceIsSetInASmallerSize(TypoRule):
                 continue
             if (
                 span.text.strip() == reference
-                and span.size_in_tenths in self.footnote_reference_sizes_in_tenths
+                and GeometryDeclaration.FOOTNOTE_REFERENCE in span.styles
                 and previous_text
                 and core.endswith(previous_text[-self.COMPARED_LETTERS :])
             ):

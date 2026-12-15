@@ -221,18 +221,152 @@ class _KeepingAnObsoleteSizeDeclaration(_NotDeclaring):
     title_fonts = frozenset({("MinionPro-It", 23)})
 
 
+class _KeepingTheTitleFontsInTenths(_NotDeclaring):
+    title_fonts_in_tenths = frozenset({("MinionPro-It", 166)})
+
+
 class _KeepingAnObsoleteFootnoteSize(_NotDeclaring):
     footnote_reference_sizes = frozenset({15})
 
 
+class _KeepingTheFootnoteSizesInTenths(_NotDeclaring):
+    footnote_reference_sizes_in_tenths = frozenset({108})
+
+
 class TestObsoleteSizeDeclarations:
-    """The sizes of the title fonts and of the footnote references changed of
-    unit: a book that keeps the old name would silently find nothing."""
+    """The sizes of the title fonts and of the footnote references are declared in
+    the geometry of the book, as styles: a book that keeps an attribute of the
+    kind would silently find nothing."""
 
-    def test_the_old_name_of_the_title_fonts_is_refused(self):
-        with pytest.raises(ConverterError, match="title_fonts_in_tenths"):
-            _KeepingAnObsoleteSizeDeclaration()
+    @pytest.mark.parametrize(
+        "structural_info_class",
+        [_KeepingAnObsoleteSizeDeclaration, _KeepingTheTitleFontsInTenths],
+    )
+    def test_the_title_fonts_are_refused(self, structural_info_class):
+        with pytest.raises(ConverterError, match="GeometryDeclaration.TITLE"):
+            structural_info_class()
 
-    def test_the_old_name_of_the_footnote_sizes_is_refused(self):
-        with pytest.raises(ConverterError, match="footnote_reference_sizes_in_tenths"):
-            _KeepingAnObsoleteFootnoteSize()
+    @pytest.mark.parametrize(
+        "structural_info_class",
+        [_KeepingAnObsoleteFootnoteSize, _KeepingTheFootnoteSizesInTenths],
+    )
+    def test_the_footnote_sizes_are_refused(self, structural_info_class):
+        with pytest.raises(
+            ConverterError, match="GeometryDeclaration.FOOTNOTE_REFERENCE"
+        ):
+            structural_info_class()
+
+
+TITLE_FONT = "MinionPro-It"
+
+
+class TestStyles:
+    def test_a_book_declares_no_style_by_default(self):
+        assert GeometryDeclaration().styles == {}
+
+    def test_a_style_is_a_set_of_font_and_size_pairs(self):
+        declaration = GeometryDeclaration(
+            styles={
+                GeometryDeclaration.TITLE: frozenset({(TITLE_FONT, 166)}),
+                GeometryDeclaration.FOOTNOTE_REFERENCE: frozenset({(None, 108)}),
+            }
+        )
+        assert declaration.styles_of(TITLE_FONT, 166) == {GeometryDeclaration.TITLE}
+
+    def test_a_font_of_none_stands_for_any_font(self):
+        declaration = GeometryDeclaration(
+            styles={GeometryDeclaration.FOOTNOTE_REFERENCE: frozenset({(None, 108)})}
+        )
+        assert declaration.styles_of("AnyFont", 108) == {
+            GeometryDeclaration.FOOTNOTE_REFERENCE
+        }
+        assert declaration.styles_of("AnyFont", 144) == frozenset()
+
+    def test_a_font_and_a_size_may_match_several_styles(self):
+        declaration = GeometryDeclaration(
+            styles={
+                "first": frozenset({(TITLE_FONT, 166)}),
+                "second": frozenset({(None, 166)}),
+            }
+        )
+        assert declaration.styles_of(TITLE_FONT, 166) == {"first", "second"}
+
+    @pytest.mark.parametrize(
+        "styles",
+        [
+            ["title"],
+            {"": frozenset({(TITLE_FONT, 166)})},
+            {3: frozenset({(TITLE_FONT, 166)})},
+            {"title": {(TITLE_FONT, 166)}},
+            {"title": frozenset({TITLE_FONT})},
+            {"title": frozenset({(TITLE_FONT, 166, 1)})},
+            {"title": frozenset({(7, 166)})},
+            {"title": frozenset({(TITLE_FONT, 16.6)})},
+            {"title": frozenset({(TITLE_FONT, 0)})},
+            {"title": frozenset({(TITLE_FONT, True)})},
+        ],
+    )
+    def test_a_wrong_style_is_refused(self, styles):
+        with pytest.raises(ConverterError, match="GeometryDeclaration"):
+            GeometryDeclaration(styles=styles)
+
+    def test_the_styles_of_a_page_override_those_of_the_book(self):
+        declaration = GeometryDeclaration(
+            styles={GeometryDeclaration.TITLE: frozenset({(TITLE_FONT, 166)})}
+        )
+        overridden = declaration.overridden_by(
+            {"styles": {GeometryDeclaration.TITLE: frozenset({(TITLE_FONT, 200)})}}
+        )
+        assert overridden.styles_of(TITLE_FONT, 200) == {GeometryDeclaration.TITLE}
+        assert overridden.styles_of(TITLE_FONT, 166) == frozenset()
+
+    def test_the_book_or_one_of_its_pages_declares_a_style(self):
+        declarations = GeometryDeclarations(
+            GeometryDeclaration(),
+            {
+                range(5, 10): {
+                    "styles": {
+                        GeometryDeclaration.TITLE: frozenset({(TITLE_FONT, 166)})
+                    }
+                }
+            },
+        )
+        assert declarations.declares_style(GeometryDeclaration.TITLE)
+        assert not declarations.declares_style(GeometryDeclaration.FOOTNOTE_REFERENCE)
+
+    def test_a_style_without_pair_is_no_declared_style(self):
+        declarations = GeometryDeclarations(
+            GeometryDeclaration(styles={GeometryDeclaration.TITLE: frozenset()}), {}
+        )
+        assert not declarations.declares_style(GeometryDeclaration.TITLE)
+
+    def test_the_raised_marks_declared_by_the_book_or_by_a_page(self):
+        assert not GeometryDeclarations(
+            GeometryDeclaration(), {}
+        ).declares_raised_marks()
+        assert GeometryDeclarations(MCTB2_DECLARATION, {}).declares_raised_marks()
+        assert GeometryDeclarations(
+            GeometryDeclaration(),
+            {
+                3: {
+                    "raised_mark_sizes_in_tenths": frozenset({58}),
+                    "raised_mark_maximum_offset": 4,
+                }
+            },
+        ).declares_raised_marks()
+
+
+class _DeclaringAStyle(_NotDeclaring):
+    geometry = GeometryDeclaration(
+        styles={GeometryDeclaration.TITLE: frozenset({(TITLE_FONT, 166)})}
+    )
+
+
+class TestStructuralInfoStyles:
+    def test_the_structural_information_tells_the_styles_that_it_declares(self):
+        assert _DeclaringAStyle().geometry_declares_style(GeometryDeclaration.TITLE)
+        assert not _NotDeclaring().geometry_declares_style(GeometryDeclaration.TITLE)
+
+    def test_the_structural_information_tells_the_raised_marks_that_it_declares(self):
+        assert _Declaring().geometry_declares_raised_marks()
+        assert not _NotDeclaring().geometry_declares_raised_marks()

@@ -271,10 +271,12 @@ next page continues it ("years,2" does not end with a comma; "costs 3.5" ends
 with a digit that belongs to the sentence). The reference stays in the text: the
 merge rules are asked about the sentence without it.
 
-- **Declaration:** the rule in `valid_rules`, and the class attribute
-  `footnote_reference_sizes_in_tenths` of the structural information: the set of
-  the sizes of the references of the book, the effective size (scaled by the
-  matrices) in tenths of a point (10.8 points is 108, see `FragmentSize`).
+- **Declaration:** the rule in `valid_rules`, and the style
+  `GeometryDeclaration.FOOTNOTE_REFERENCE` in the geometry of the book
+  (`geometry`, `GeometryDeclaration.styles`): a set of (base font name or `None`
+  for any font, size) pairs, the size being the effective size (scaled by the
+  matrices) in tenths of a point (10.8 points is 108, see `FragmentSize`). The
+  geometry layer tags the spans of the style, the rule reads the tag.
 - **Boundary:** only the last sentence of a page is looked at, and only when it
   ends with digits that the page holds as a fragment of digits alone, in a
   declared size, right after the text of the sentence (a pull quote or a box may
@@ -329,10 +331,12 @@ of the epigraphs, the attributions of the pull quotes and the titles of the
 pictures end pages too and look alike in the layout text; only their font or
 their size differs.
 
-- **Declaration:** the rule in `valid_rules`, and the class attribute
-  `title_fonts_in_tenths` of the structural information: a set of (base name of
-  the font without the prefix of a font subset, size), the size being the
-  effective size in tenths of a point (16.6 points is 166, see `FragmentSize`).
+- **Declaration:** the rule in `valid_rules`, and the style
+  `GeometryDeclaration.TITLE` in the geometry of the book (`geometry`,
+  `GeometryDeclaration.styles`): a set of (base name of the font without the
+  prefix of a font subset, size) pairs, the size being the effective size in
+  tenths of a point (16.6 points is 166, see `FragmentSize`). The geometry layer
+  tags the spans of the style, the rule reads the tag.
 - **Boundary:** only the last text of a page is looked at, and only when the
   last fragment of the page reads, letter for letter, as the last line of the
   text. A title in the middle of a page is left to the pattern of the book.

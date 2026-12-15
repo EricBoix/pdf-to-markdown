@@ -2,6 +2,8 @@ import re
 from dataclasses import dataclass
 from typing import Iterable
 
+from .FontName import FontName
+
 
 @dataclass(frozen=True)
 class FontBlock:
@@ -42,8 +44,6 @@ class FontBlockFinder:
     # A comment that the conversion leaves in the text when debug comments are
     # enabled (e.g. "picture removed") is no text of the page.
     _HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-    # The name of a font subset starts with six capital letters and a plus sign.
-    _SUBSET_PREFIX = re.compile(r"^/?[A-Z]{6}\+")
     # A text set in the fonts shorter than that is not worth a warning when it
     # cannot be located (a label, a lone number).
     MINIMUM_LETTERS_TO_REPORT = 20
@@ -57,7 +57,7 @@ class FontBlockFinder:
     @classmethod
     def base_font_name(cls, font_name: str | None) -> str:
         """The name of a font without its leading slash and its subset prefix."""
-        return cls._SUBSET_PREFIX.sub("", font_name or "")
+        return FontName.base(font_name)
 
     @classmethod
     def letters_of(cls, text: str) -> str:

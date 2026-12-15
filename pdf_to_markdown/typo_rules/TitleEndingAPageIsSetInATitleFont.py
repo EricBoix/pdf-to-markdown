@@ -1,3 +1,5 @@
+from ..GeometryDeclaration import GeometryDeclaration
+from ..Span import Span
 from ..TitlePlaceholder import TitlePlaceholder
 from .TypoRule import TypoRule
 
@@ -15,25 +17,21 @@ class TitleEndingAPageIsSetInATitleFont(TypoRule):
     of the pictures end pages too and look alike in the layout text: only their
     font or their size differs.
 
-    The fonts are those the book declares (StructuralInfoBase.title_fonts_in_tenths:
-    base font name, without the prefix of a font subset, and size in tenths of a
-    point, see FragmentSize). The line must be
-    the last text of the page and be read entirely from the last fragment, which
-    is set in one of the fonts.
+    The fonts are those of the style "title" that the book declares in its
+    geometry (GeometryDeclaration.styles: base font name, without the prefix of a
+    font subset, and size in tenths of a point, see FragmentSize): the geometry
+    layer tags the spans of that style. The line must be the last text of the page
+    and be read entirely from the last span, which is of that style.
 
     Action site: FontBlockMarker.mark_ending_title (called by LevelBreaker before
     the text is split into the levels that a title names), which replaces the
     line by its placeholder (TitlePlaceholder) that the splitter of the level
-    reads. Trap: a rule that holds without any declared title font.
+    reads. Trap: a rule that holds without any declared title style.
     """
 
-    def __init__(
-        self, title_fonts_in_tenths: frozenset[tuple[str, int]] = frozenset()
-    ) -> None:
-        self.title_fonts_in_tenths = title_fonts_in_tenths
-
-    def is_set_in_a_title_font(self, base_font_name: str, size_in_tenths: int) -> bool:
-        return (base_font_name, size_in_tenths) in self.title_fonts_in_tenths
+    @staticmethod
+    def is_set_in_a_title_font(span: Span) -> bool:
+        return GeometryDeclaration.TITLE in span.styles
 
     def placeholder_for(self, title_line: str) -> str:
         """What stands in the text of the page for the title."""

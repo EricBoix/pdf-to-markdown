@@ -67,10 +67,10 @@ discipline.
 - Refused: "a fragment is a superscript when its size is under 0.6 times the
   median size of the page and its baseline is raised by 0.3 times its size".
 - Retained: the book declares the sizes of its references (`58`, the effective
-  size in tenths of a point, as `footnote_reference_sizes_in_tenths` does) and a
-  tolerance of the baseline in whole points. The code compares the size of a
-  fragment, read once in tenths (`FragmentSize`), with the declared sizes, and
-  its baseline, rounded to the point, with the rounded baseline of the line.
+  size in tenths of a point, in the style `footnote_reference` of its geometry)
+  and a tolerance of the baseline in whole points. The code compares the size
+  of a fragment, read once in tenths (`FragmentSize`), with the declared sizes,
+  and its baseline, rounded to the point, with the rounded baseline of the line.
 
 ## Two layers
 

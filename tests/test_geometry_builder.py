@@ -195,3 +195,57 @@ class TestTheSpansThemselves:
             SpanRole.BODY,
             SpanRole.BODY,
         ]
+
+
+class TestStyles:
+    TITLE_FONT = "/ABCDEF+MinionPro-It"
+    DECLARATION = GeometryDeclaration(
+        styles={
+            GeometryDeclaration.TITLE: frozenset({("MinionPro-It", 166)}),
+            GeometryDeclaration.FOOTNOTE_REFERENCE: frozenset({(None, 108)}),
+        }
+    )
+
+    def _tagged(self, span):
+        (tagged,) = GeometryBuilder(self.DECLARATION).build([span]).spans
+        return tagged
+
+    def test_a_span_of_a_declared_font_and_size_is_tagged(self):
+        span = Span("A Title", 56, 700, 166, self.TITLE_FONT)
+        assert self._tagged(span).styles == {GeometryDeclaration.TITLE}
+
+    def test_the_font_is_compared_without_its_subset_prefix(self):
+        span = Span("A Title", 56, 700, 166, "/ZZZZZZ+MinionPro-It")
+        assert self._tagged(span).styles == {GeometryDeclaration.TITLE}
+
+    def test_another_font_or_another_size_is_not_tagged(self):
+        assert self._tagged(Span("x", 56, 700, 166, "Other")).styles == frozenset()
+        assert (
+            self._tagged(Span("x", 56, 700, 144, self.TITLE_FONT)).styles == frozenset()
+        )
+
+    def test_a_style_without_font_is_tagged_whatever_the_font(self):
+        span = Span("12", 56, 700, 108, "Anything")
+        assert self._tagged(span).styles == {GeometryDeclaration.FOOTNOTE_REFERENCE}
+
+    def test_a_style_does_not_change_the_grouping(self):
+        spans = [
+            Span("Title", 56, 700, 166, self.TITLE_FONT),
+            Span("text", 120, 698, 144),
+        ]
+        with_styles = GeometryBuilder(self.DECLARATION).build(spans)
+        without = GeometryBuilder(GeometryDeclaration()).build(spans)
+        assert [line.key for line in with_styles.lines] == [
+            line.key for line in without.lines
+        ]
+
+    def test_the_other_fields_of_the_span_are_kept(self):
+        span = Span("A Title", 56, 700, 166, self.TITLE_FONT)
+        tagged = self._tagged(span)
+        assert (tagged.text, tagged.x_pt, tagged.baseline_in_points) == (
+            "A Title",
+            56,
+            700,
+        )
+        assert tagged.role is SpanRole.BODY
+        assert span.styles == frozenset()

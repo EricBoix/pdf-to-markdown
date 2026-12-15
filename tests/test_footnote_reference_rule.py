@@ -7,6 +7,8 @@ import logging
 from pdf_to_markdown import (
     AlignedPage,
     ExtractedPage,
+    GeometryBuilder,
+    GeometryDeclaration,
     GeometryLine,
     PageGeometry,
     PageGeometryRegistry,
@@ -24,6 +26,10 @@ from .fixtures.fixture_structural_info import DeclaresTheMergeRules
 
 BODY_SIZE = 144
 REFERENCE_SIZE = 108
+# The references of the book are set in a size of their own, in any font
+DECLARATION = GeometryDeclaration(
+    styles={GeometryDeclaration.FOOTNOTE_REFERENCE: frozenset({(None, 108)})}
+)
 
 
 class _StructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
@@ -32,34 +38,33 @@ class _StructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
     valid_rules = DeclaresTheMergeRules.valid_rules | {
         FootnoteReferenceIsSetInASmallerSize.name
     }
-    footnote_reference_sizes_in_tenths = frozenset({108})
+    geometry = DECLARATION
 
     def holds_new_chapter(self, page_number):
         return False
 
 
 class _StructuralInfoDeclaringNoSize(_StructuralInfo):
-    footnote_reference_sizes_in_tenths = frozenset()
+    geometry = GeometryDeclaration()
 
 
 def _spans(*pieces):
     """The spans of a page, one per line from the top of the page, from
-    (text, size in tenths) pieces."""
-    return tuple(
+    (text, size in tenths) pieces, tagged by the geometry layer with the styles
+    of the declaration."""
+    raw_spans = [
         Span(text, 56, 700 - 14 * place, size)
         for place, (text, size) in enumerate(pieces)
-    )
-
-
-def _geometry_of(spans):
-    return PageGeometry(
-        tuple(GeometryLine(span.baseline_in_points, (span,)) for span in spans)
-    )
+    ]
+    return GeometryBuilder(DECLARATION).build(raw_spans).spans
 
 
 def _page_geometries(spans, page_number=1):
+    """A registry whose page holds the (tagged) spans, one per line."""
     page_geometries = PageGeometryRegistry()
-    geometry = _geometry_of(spans)
+    geometry = PageGeometry(
+        tuple(GeometryLine(span.baseline_in_points, (span,)) for span in spans)
+    )
     page_geometries.add(page_number, geometry, AlignedPage(lines=()))
     return page_geometries
 
@@ -93,7 +98,7 @@ def _merge(
 
 
 class TestWithoutTheReference:
-    rule = FootnoteReferenceIsSetInASmallerSize(frozenset({108}))
+    rule = FootnoteReferenceIsSetInASmallerSize()
 
     def test_a_number_in_a_declared_size_is_taken_away(self):
         assert (

@@ -108,25 +108,16 @@ class StructuralInfoBase(ABC):
     # box of the page (rule BoxIsATitledBlockInACaptionFont).
     caption_maximum_lines: int = 9
 
-    # The (base name of the font without the prefix of a font subset, size) in
-    # which the book sets its titles, that the rule
-    # TitleEndingAPageIsSetInATitleFont looks for at the end of a page. The size is
-    # the effective size (scaled by the matrices) in tenths of a point: 16.6 points
-    # is 166 (see FragmentSize).
-    title_fonts_in_tenths: frozenset[tuple[str, int]] = frozenset()
-
-    # The sizes in which the book sets its footnote references, that the rule
-    # FootnoteReferenceIsSetInASmallerSize looks for at the end of a page, in tenths
-    # of a point like title_fonts_in_tenths: 10.8 points is 108.
-    footnote_reference_sizes_in_tenths: frozenset[int] = frozenset()
-
-    # The declarations whose unit changed (they were the size that the visitor
-    # reports, rounded, that is no size when the matrices hold it) and their
-    # new name: a book that still holds the old one is refused, since it would
-    # silently find nothing.
+    # The declarations that moved into the geometry of the book (see
+    # GeometryDeclaration.styles), by the name that they had: a book that still
+    # holds one is refused, since it would silently find nothing.
     OBSOLETE_SIZE_DECLARATIONS: dict[str, str] = {
-        "title_fonts": "title_fonts_in_tenths",
-        "footnote_reference_sizes": "footnote_reference_sizes_in_tenths",
+        "title_fonts": "the style GeometryDeclaration.TITLE",
+        "title_fonts_in_tenths": "the style GeometryDeclaration.TITLE",
+        "footnote_reference_sizes": "the style GeometryDeclaration.FOOTNOTE_REFERENCE",
+        "footnote_reference_sizes_in_tenths": (
+            "the style GeometryDeclaration.FOOTNOTE_REFERENCE"
+        ),
     }
 
     # The whole numbers that the geometry layer compares with (see
@@ -202,8 +193,6 @@ class StructuralInfoBase(ABC):
         self.rule_register = TypoRuleRegister.default(
             self.diacritic_foldings,
             self.caption_maximum_lines,
-            self.title_fonts_in_tenths,
-            self.footnote_reference_sizes_in_tenths,
             self.language,
             self.book_rules,
         )
@@ -218,12 +207,23 @@ class StructuralInfoBase(ABC):
             if hasattr(self, old_name):
                 raise ConverterError(
                     f"{type(self).__name__} declares {old_name}, which is now "
-                    f"{new_name}: the sizes are the effective size in tenths of a "
-                    f"point (a size of 16.6 points is 166), not the size that the "
-                    f"visitor reports rounded."
+                    f"declared in the geometry of the book (geometry, "
+                    f"GeometryDeclaration.styles): {new_name}, as pairs (base font "
+                    f"name or None, effective size in tenths of a point: 16.6 "
+                    f"points is 166)."
                 )
 
     # --- Geometry: what the document declares to the geometry layer
+
+    def geometry_declares_style(self, style_name: str) -> bool:
+        """Whether the geometry of the book, or of one of its pages, declares the
+        style (see GeometryDeclaration.styles)."""
+        return self._geometry_declarations.declares_style(style_name)
+
+    def geometry_declares_raised_marks(self) -> bool:
+        """Whether the geometry of the book, or of one of its pages, declares a
+        size for the raised marks."""
+        return self._geometry_declarations.declares_raised_marks()
 
     def geometry_declaration(self, page_number: int) -> GeometryDeclaration:
         """The geometry declaration that holds for a page: the default of the

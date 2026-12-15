@@ -190,13 +190,22 @@ layout view (the "annotate-only" choice of the plan).
 
 ### 4.3 The numbers a book declares (proposed)
 
-The tolerance of 4.1 is one of four whole numbers that a book would declare, so
+The tolerance of 4.1 is one of four whole numbers that a book declares (and a
+fifth field, `styles`, below), so
 that grouping acts on units that a person checked on the pdf and never on a
 threshold computed from the page (see `design_exact_geometry.md` of
 `pdf-to-markdown`). The names are proposed: the package does not read them yet,
 and `align_measure.py` still uses the fixed tolerance of the stage S0.
 
 ![The four numbers of a geometry declaration](geometry_declaration.svg)
+
+The fifth field, `styles`, names sets of (font, size) pairs: the title of the
+sections, the footnote references. The geometry layer tags each span with the
+names of the styles it matches and gives the tag no meaning, the rules do (the
+rule `TitleEndingAPageIsSetInATitleFont` reads `title`,
+`FootnoteReferenceIsSetInASmallerSize` reads `footnote_reference`). A style does
+not change the grouping, and a book declares its styles in its geometry, never
+as an attribute of its own.
 
 Grouping uses them in two steps. The fragments whose size is neither a raised
 mark size nor an initial size build the lines, with the baseline tolerance.

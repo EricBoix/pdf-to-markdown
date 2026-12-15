@@ -49,6 +49,7 @@ from .TextSanitizer import TextSanitizer
 from .ParagraphMerger import ParagraphMerger
 from .ExtractedPage import ExtractedPage
 from .PageInfo import PageInfo, TypoFix
+from .FontName import FontName
 from .MatrixProduct import MatrixProduct
 from .FragmentSize import FragmentSize
 from .Span import Span, SpanRole

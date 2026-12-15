@@ -65,7 +65,10 @@ class TextExtractor:
         # The rules that rewrite the text of a page from its geometry (see
         # TypoRuleForGeometry)
         self._geometry_rules = structural_info.geometry_rules()
-        if self._geometry_rules and not self._declares_raised_marks():
+        if (
+            self._geometry_rules
+            and not structural_info.geometry_declares_raised_marks()
+        ):
             # Rule FootnoteMarkIsDropped (its trap), see docs/rules_configurable.md
             self._diagnostics.warn(
                 "The rule FootnoteMarkIsDropped holds but the structural "
@@ -87,14 +90,6 @@ class TextExtractor:
             if line.strip():
                 return len(line) - len(line.lstrip(" "))
         return 0
-
-    def _declares_raised_marks(self) -> bool:
-        """Whether the geometry of the book, or of one of its pages, declares a
-        size for the raised marks."""
-        return bool(self.structural_info.geometry.raised_mark_sizes_in_tenths) or any(
-            "raised_mark_sizes_in_tenths" in changed_fields
-            for changed_fields in self.structural_info.geometry_overrides.values()
-        )
 
     def _apply_geometry_rules(self, page_number: int, page_text: str) -> str:
         """The text of the page rewritten by the rules that hold, from the

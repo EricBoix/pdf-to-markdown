@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from enum import Enum
 
+from .FontName import FontName
+
 
 class SpanRole(Enum):
     """What the geometry layer made of a span, from the sizes that the book
@@ -23,6 +25,10 @@ class Span:
     - baseline_in_points: the y of its baseline in points from the bottom of the
       page, rounded to the point (see FragmentReader).
     - size_in_tenths: the effective size in tenths of a point (see FragmentSize).
+    - styles: the names of the styles that the book declares and that the span
+      matches (GeometryDeclaration.styles: a (font, size) pair), set by the
+      GeometryBuilder. A style says nothing of what the span is: a rule gives it a
+      meaning.
     """
 
     text: str
@@ -31,3 +37,8 @@ class Span:
     size_in_tenths: int
     font_name: str | None = None
     role: SpanRole = SpanRole.BODY
+    styles: frozenset[str] = frozenset()
+
+    @property
+    def base_font_name(self) -> str:
+        return FontName.base(self.font_name)

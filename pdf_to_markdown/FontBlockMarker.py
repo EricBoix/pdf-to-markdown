@@ -1,4 +1,5 @@
 from .DiagnosticsReporter import DiagnosticsReporter
+from .GeometryDeclaration import GeometryDeclaration
 from .FontBlockFinder import FontBlock, FontBlockFinder
 from .PageGeometryRegistry import PageGeometryRegistry
 from .StructuralInfoBase import StructuralInfoBase
@@ -46,13 +47,17 @@ class FontBlockMarker:
         # For each page, the runs that were read in the text of the page, as the
         # text reaches the splitter in pieces
         self._runs_read: dict[int, set[int]] = {}
-        if self._title_rule is not None and not self._title_rule.title_fonts_in_tenths:
+        if (
+            self._title_rule is not None
+            and not structural_info.geometry_declares_style(GeometryDeclaration.TITLE)
+        ):
             # Rule TitleEndingAPageIsSetInATitleFont (its trap), see
             # docs/rules_configurable.md
             self._diagnostics.warn(
                 "The rule TitleEndingAPageIsSetInATitleFont holds but the "
-                "structural information declares no title font (title_fonts_in_tenths): "
-                "nothing can be recognized."
+                "structural information declares no title style (the style "
+                f"{GeometryDeclaration.TITLE!r} of its geometry): nothing can be "
+                "recognized."
             )
         if (
             self._caption_rule is not None or self._box_rule is not None
@@ -174,10 +179,7 @@ class FontBlockMarker:
             if not span_letters:
                 continue
             return span_letters == last_line_letters and (
-                self._title_rule.is_set_in_a_title_font(
-                    FontBlockFinder.base_font_name(span.font_name),
-                    span.size_in_tenths,
-                )
+                self._title_rule.is_set_in_a_title_font(span)
             )
         return False
 

@@ -46,6 +46,24 @@ class GeometryDeclarations:
             f"numbers (step 1, not empty), not {key!r}."
         )
 
+    def declares_style(self, style_name: str) -> bool:
+        """Whether the book, or one of its pages, declares the style."""
+        return any(
+            style_name in declaration.styles and declaration.styles[style_name]
+            for declaration in self._every_declaration()
+        )
+
+    def declares_raised_marks(self) -> bool:
+        """Whether the book, or one of its pages, declares a size for the raised
+        marks."""
+        return any(
+            declaration.raised_mark_sizes_in_tenths
+            for declaration in self._every_declaration()
+        )
+
+    def _every_declaration(self) -> list[GeometryDeclaration]:
+        return [self.default] + [declaration for _, declaration in self._overridden]
+
     def for_page(self, page_number: int) -> GeometryDeclaration:
         for pages, declaration in self._overridden:
             if page_number in pages:

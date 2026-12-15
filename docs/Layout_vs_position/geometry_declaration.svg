@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 560" width="940" height="560" font-family="Helvetica, Arial, sans-serif">
+  <title>The four numbers of a geometry declaration</title>
+  <desc>An excerpt of a page, drawn at 5 pixels per point. Two lines of text, each with its baseline in dark grey and two blue lines, one above and one below, that are the baseline tolerance. A small raised mark after the first line, with a green line for its size, sits above the baseline, under a red dashed limit, which is the maximum offset of a raised mark. A large initial (drop cap), with a purple line for its size, spans both lines and is attached to the second one. Below, the four declared numbers.</desc>
+  <rect width="940" height="560" fill="#ffffff"/>
+
+  <text x="470" y="26" font-size="16" font-weight="bold" text-anchor="middle" fill="#222222">The four numbers of a geometry declaration</text>
+  <text x="470" y="44" font-size="12" text-anchor="middle" fill="#666666">An excerpt of a page, 5 pixels per point. Every number is a whole number of points, or a rounded size.</text>
+
+  <!-- the excerpt of the page -->
+  <rect x="40" y="70" width="860" height="200" fill="#fafafa" stroke="#cccccc"/>
+
+  <!-- tolerance lines: 3 pt = 15 px above and below the baseline of each line -->
+  <line x1="170" y1="145" x2="660" y2="145" stroke="#2b6cd9" stroke-width="1.5"/>
+  <line x1="170" y1="175" x2="660" y2="175" stroke="#2b6cd9" stroke-width="1.5"/>
+  <line x1="170" y1="210" x2="660" y2="210" stroke="#2b6cd9" stroke-width="1.5"/>
+  <line x1="170" y1="240" x2="660" y2="240" stroke="#2b6cd9" stroke-width="1.5"/>
+
+  <!-- baselines -->
+  <line x1="170" y1="160" x2="660" y2="160" stroke="#333333" stroke-width="1.5"/>
+  <line x1="170" y1="225" x2="660" y2="225" stroke="#333333" stroke-width="1.5"/>
+  <text x="572" y="221" font-size="11" fill="#333333">baseline</text>
+
+  <!-- the initial, a drop cap that spans the two lines -->
+  <text x="60" y="225" font-size="145" fill="#8e44ad" font-family="Georgia, serif">T</text>
+
+  <!-- the two lines of body text (the first one misses its initial) -->
+  <text x="180" y="160" font-size="50" fill="#222222">here is a note</text>
+  <text x="180" y="225" font-size="50" fill="#222222">of the page</text>
+
+  <!-- the raised mark, 3.3 pt above the baseline of line 1 -->
+  <text x="485" y="143.5" font-size="30" fill="#222222">3</text>
+  <line x1="536" y1="160" x2="536" y2="143.5" stroke="#2e8b57" stroke-width="1.5"/>
+  <line x1="532" y1="143.5" x2="540" y2="143.5" stroke="#2e8b57" stroke-width="1.5"/>
+  <text x="544" y="156" font-size="11" fill="#2e8b57">3.3 pt</text>
+
+  <!-- the limit of the offset of a raised mark: 4 pt = 20 px above the baseline -->
+  <line x1="560" y1="140" x2="680" y2="140" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="6 4"/>
+
+  <!-- the size of the initial: 29 pt = 145 px above its own baseline -->
+  <line x1="52" y1="80" x2="52" y2="225" stroke="#8e44ad" stroke-width="1.5"/>
+  <line x1="48" y1="80" x2="56" y2="80" stroke="#8e44ad" stroke-width="1.5"/>
+  <line x1="48" y1="225" x2="56" y2="225" stroke="#8e44ad" stroke-width="1.5"/>
+
+  <!-- the baseline of the initial is the baseline of line 2 -->
+  <line x1="60" y1="225" x2="170" y2="225" stroke="#8e44ad" stroke-width="1.5" stroke-dasharray="3 3"/>
+
+  <!-- callouts -->
+  <circle cx="690" cy="160" r="11" fill="#2b6cd9"/>
+  <text x="690" y="164.5" font-size="13" font-weight="bold" text-anchor="middle" fill="#ffffff">1</text>
+  <text x="706" y="164" font-size="12" fill="#2b6cd9">the two lines: 3 pt above and below</text>
+
+  <!-- the size of the raised mark: 6 pt = 30 px, above its own baseline -->
+  <line x1="512" y1="113.5" x2="512" y2="143.5" stroke="#2e8b57" stroke-width="1.5"/>
+  <line x1="508" y1="113.5" x2="516" y2="113.5" stroke="#2e8b57" stroke-width="1.5"/>
+  <line x1="508" y1="143.5" x2="516" y2="143.5" stroke="#2e8b57" stroke-width="1.5"/>
+  <circle cx="530" cy="88" r="11" fill="#2e8b57"/>
+  <text x="530" y="92.5" font-size="13" font-weight="bold" text-anchor="middle" fill="#ffffff">2</text>
+  <text x="546" y="92" font-size="12" fill="#2e8b57">size 6: the printed mark (here the digit 3), a raised mark</text>
+  <line x1="524" y1="97" x2="496" y2="120" stroke="#2e8b57" stroke-width="1"/>
+
+  <circle cx="700" cy="128" r="11" fill="#c0392b"/>
+  <text x="700" y="132.5" font-size="13" font-weight="bold" text-anchor="middle" fill="#ffffff">3</text>
+  <text x="716" y="132" font-size="12" fill="#c0392b">limit: 4 pt above the baseline</text>
+
+  <circle cx="110" cy="92" r="11" fill="#8e44ad"/>
+  <text x="110" y="96.5" font-size="13" font-weight="bold" text-anchor="middle" fill="#ffffff">4</text>
+  <text x="126" y="96" font-size="12" fill="#8e44ad">size 29: an initial</text>
+  <text x="62" y="250" font-size="11" fill="#8e44ad">attached to line 2 (same baseline)</text>
+
+  <text x="330" y="264" font-size="11" fill="#666666">body text: size 10 (not declared: every fragment that is neither a raised mark nor an initial)</text>
+
+  <!-- the legend: the four numbers -->
+  <text x="40" y="304" font-size="14" font-weight="bold" fill="#222222">The four numbers, as a book declares them</text>
+
+  <circle cx="52" cy="332" r="11" fill="#2b6cd9"/>
+  <text x="52" y="336.5" font-size="13" font-weight="bold" text-anchor="middle" fill="#ffffff">1</text>
+  <text x="74" y="332" font-size="13" font-family="Menlo, Consolas, monospace" fill="#222222">baseline_tolerance = 3</text>
+  <text x="74" y="350" font-size="12" fill="#444444">Points. A fragment is on a line when its baseline is within this distance of the baseline of the line (the two blue lines).</text>
+
+  <circle cx="52" cy="384" r="11" fill="#2e8b57"/>
+  <text x="52" y="388.5" font-size="13" font-weight="bold" text-anchor="middle" fill="#ffffff">2</text>
+  <text x="74" y="384" font-size="13" font-family="Menlo, Consolas, monospace" fill="#222222">raised_mark_sizes = {6}</text>
+  <text x="74" y="402" font-size="12" fill="#444444">Rounded sizes (5.8 pt on MCTB2). A printed symbol of such a size (here the digit 3) does not build a line: it is attached to one afterwards.</text>
+
+  <circle cx="52" cy="436" r="11" fill="#c0392b"/>
+  <text x="52" y="440.5" font-size="13" font-weight="bold" text-anchor="middle" fill="#ffffff">3</text>
+  <text x="74" y="436" font-size="13" font-family="Menlo, Consolas, monospace" fill="#222222">raised_mark_maximum_offset = 4</text>
+  <text x="74" y="454" font-size="12" fill="#444444">Points. The farthest above the baseline of a line that a raised mark may sit and still belong to it. The mark here sits at 3.3,</text>
+  <text x="74" y="470" font-size="12" fill="#444444">outside the blue lines of 1 (3.0) and inside the limit: that is why it is a number of its own.</text>
+
+  <circle cx="52" cy="502" r="11" fill="#8e44ad"/>
+  <text x="52" y="506.5" font-size="13" font-weight="bold" text-anchor="middle" fill="#ffffff">4</text>
+  <text x="74" y="502" font-size="13" font-family="Menlo, Consolas, monospace" fill="#222222">initial_sizes = {29}</text>
+  <text x="74" y="520" font-size="12" fill="#444444">Rounded sizes (28.6 pt on MCTB2). An initial is attached to the line whose baseline is within the tolerance 1 of its own.</text>
+</svg>

@@ -1,0 +1,576 @@
+[
+ {
+  "book": "Zen_Flesh_Zen_Bones",
+  "pages": 209,
+  "layout_lines": 3397,
+  "aligned_pages": {
+   "S0": 208,
+   "S1": 209,
+   "S2": 209,
+   "S3": 209,
+   "S4": 209
+  },
+  "matched_layout_lines": {
+   "S0": 3396,
+   "S1": 3397,
+   "S2": 3397,
+   "S3": 3397,
+   "S4": 3397
+  },
+  "layout_lines_on_aligned_pages": {
+   "S0": 3365,
+   "S1": 3397,
+   "S2": 3397,
+   "S3": 3397,
+   "S4": 3397
+  },
+  "unmatched_layout_lines_S4_examples": [],
+  "first_words_of_failing_pages_S1": {},
+  "failing_pages_S1": [],
+  "failing_pages_S4": [],
+  "ties": 0,
+  "ties_where_padding_changes_choice": 0,
+  "tie_examples": [],
+  "median_fit_residual_points": 0.61
+ },
+ {
+  "book": "Collecting_Gold_Dust",
+  "pages": 160,
+  "layout_lines": 2557,
+  "aligned_pages": {
+   "S0": 160,
+   "S1": 149,
+   "S2": 149,
+   "S3": 149,
+   "S4": 149
+  },
+  "matched_layout_lines": {
+   "S0": 2557,
+   "S1": 2524,
+   "S2": 2524,
+   "S3": 2524,
+   "S4": 2524
+  },
+  "layout_lines_on_aligned_pages": {
+   "S0": 2557,
+   "S1": 2380,
+   "S2": 2380,
+   "S3": 2380,
+   "S4": 2380
+  },
+  "unmatched_layout_lines_S4_examples": [
+   {
+    "page": 7,
+    "text": "the late Venerable Shwe Oo Min Sayadaw"
+   },
+   {
+    "page": 7,
+    "text": "MBhaddanta Kosalla Mah\u0101thera, who"
+   },
+   {
+    "page": 7,
+    "text": "taught me the Dhamma and right attitude for my"
+   },
+   {
+    "page": 9,
+    "text": "to notice humor permeating his teachings. Whether it is making an"
+   },
+   {
+    "page": 9,
+    "text": "Iobservation on his surroundings or commenting on the environment"
+   },
+   {
+    "page": 9,
+    "text": "of the mind, Sayadaw, or \u201cthe Teacher\u201d as his disciples fondly call hi"
+   },
+   {
+    "page": 15,
+    "text": "of clear seeing that is at times difficult to pin down with"
+   },
+   {
+    "page": 15,
+    "text": "Wwords. As such, some rules of grammar may be bent a teeny"
+   },
+   {
+    "page": 15,
+    "text": "bit. A construct like \u201cthe mind is knowing\u201d instead of \u201cthe mind knows"
+   },
+   {
+    "page": 21,
+    "text": "that the dhamma is everything, so it is everywhere, all the"
+   },
+   {
+    "page": 21,
+    "text": "Ytime. Don\u2019t lose track of that. You can persevere and continue"
+   },
+   {
+    "page": 21,
+    "text": "practicing at home. Practicing the Dhamma includes all the practices o"
+   }
+  ],
+  "first_words_of_failing_pages_S1": {
+   "7": "Acknowledgements",
+   "9": "Dear Reader",
+   "15": "On Language",
+   "21": "A Note from the Teacher",
+   "43": "Mindfulness is a Lifestyle Change",
+   "65": "Take a Closer Look",
+   "79": "Reflect. Learn. Keep Going.",
+   "91": "Day-to-Day",
+   "125": "A Lighter Approach",
+   "135": "Continuing the Work",
+   "145": "Appendix: Mindfulness in Brief"
+  },
+  "failing_pages_S1": [
+   7,
+   9,
+   15,
+   21,
+   43,
+   65,
+   79,
+   91,
+   125,
+   135,
+   145
+  ],
+  "failing_pages_S4": [
+   7,
+   9,
+   15,
+   21,
+   43,
+   65,
+   79,
+   91,
+   125,
+   135,
+   145
+  ],
+  "ties": 0,
+  "ties_where_padding_changes_choice": 0,
+  "tie_examples": [],
+  "median_fit_residual_points": 0.14
+ },
+ {
+  "book": "The_Mind_Illuminated",
+  "pages": 578,
+  "layout_lines": 17063,
+  "aligned_pages": {
+   "S0": 568,
+   "S1": 568,
+   "S2": 568,
+   "S3": 568,
+   "S4": 576
+  },
+  "matched_layout_lines": {
+   "S0": 17023,
+   "S1": 17025,
+   "S2": 17025,
+   "S3": 17025,
+   "S4": 17050
+  },
+  "layout_lines_on_aligned_pages": {
+   "S0": 16745,
+   "S1": 16745,
+   "S2": 16745,
+   "S3": 16745,
+   "S4": 16989
+  },
+  "unmatched_layout_lines_S4_examples": [
+   {
+    "page": 449,
+    "text": "are prominent sensations (sukha); energetic p\u012bti Awareness: p\u012bti and s"
+   },
+   {
+    "page": 449,
+    "text": "sensations may be present in both pleasure and happiness) are"
+   },
+   {
+    "page": 449,
+    "text": "attention as well"
+   },
+   {
+    "page": 450,
+    "text": "continue, but are no longer p\u012bti sensations are soon Awareness: the ni"
+   },
+   {
+    "page": 450,
+    "text": "prominent abandoned sukha (as both pleasure and"
+   },
+   {
+    "page": 450,
+    "text": "both pleasure and happiness) joins p\u012bti and sukha as happiness \u2022 Some "
+   },
+   {
+    "page": 450,
+    "text": "dominate conscious experience in peripheral awareness are still presen"
+   },
+   {
+    "page": 450,
+    "text": "sensations continue in the Awareness: awareness of p\u012bti has Awareness:"
+   },
+   {
+    "page": 450,
+    "text": "background ceased, and sukha (as both ceased, and sukha (as both"
+   },
+   {
+    "page": 450,
+    "text": "dominates conscious experience; \u2022 Energetic p\u012bti sensations may \u2022 Ener"
+   },
+   {
+    "page": 450,
+    "text": "equanimity begins to emerge disappear entirely from disappear from per"
+   },
+   {
+    "page": 450,
+    "text": "disappear from peripheral intense enough that some faint \u2022 Discursive "
+   }
+  ],
+  "first_words_of_failing_pages_S1": {
+   "32": "distinct parts: One through Three are the Stages",
+   "73": "TABLE 3. PREPARATION FOR MEDITATION",
+   "97": "ashamed\u201d of behaving that way; and \u201cI\u2019m afraid.\u201d",
+   "98": "AGITATION DUE TO consequences for past optimism. Joy",
+   "107": "of fulfilling a strong Desire, or even the",
+   "108": "Decreased mental energy leads to dullness, then",
+   "449": "In the same way, the Lite and Very",
+   "450": "Awareness: p\u012bti and sukha (as Awareness: p\u012bti and",
+   "451": "sensations may continue faintly Awareness: upekkh\u0101 replaces Awareness:",
+   "492": "Notes"
+  },
+  "failing_pages_S1": [
+   32,
+   73,
+   97,
+   98,
+   107,
+   108,
+   449,
+   450,
+   451,
+   492
+  ],
+  "failing_pages_S4": [
+   449,
+   450
+  ],
+  "ties": 0,
+  "ties_where_padding_changes_choice": 0,
+  "tie_examples": [],
+  "median_fit_residual_points": 0.05
+ },
+ {
+  "book": "MCTB2",
+  "pages": 620,
+  "layout_lines": 23205,
+  "aligned_pages": {
+   "S0": 548,
+   "S1": 544,
+   "S2": 544,
+   "S3": 544,
+   "S4": 545
+  },
+  "matched_layout_lines": {
+   "S0": 23105,
+   "S1": 22969,
+   "S2": 22969,
+   "S3": 22969,
+   "S4": 22979
+  },
+  "layout_lines_on_aligned_pages": {
+   "S0": 20353,
+   "S1": 21027,
+   "S2": 21027,
+   "S3": 21027,
+   "S4": 21066
+  },
+  "unmatched_layout_lines_S4_examples": [
+   {
+    "page": 26,
+    "text": "f you have not yet read the Foreword and Warning, please do so now. Th"
+   },
+   {
+    "page": 26,
+    "text": "I often been called a \u201cspiritual path\u201d, and this use of religious lang"
+   },
+   {
+    "page": 26,
+    "text": "for some people. The Buddhist path can also be thought of in terms of "
+   },
+   {
+    "page": 29,
+    "text": "he original Pali word for this training is sila, which I am translatin"
+   },
+   {
+    "page": 29,
+    "text": "Ttranslate it in various ways. Regardless of the word we choose, it is"
+   },
+   {
+    "page": 29,
+    "text": "people both positively and negatively. If the word \u201cmorality\u201d bothers "
+   },
+   {
+    "page": 36,
+    "text": "oncentration is the ability to steady the mind on whatever you wish an"
+   },
+   {
+    "page": 36,
+    "text": "Cprofound altered states of consciousness. Training in concentration r"
+   },
+   {
+    "page": 36,
+    "text": "tion practice, though some of these states can arise spontaneously dur"
+   },
+   {
+    "page": 40,
+    "text": "he third training in the list is wisdom, in this case a very special k"
+   },
+   {
+    "page": 40,
+    "text": "Toften call \u201cultimate\u201d or \u201cfundamental\u201d wisdom. This may also be rende"
+   },
+   {
+    "page": 40,
+    "text": "ing\u201d or \u201cinsight\u201d. The whole trick to this training is to understand s"
+   }
+  ],
+  "first_words_of_failing_pages_S1": {
+   "26": "1. INTRODUCTION",
+   "29": "2. MORALITY, THE FIRST AND LAST TRAINING",
+   "36": "3. CONCENTRATION, THE SECOND TRAINING",
+   "40": "4. WISDOM, THE THIRD TRAINING",
+   "44": "5. THE THREE CHARACTERISTICS",
+   "61": "6. THE FIVE SPIRITUAL FACULTIES",
+   "66": "7. THE SEVEN FACTORS OF AWAKENING",
+   "81": "8. THE THREE TRAININGS REVISITED",
+   "88": "9. THE FOUR NOBLE TRUTHS",
+   "94": "10. OBJECTS FOR INSIGHT PRACTICES",
+   "99": "11. ON TEACHERS",
+   "109": "12. DAILY LIFE AND RETREATS",
+   "111": "13. A FEW ODDS AND ENDS ABOUT RETREATS",
+   "117": "14. POST-RETREAT ADVICE",
+   "119": "15. POSTURES",
+   "122": "16. RESOLVE",
+   "126": "17. INTRODUCTION TO PARTS TWO THROUGH FIVE",
+   "129": "18. BUDDHISM VERSUS THE BUDDHA a",
+   "133": "19. CONTENT AND ULTIMATE REALITY a",
+   "138": "20. WHAT WENT WRONG? a",
+   "145": "21. A CLEAR GOAL",
+   "152": "22. HARNESSING THE ENERGY OF THE DEFILEMENTS",
+   "157": "23. RIGHT THOUGHT AND THE AUGEAN STABLES",
+   "160": "24. FROM CONTENT TO INSIGHT",
+   "166": "25. INTRODUCTION TO PART THREE",
+   "168": "26. THE WIDE WORLD OF JHANA",
+   "179": "27. THE CONCENTRATION STATES (SHAMATHA JHANAS)",
+   "194": "28. THE FORMLESS REALMS",
+   "204": "29. KASINA PRACTICE",
+   "216": "30. THE PROGRESS OF INSIGHT",
+   "282": "31. THE THREE DOORS",
+   "288": "32. \u201cWHAT WAS THAT?\u201d",
+   "296": "33. REVIEW",
+   "301": "34. THE VIPASSANA JHANAS",
+   "310": "THE VIPASSANA JHANAS 287",
+   "311": "288 MASTERING THE CORE TEACHINGS OF THE BUDDHA",
+   "312": "THE VIPASSANA JHANAS 289",
+   "313": "290 MASTERING THE CORE TEACHINGS OF THE BUDDHA",
+   "314": "THE VIPASSANA JHANAS 291",
+   "317": "35. HOW THE MAPS HELP",
+   "323": "36. BEYOND FIRST PATH (\u201cWHAT NEXT?\u201d)",
+   "334": "37. MODELS OF THE STAGES OF AWAKENING a",
+   "439": "38. INTEGRATION",
+   "443": "39. IT IS POSSIBLE!",
+   "445": "40. MORE ON THE \u201cMUSHROOM FACTOR\u201da",
+   "454": "41. SO, WHO THE HECK IS DANIEL M.",
+   "460": "42. BACKSTORY",
+   "464": "43. THE EARLY YEARS",
+   "470": "44. BODYSURFING",
+   "472": "45. COLLEGE AND PRE-BUDDHIST EXPLORATION",
+   "474": "46. THE MIDDLE YEARS",
+   "478": "47. THANK U, INDIA",
+   "485": "48. THE FIRST BODH GAYA RETREAT",
+   "487": "49. THE FIRST MBMC RETREAT",
+   "492": "50. THE DARK NIGHT GETS UGLY",
+   "494": "51. THE SECOND BODH GAYA RETREAT",
+   "498": "52. THE GREAT STREAM ENTERER",
+   "501": "53. DHARMA POWER, DHARMA POISON",
+   "503": "54. THE MIDDLE PATHS",
+   "512": "55. MAP FAILURE",
+   "516": "56. WANDERING",
+   "519": "57. KASINAS, POWERS, AND RETREATS",
+   "521": "58. INTRODUCTION TO THE POWERS",
+   "524": "59. ARE THE POWERS REAL?",
+   "525": "60. PARADIGM FLUENCY",
+   "528": "61. CRAZY?",
+   "537": "62. THOSE DAMN FAIRIES \u2026",
+   "540": "63. DEFINITIONS OF THE POWERS",
+   "542": "64. ETHICS AND THE POWERS",
+   "547": "65. HOW TO CULTIVATE THE POWERS",
+   "551": "66. MADE PLIANT AND MALLEABLE",
+   "554": "67. BENEFITS OF THE POWERS",
+   "558": "68. MAGICK AND THE BRAHMA VIHARAS",
+   "575": "69. BHAVANA SOCIETY 2001 RETREAT",
+   "589": "71. MORE PRACTICAL TIDBITS",
+   "595": "72. CONCLUSION AND BEST WISHES"
+  },
+  "failing_pages_S1": [
+   26,
+   29,
+   36,
+   40,
+   44,
+   61,
+   66,
+   81,
+   88,
+   94,
+   99,
+   109,
+   111,
+   117,
+   119,
+   122,
+   126,
+   129,
+   133,
+   138,
+   145,
+   152,
+   157,
+   160,
+   166,
+   168,
+   179,
+   194,
+   204,
+   216,
+   282,
+   288,
+   296,
+   301,
+   310,
+   311,
+   312,
+   313,
+   314,
+   317,
+   323,
+   334,
+   439,
+   443,
+   445,
+   454,
+   460,
+   464,
+   470,
+   472,
+   474,
+   478,
+   485,
+   487,
+   492,
+   494,
+   498,
+   501,
+   503,
+   512,
+   516,
+   519,
+   521,
+   524,
+   525,
+   528,
+   537,
+   540,
+   542,
+   547,
+   551,
+   554,
+   558,
+   575,
+   589,
+   595
+  ],
+  "failing_pages_S4": [
+   26,
+   29,
+   36,
+   40,
+   44,
+   61,
+   66,
+   81,
+   88,
+   94,
+   99,
+   109,
+   111,
+   117,
+   119,
+   122,
+   126,
+   129,
+   133,
+   138,
+   145,
+   152,
+   157,
+   160,
+   166,
+   168,
+   179,
+   194,
+   204,
+   216,
+   282,
+   288,
+   296,
+   301,
+   310,
+   311,
+   312,
+   313,
+   317,
+   323,
+   334,
+   439,
+   443,
+   445,
+   454,
+   460,
+   464,
+   470,
+   472,
+   474,
+   478,
+   485,
+   487,
+   492,
+   494,
+   498,
+   501,
+   503,
+   512,
+   516,
+   519,
+   521,
+   524,
+   525,
+   528,
+   537,
+   540,
+   542,
+   547,
+   551,
+   554,
+   558,
+   575,
+   589,
+   595
+  ],
+  "ties": 0,
+  "ties_where_padding_changes_choice": 0,
+  "tie_examples": [],
+  "median_fit_residual_points": 0.12
+ }
+]

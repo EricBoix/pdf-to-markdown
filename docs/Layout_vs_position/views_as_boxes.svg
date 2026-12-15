@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 620" width="830" height="620" font-family="Helvetica, Arial, sans-serif">
+  <title>The two views as boxes on a page</title>
+  <desc>The same kind of page drawn twice, once as the boxes of the layout view (one box per layout line, x_int in spaces) and once as the boxes of the visitor view (one box per fragment, x_pt in points). Six rows compare them: a plain line, a line with a font change, a run-in heading, a footnote marker, table cells and rotated text.</desc>
+  <rect width="830" height="620" fill="#ffffff"/>
+
+  <text x="415" y="26" font-size="16" font-weight="bold" text-anchor="middle" fill="#222222">The same page, as boxes, in each view</text>
+  <text x="415" y="44" font-size="12" text-anchor="middle" fill="#666666">Rows are lines of the page, cut off on the right. Same row, same line of the page. Schematic widths.</text>
+
+  <text x="40" y="70" font-size="13" font-weight="bold" fill="#b3601a">Layout view: one box per layout line, placed by x_int</text>
+  <text x="438" y="70" font-size="13" font-weight="bold" fill="#2b6cd9">Visitor view: one box per fragment, placed by x_pt</text>
+  <rect x="40" y="80" width="352" height="360" fill="#ffffff" stroke="#555555"/>
+  <rect x="438" y="80" width="352" height="360" fill="#ffffff" stroke="#555555"/>
+
+  <!-- row connectors and letters -->
+  <g stroke="#bbbbbb" stroke-dasharray="2,3">
+    <line x1="392" y1="108" x2="438" y2="108"/>
+    <line x1="392" y1="168" x2="438" y2="168"/>
+    <line x1="392" y1="228" x2="438" y2="228"/>
+    <line x1="392" y1="288" x2="438" y2="288"/>
+    <line x1="392" y1="348" x2="438" y2="348"/>
+    <line x1="392" y1="408" x2="438" y2="408"/>
+  </g>
+  <g fill="#ffffff" stroke="#666666">
+    <circle cx="415" cy="108" r="9"/>
+    <circle cx="415" cy="168" r="9"/>
+    <circle cx="415" cy="228" r="9"/>
+    <circle cx="415" cy="288" r="9"/>
+    <circle cx="415" cy="348" r="9"/>
+    <circle cx="415" cy="408" r="9"/>
+  </g>
+  <g font-size="10" font-weight="bold" text-anchor="middle" fill="#222222">
+    <text x="415" y="112">A</text>
+    <text x="415" y="172">B</text>
+    <text x="415" y="232">C</text>
+    <text x="415" y="292">D</text>
+    <text x="415" y="352">E</text>
+    <text x="415" y="412">F</text>
+  </g>
+
+  <!-- Row A: plain line -->
+  <text x="97.6" y="95" font-size="10" fill="#b3601a">x_int = 0</text>
+  <rect x="97.6" y="100" width="288.4" height="16" fill="#fdf3e6" stroke="#d9822b"/>
+  <text x="103" y="111" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">The restlessness that comes with</text>
+  <text x="495.6" y="95" font-size="10" fill="#2b6cd9">x_pt = 72.0</text>
+  <rect x="495.6" y="100" width="288.4" height="16" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="501" y="111" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">The restlessness that comes with</text>
+
+  <!-- Row B: font change inside a line -->
+  <text x="111.4" y="155" font-size="10" fill="#b3601a">x_int = 3</text>
+  <rect x="111.4" y="160" width="274.6" height="16" fill="#fdf3e6" stroke="#d9822b"/>
+  <text x="116" y="171" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">3. Impatience: text after the colon…</text>
+  <text x="509.4" y="155" font-size="10" fill="#2b6cd9">x_pt = 89.3</text>
+  <text x="578" y="155" font-size="10" fill="#2b6cd9">x_pt = 175.0</text>
+  <rect x="509.4" y="160" width="65.6" height="16" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="512" y="171" font-size="8" font-weight="bold" font-family="Menlo, 'Courier New', monospace" fill="#222222">3.\tImpatience:</text>
+  <rect x="578" y="160" width="206" height="16" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="583" y="171" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">text after the colon…</text>
+
+  <!-- Row C: run-in heading on another baseline -->
+  <text x="97.6" y="215" font-size="10" fill="#b3601a">x_int = 0</text>
+  <rect x="97.6" y="220" width="288.4" height="16" fill="#fdf3e6" stroke="#d9822b"/>
+  <text x="103" y="231" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">THE NOVICE The text that follows</text>
+  <text x="495.6" y="212" font-size="10" fill="#2b6cd9">x_pt = 72.0</text>
+  <rect x="495.6" y="215" width="90" height="16" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="501" y="226" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">THE NOVICE</text>
+  <rect x="593.6" y="220" width="190.4" height="16" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="599" y="231" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">The text that follows</text>
+
+  <!-- Row D: footnote marker -->
+  <text x="97.6" y="275" font-size="10" fill="#b3601a">x_int = 0</text>
+  <rect x="97.6" y="280" width="288.4" height="16" fill="#fdf3e6" stroke="#d9822b"/>
+  <text x="103" y="291" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">as the Buddha taught. 1</text>
+  <text x="495.6" y="275" font-size="10" fill="#2b6cd9">x_pt = 72.0</text>
+  <rect x="495.6" y="280" width="250" height="16" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="501" y="291" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">as the Buddha taught.</text>
+  <rect x="748" y="273" width="16" height="14" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="753" y="283" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">1</text>
+
+  <!-- Row E: table cells -->
+  <text x="106" y="335" font-size="10" fill="#b3601a">x_int = 2</text>
+  <rect x="106" y="340" width="280" height="16" fill="#fdf3e6" stroke="#d9822b"/>
+  <text x="111" y="351" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">label  cell A  cell B  cell C</text>
+  <text x="504" y="335" font-size="10" fill="#2b6cd9">82.5</text>
+  <text x="556.6" y="335" font-size="10" fill="#2b6cd9">148.3</text>
+  <text x="659.2" y="335" font-size="10" fill="#2b6cd9">276.5</text>
+  <text x="742.3" y="335" font-size="10" fill="#2b6cd9">380.4</text>
+  <rect x="504" y="340" width="50" height="16" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="508" y="351" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">label</text>
+  <rect x="556.6" y="340" width="98" height="16" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="561" y="351" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">cell A</text>
+  <rect x="659.2" y="340" width="78" height="16" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="664" y="351" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">cell B</text>
+  <rect x="742.3" y="340" width="41.7" height="16" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="746" y="351" font-size="8" font-family="Menlo, 'Courier New', monospace" fill="#222222">cell C</text>
+
+  <!-- Row F: rotated text -->
+  <rect x="97.6" y="400" width="288.4" height="16" fill="none" stroke="#bbbbbb" stroke-dasharray="4,3"/>
+  <text x="103" y="411" font-size="9" font-style="italic" fill="#888888">stripped: not in the layout text</text>
+  <rect x="495.6" y="400" width="288.4" height="16" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="501" y="411" font-size="9" font-family="Menlo, 'Courier New', monospace" fill="#222222">rotated text, kept</text>
+
+  <!-- Comment -->
+  <line x1="40" y1="458" x2="790" y2="458" stroke="#cccccc"/>
+  <text x="40" y="478" font-size="11.5" fill="#222222"><tspan font-weight="bold">A</tspan>  Plain line: both views agree on the text. x_int = 0 is the leftmost text of the page; x_pt = 72.0 is its place.</text>
+  <text x="40" y="495" font-size="11.5" fill="#222222"><tspan font-weight="bold">B</tspan>  A font change cuts the fragment in two. The layout view keeps one line, with spaces between the two pieces.</text>
+  <text x="40" y="512" font-size="11.5" fill="#222222"><tspan font-weight="bold">C</tspan>  A run-in heading on another baseline: two boxes in the visitor view, one layout line.</text>
+  <text x="40" y="529" font-size="11.5" fill="#222222"><tspan font-weight="bold">D</tspan>  A footnote marker is its own fragment, above the baseline, and stays inside the layout line.</text>
+  <text x="40" y="546" font-size="11.5" fill="#222222"><tspan font-weight="bold">E</tspan>  Table cells: one fragment each, with its own x_pt. The layout view makes one line, with spaces between the cells.</text>
+  <text x="40" y="563" font-size="11.5" fill="#222222"><tspan font-weight="bold">F</tspan>  Rotated text: kept by the visitor view, stripped by the layout view.</text>
+  <text x="40" y="592" font-size="11" fill="#666666"><tspan fill="#b3601a" font-weight="bold">Orange</tspan>: layout lines, x_int in spaces. <tspan fill="#2b6cd9" font-weight="bold">Blue</tspan>: visitor fragments, x_pt in points. Drawn at 0.8 px per point.</text>
+  <text x="40" y="608" font-size="11" fill="#666666">The rows come from several pages of The Mind Illuminated and MCTB2; the x_pt values of rows B and E were measured, the text and widths are schematic.</text>
+</svg>

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 640" width="620" height="640" font-family="Helvetica, Arial, sans-serif">
+  <title>x_pt in the visitor view</title>
+  <desc>Pages 106 and 107 of The Mind Illuminated, drawn one above the other and cut off on the right. In the visitor view the position of a line is x_pt, in points, from the left edge of the page. The list is at x_pt = 89 on both pages, the body at 72 on page 106 and the table at 83 on page 107.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2b6cd9"/>
+    </marker>
+  </defs>
+  <rect width="620" height="640" fill="#ffffff"/>
+
+  <text x="310" y="26" font-size="16" font-weight="bold" text-anchor="middle" fill="#222222">The visitor view: x_pt, from the left edge of the page</text>
+  <text x="310" y="44" font-size="12" text-anchor="middle" fill="#666666">Pages 106 and 107 of The Mind Illuminated, one above the other, cut off on the right</text>
+
+  <!-- Page 106 -->
+  <text x="40" y="62" font-size="14" font-weight="bold" fill="#222222">Page 106</text>
+  <rect x="40" y="70" width="350" height="160" fill="#ffffff" stroke="#555555"/>
+  <rect x="170" y="84" width="210" height="7" fill="#999999"/>
+  <rect x="170" y="100" width="210" height="7" fill="#999999"/>
+  <rect x="170" y="116" width="150" height="7" fill="#999999"/>
+  <text x="200" y="143" font-size="11" fill="#222222">1.</text>
+  <rect x="216" y="136" width="164" height="7" fill="#666666"/>
+  <text x="200" y="159" font-size="11" fill="#222222">2.</text>
+  <rect x="216" y="152" width="164" height="7" fill="#666666"/>
+  <text x="200" y="175" font-size="11" fill="#222222">3.</text>
+  <rect x="216" y="168" width="140" height="7" fill="#666666"/>
+  <rect x="170" y="192" width="210" height="7" fill="#999999"/>
+  <rect x="170" y="208" width="170" height="7" fill="#999999"/>
+  <line x1="200" y1="70" x2="200" y2="230" stroke="#2b6cd9" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <line x1="170" y1="70" x2="170" y2="230" stroke="#2b6cd9" stroke-width="1" stroke-dasharray="2,3"/>
+  <line x1="40" y1="246" x2="200" y2="246" stroke="#2b6cd9" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="208" y="250" font-size="12" fill="#2b6cd9"><tspan font-weight="bold">x_pt = 89</tspan>: the list</text>
+  <line x1="40" y1="264" x2="170" y2="264" stroke="#2b6cd9" stroke-width="1" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="178" y="268" font-size="12" fill="#2b6cd9"><tspan font-weight="bold">x_pt = 72</tspan>: the body</text>
+
+  <!-- Page 107 -->
+  <text x="40" y="292" font-size="14" font-weight="bold" fill="#222222">Page 107</text>
+  <rect x="40" y="300" width="350" height="160" fill="#ffffff" stroke="#555555"/>
+  <rect x="189" y="310" width="140" height="48" fill="#f2f2f2" stroke="#999999"/>
+  <line x1="189" y1="326" x2="329" y2="326" stroke="#999999"/>
+  <line x1="189" y1="342" x2="329" y2="342" stroke="#999999"/>
+  <line x1="259" y1="310" x2="259" y2="358" stroke="#999999"/>
+  <text x="336" y="338" font-size="11" fill="#666666">table</text>
+  <text x="200" y="383" font-size="11" fill="#222222">5.</text>
+  <rect x="216" y="376" width="164" height="7" fill="#666666"/>
+  <text x="200" y="399" font-size="11" fill="#222222">6.</text>
+  <rect x="216" y="392" width="164" height="7" fill="#666666"/>
+  <text x="200" y="415" font-size="11" fill="#222222">7.</text>
+  <rect x="216" y="408" width="140" height="7" fill="#666666"/>
+  <line x1="200" y1="300" x2="200" y2="460" stroke="#2b6cd9" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <line x1="189" y1="300" x2="189" y2="460" stroke="#2b6cd9" stroke-width="1" stroke-dasharray="2,3"/>
+  <line x1="40" y1="476" x2="200" y2="476" stroke="#2b6cd9" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="208" y="480" font-size="12" fill="#2b6cd9"><tspan font-weight="bold">x_pt = 89</tspan>: the list</text>
+  <line x1="40" y1="494" x2="189" y2="494" stroke="#2b6cd9" stroke-width="1" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="197" y="498" font-size="12" fill="#2b6cd9"><tspan font-weight="bold">x_pt = 83</tspan>: the table</text>
+
+  <!-- Comment -->
+  <line x1="40" y1="516" x2="580" y2="516" stroke="#cccccc"/>
+  <text x="40" y="536" font-size="12" fill="#222222"><tspan font-weight="bold">What it illustrates.</tspan> The visitor view gives each line an <tspan fill="#2b6cd9" font-weight="bold">x_pt</tspan>, in points</text>
+  <text x="40" y="554" font-size="12" fill="#222222">(1 pt = 1/72 inch), from the left edge of the page, margin included.</text>
+  <text x="40" y="572" font-size="12" fill="#222222">The list is at <tspan fill="#2b6cd9" font-weight="bold">x_pt = 89</tspan> on page 106 and on page 107: the same position on the page</text>
+  <text x="40" y="590" font-size="12" fill="#222222">has the same value on every page. Pages 106 and 107 are consecutive pages.</text>
+  <text x="40" y="616" font-size="11" fill="#666666"><tspan fill="#2b6cd9" font-weight="bold">Blue</tspan>: x_pt. Drawn at 1.8 px per point. Text is shown as bars; the table is grey.</text>
+</svg>

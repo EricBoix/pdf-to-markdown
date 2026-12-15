@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" height="560" font-family="Helvetica, Arial, sans-serif">
+  <title>What pypdf knows about the position of the text</title>
+  <desc>A fragment given to visitor_text is roughly one line. Its start point is the translation of the combined matrix mult(tm, cm): x_pt = m[4], y = m[5], in points, from the bottom-left corner of the page. The right edge is not given.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333333"/>
+    </marker>
+  </defs>
+  <rect width="900" height="560" fill="#ffffff"/>
+
+  <text x="450" y="26" font-size="16" font-weight="bold" text-anchor="middle" fill="#222222">What pypdf knows about the position of the text (pypdf 7.1.0)</text>
+
+  <!-- Page cut-out -->
+  <text x="220" y="52" font-size="14" font-weight="bold" text-anchor="middle" fill="#222222">The page, as pypdf sees it</text>
+  <rect x="30" y="64" width="380" height="326" fill="#ffffff" stroke="#555555"/>
+  <text x="38" y="382" font-size="11" fill="#666666">(0, 0): bottom-left corner of the page, y grows upwards</text>
+
+  <!-- Fragment 1 -->
+  <rect x="124" y="124" width="262" height="34" fill="#eef4fd" stroke="#2b6cd9" stroke-dasharray="5,3"/>
+  <rect x="130" y="132" width="250" height="9" fill="#888888"/>
+  <line x1="124" y1="150" x2="386" y2="150" stroke="#999999" stroke-dasharray="2,2"/>
+  <text x="392" y="154" font-size="10" fill="#666666">baseline</text>
+  <circle cx="130" cy="150" r="4" fill="#d9822b"/>
+  <text x="136" y="116" font-size="12" font-weight="bold" fill="#2b6cd9">fragment 1 (about one line)</text>
+
+  <!-- Fragment 2 -->
+  <rect x="124" y="170" width="190" height="34" fill="#eef4fd" stroke="#2b6cd9" stroke-dasharray="5,3"/>
+  <rect x="130" y="178" width="178" height="9" fill="#888888"/>
+  <circle cx="130" cy="196" r="4" fill="#d9822b"/>
+  <text x="320" y="190" font-size="12" font-weight="bold" fill="#2b6cd9">fragment 2</text>
+
+  <!-- Baseline gap -->
+  <line x1="104" y1="150" x2="104" y2="196" stroke="#333333" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="98" y="177" font-size="11" text-anchor="end" fill="#444444">Δy</text>
+  <text x="130" y="232" font-size="11" fill="#444444">Δy &gt; 0.8 × font height: the baseline moved,</text>
+  <text x="130" y="246" font-size="11" fill="#444444">so fragment 1 is closed and visitor_text is called.</text>
+
+  <!-- Start point label -->
+  <text x="136" y="272" font-size="12" fill="#b3601a"><tspan font-weight="bold">●</tspan> start of the fragment: (x, y) = (m[4], m[5])</text>
+
+  <!-- x measure -->
+  <line x1="30" y1="300" x2="130" y2="300" stroke="#333333" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <line x1="130" y1="150" x2="130" y2="304" stroke="#d9822b" stroke-dasharray="3,3"/>
+  <text x="80" y="294" font-size="12" text-anchor="middle" fill="#2b6cd9">x_pt = m[4]</text>
+  <text x="38" y="318" font-size="11" fill="#444444">from the left edge, margin included</text>
+
+  <!-- y measure -->
+  <line x1="60" y1="390" x2="60" y2="150" stroke="#333333" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <line x1="60" y1="150" x2="130" y2="150" stroke="#d9822b" stroke-dasharray="3,3"/>
+  <text x="66" y="352" font-size="12" fill="#2b6cd9">y = m[5]</text>
+  <text x="66" y="366" font-size="11" fill="#444444">from the bottom edge</text>
+
+  <!-- Layout mode path -->
+  <rect x="30" y="414" width="380" height="110" fill="#fdf3e6" stroke="#d9822b"/>
+  <text x="42" y="434" font-size="13" font-weight="bold" fill="#b3601a">extract_text(extraction_mode="layout")</text>
+  <text x="42" y="454" font-size="12" fill="#222222">uses the same positions internally, puts the text on a</text>
+  <text x="42" y="470" font-size="12" fill="#222222">character grid, then returns only a string.</text>
+  <text x="42" y="490" font-size="12" fill="#222222">The indentation is the number of spaces from the leftmost</text>
+  <text x="42" y="506" font-size="12" fill="#222222">text of the page. The coordinates are not returned.</text>
+
+  <!-- Right: callback -->
+  <rect x="440" y="64" width="430" height="138" fill="#eef4fd" stroke="#2b6cd9"/>
+  <text x="454" y="86" font-size="13" font-weight="bold" fill="#2b6cd9">visitor_text(text, cm, tm, font_dict, font_size)</text>
+  <text x="454" y="108" font-size="12" fill="#222222"><tspan font-weight="bold">text</tspan>: the fragment, words separated by spaces</text>
+  <text x="454" y="126" font-size="12" fill="#222222"><tspan font-weight="bold">cm, tm</tspan>: matrices of 6 numbers, memorised at the</text>
+  <text x="454" y="142" font-size="12" fill="#222222">START of the fragment (memo_cm, memo_tm)</text>
+  <text x="454" y="162" font-size="12" fill="#222222"><tspan font-weight="bold">font_dict</tspan>: the font resource (for example /BaseFont)</text>
+  <text x="454" y="182" font-size="12" fill="#222222"><tspan font-weight="bold">font_size</tspan>: the size, in text space units</text>
+
+  <!-- Position -->
+  <rect x="440" y="216" width="430" height="92" fill="#ffffff" stroke="#555555"/>
+  <text x="454" y="238" font-size="13" font-weight="bold" fill="#222222">Position of the fragment</text>
+  <text x="454" y="258" font-size="12" fill="#222222">m = mult(tm, cm)   (this is what pypdf itself computes)</text>
+  <text x="454" y="276" font-size="12" fill="#222222">x_pt = m[4], y = m[5], in points (1 pt = 1/72 inch)</text>
+  <text x="454" y="294" font-size="12" fill="#222222">m[0] to m[3] carry the scale and the rotation of the text</text>
+
+  <!-- When called -->
+  <rect x="440" y="322" width="430" height="108" fill="#ffffff" stroke="#555555"/>
+  <text x="454" y="344" font-size="13" font-weight="bold" fill="#222222">When is visitor_text called</text>
+  <text x="454" y="364" font-size="12" fill="#222222">Text piles up while the baseline stays the same; a space is</text>
+  <text x="454" y="380" font-size="12" fill="#222222">added when the horizontal gap is wider than a space.</text>
+  <text x="454" y="398" font-size="12" fill="#222222">It is called when the baseline moves by more than 0.8 × the</text>
+  <text x="454" y="414" font-size="12" fill="#222222">font height, and at the end of the page or of a form.</text>
+
+  <!-- Not given -->
+  <rect x="440" y="444" width="430" height="80" fill="#fdecec" stroke="#c0392b"/>
+  <text x="454" y="466" font-size="13" font-weight="bold" fill="#a02b20">Not given by pypdf</text>
+  <text x="454" y="486" font-size="12" fill="#222222">The right edge and the height: needs the font widths.</text>
+  <text x="454" y="502" font-size="12" fill="#222222">Words or spans as separate objects.</text>
+  <text x="454" y="518" font-size="12" fill="#222222">Not checked yet: does a font change inside a line cut the fragment?</text>
+</svg>

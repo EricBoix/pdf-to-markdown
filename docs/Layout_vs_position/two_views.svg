@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="Helvetica, Arial, sans-serif">
+  <title>The same page, read by pypdf in two ways</title>
+  <desc>Item 3 of a list on page 106 of The Mind Illuminated, as given by the layout text (a string, with padding) and by the visitor (fragments with x_pt, size and font). The layout text has the text and no coordinates. The visitor has the coordinates and not the same spaces.</desc>
+  <rect width="900" height="600" fill="#ffffff"/>
+
+  <text x="450" y="26" font-size="16" font-weight="bold" text-anchor="middle" fill="#222222">The same page, read by pypdf in two ways</text>
+  <text x="450" y="45" font-size="12" text-anchor="middle" fill="#666666">Item 3 of a list, page 106 of The Mind Illuminated (the text after the colon is left out)</text>
+
+  <!-- Panel A: layout text -->
+  <rect x="30" y="58" width="840" height="140" fill="#fafafa" stroke="#cccccc"/>
+  <text x="46" y="82" font-size="14" font-weight="bold" fill="#222222">A. extract_text(extraction_mode="layout"): one string</text>
+  <rect x="46" y="96" width="340" height="62" fill="#ffffff" stroke="#d9822b"/>
+  <text x="58" y="120" font-size="13" font-family="Menlo, 'Courier New', monospace" fill="#222222"><tspan fill="#d9822b" font-weight="bold">···</tspan>3.·Impatience:·…</text>
+  <text x="58" y="144" font-size="13" font-family="Menlo, 'Courier New', monospace" fill="#222222">The·body·line·that·follows·…</text>
+  <text x="46" y="182" font-size="11" fill="#666666">· stands for a space. Orange: x_int, the padding of the list line.</text>
+  <text x="420" y="104" font-size="12" fill="#222222"><tspan font-weight="bold">Has</tspan> the text we trust: sentences and references are</text>
+  <text x="420" y="120" font-size="12" fill="#222222">built on it.</text>
+  <text x="420" y="142" font-size="12" fill="#222222"><tspan font-weight="bold" fill="#b3601a">x_int</tspan> = the padding: an integer, the x of the line on a</text>
+  <text x="420" y="158" font-size="12" fill="#222222">character grid, in spaces from the leftmost text of the page</text>
+  <text x="420" y="174" font-size="12" fill="#222222">(x_int = 3 here, 1 on page 107, for the same x_pt).</text>
+  <text x="420" y="192" font-size="12" fill="#222222"><tspan font-weight="bold">Lacks</tspan> x_pt (x in points), font and size.</text>
+
+  <!-- Panel B: visitor fragments -->
+  <rect x="30" y="210" width="840" height="186" fill="#fafafa" stroke="#cccccc"/>
+  <text x="46" y="234" font-size="14" font-weight="bold" fill="#222222">B. extract_text(visitor_text=…): fragments with their matrices</text>
+  <!-- table header -->
+  <rect x="46" y="248" width="500" height="24" fill="#dce8fa" stroke="#2b6cd9"/>
+  <text x="54" y="264" font-size="12" font-weight="bold" fill="#222222">fragment text</text>
+  <text x="276" y="264" font-size="12" font-weight="bold" fill="#222222">x_pt</text>
+  <text x="340" y="264" font-size="12" font-weight="bold" fill="#222222">size (pt)</text>
+  <text x="424" y="264" font-size="12" font-weight="bold" fill="#222222">font</text>
+  <text x="488" y="264" font-size="12" font-weight="bold" fill="#222222">baseline</text>
+  <!-- rows -->
+  <rect x="46" y="272" width="500" height="24" fill="#ffffff" stroke="#2b6cd9"/>
+  <text x="54" y="288" font-size="12" font-family="Menlo, 'Courier New', monospace" fill="#222222">3.\tImpatience:</text>
+  <text x="276" y="288" font-size="12" fill="#222222">89.3</text>
+  <text x="340" y="288" font-size="12" fill="#222222">14.4</text>
+  <text x="424" y="288" font-size="12" fill="#222222">bold</text>
+  <text x="488" y="288" font-size="12" fill="#222222">A</text>
+  <rect x="46" y="296" width="500" height="24" fill="#ffffff" stroke="#2b6cd9"/>
+  <text x="54" y="312" font-size="12" font-family="Menlo, 'Courier New', monospace" fill="#222222">…text after the colon…</text>
+  <text x="276" y="312" font-size="12" fill="#222222">175.0</text>
+  <text x="340" y="312" font-size="12" fill="#222222">14.4</text>
+  <text x="424" y="312" font-size="12" fill="#222222">regular</text>
+  <text x="488" y="312" font-size="12" fill="#222222">A</text>
+  <rect x="46" y="320" width="500" height="24" fill="#ffffff" stroke="#2b6cd9"/>
+  <text x="54" y="336" font-size="12" font-family="Menlo, 'Courier New', monospace" fill="#222222">The\tbody\tline\tthat\tfollows…</text>
+  <text x="276" y="336" font-size="12" fill="#222222">72.0</text>
+  <text x="340" y="336" font-size="12" fill="#222222">14.4</text>
+  <text x="424" y="336" font-size="12" fill="#222222">regular</text>
+  <text x="488" y="336" font-size="12" fill="#222222">B</text>
+  <rect x="46" y="344" width="500" height="24" fill="#f3f3f3" stroke="#999999" stroke-dasharray="4,3"/>
+  <text x="54" y="360" font-size="12" font-family="Menlo, 'Courier New', monospace" fill="#888888">\n</text>
+  <text x="276" y="360" font-size="12" fill="#888888">−5076</text>
+  <text x="340" y="360" font-size="12" fill="#888888">junk fragment, dropped</text>
+  <text x="46" y="386" font-size="11" fill="#666666">\t stands for a space, which arrives as a tab. Baselines A and B: two lines. Size = 20 × 0.72 (the matrix).</text>
+  <!-- notes -->
+  <text x="574" y="262" font-size="12" fill="#222222"><tspan font-weight="bold">Has</tspan> x, y, size and font of each</text>
+  <text x="574" y="278" font-size="12" fill="#222222">fragment. A font change cuts the</text>
+  <text x="574" y="294" font-size="12" fill="#222222">fragment (rows 1 and 2).</text>
+  <text x="574" y="318" font-size="12" fill="#222222"><tspan font-weight="bold">Lacks</tspan> the spaces between</text>
+  <text x="574" y="334" font-size="12" fill="#222222">fragments, a right edge, and an</text>
+  <text x="574" y="350" font-size="12" fill="#222222">order that is always the layout</text>
+  <text x="574" y="366" font-size="12" fill="#222222">order.</text>
+
+  <!-- Panel C: comparison -->
+  <rect x="30" y="408" width="840" height="150" fill="#fafafa" stroke="#cccccc"/>
+  <text x="46" y="430" font-size="14" font-weight="bold" fill="#222222">C. What each view gives</text>
+  <rect x="46" y="440" width="808" height="22" fill="#e9e9e9" stroke="#bbbbbb"/>
+  <text x="54" y="455" font-size="12" font-weight="bold" fill="#222222"> </text>
+  <text x="186" y="455" font-size="12" font-weight="bold" fill="#b3601a">Layout text</text>
+  <text x="520" y="455" font-size="12" font-weight="bold" fill="#2b6cd9">Visitor fragments</text>
+  <line x1="46" y1="484" x2="854" y2="484" stroke="#dddddd"/>
+  <line x1="46" y1="506" x2="854" y2="506" stroke="#dddddd"/>
+  <line x1="46" y1="528" x2="854" y2="528" stroke="#dddddd"/>
+  <line x1="46" y1="550" x2="854" y2="550" stroke="#dddddd"/>
+  <text x="54" y="477" font-size="12" fill="#222222">Text, spaces</text>
+  <text x="186" y="477" font-size="12" fill="#222222">the text; spaces laid out on a grid</text>
+  <text x="520" y="477" font-size="12" fill="#222222">fragments; spaces lost or tabs</text>
+  <text x="54" y="499" font-size="12" fill="#222222">Position</text>
+  <text x="186" y="499" font-size="12" fill="#222222">x_int: spaces, relative to the page</text>
+  <text x="520" y="499" font-size="12" fill="#222222">x_pt and y, in points</text>
+  <text x="54" y="521" font-size="12" fill="#222222">Font, size</text>
+  <text x="186" y="521" font-size="12" fill="#222222">none</text>
+  <text x="520" y="521" font-size="12" fill="#222222">on every fragment</text>
+  <text x="54" y="543" font-size="12" fill="#222222">Order, rotation</text>
+  <text x="186" y="543" font-size="12" fill="#222222">row by row; rotated text stripped</text>
+  <text x="520" y="543" font-size="12" fill="#222222">stream order; rotated text kept</text>
+  <text x="46" y="580" font-size="11" fill="#666666">Two separate pipelines of pypdf read the same content stream: the visitor belongs to the plain extractor, and layout mode ignores it.</text>
+</svg>

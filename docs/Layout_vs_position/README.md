@@ -343,8 +343,10 @@ uv run python -I docs/Layout_vs_position/geometry_candidate.py \
 ```
 
 - **Sizes**: every effective size in tenths of a point, with its spans and its
-  characters. The body is the size that most characters are set in. A size whose
-  tenths lie within 0.1 of a rounding boundary is flagged.
+  characters, the fonts it is set in and, for a size other than the body, the
+  first spans set in it (page and text), to tell what the size names (a title, a
+  legend, a mark...). The body is the size that most characters are set in. A
+  size whose tenths lie within 0.1 of a rounding boundary is flagged.
 - **Candidates for the raised marks**: the short digits and symbols smaller than
   the body that stand above the baseline of a line, by size, with the offsets
   seen and the share of the spans of that size that they make.
@@ -371,6 +373,58 @@ initials, which the declaration written by hand does not hold: they may be
 capitals of another kind). The tool computes decimals and statistics freely: it
 is not the converter. With the candidates it prints, the four books align as with
 the hand written declarations (MCTB2 604 of 608 pages, the others all).
+
+### Counting the characters of a book
+
+`character_census.py` helps a doc-steward to decide the rules that act on
+characters, and the rules that a book may bring. It imports nothing from
+`pdf_to_markdown`, and prints Markdown:
+
+```bash
+uv run python -I docs/Layout_vs_position/character_census.py \
+  LABEL=PDF_PATH [LABEL=PDF_PATH ...] [--every N]
+```
+
+- **Characters that are not ASCII**, by kind (letter with a diacritic, private
+  use glyph, typographic character, symbol, other), with the code point, the
+  name, the count, the pages and examples: evidence for
+  `DiacriticsFoldToBaseLetters` and `SmileyGlyphsFoldToAnEmoticon`. The
+  typographic quotes, dashes and ellipses are folded for every book (see
+  `rules_implicit.md`).
+- **Non-breaking spaces** in the fragments of the visitor: evidence for
+  `NonBreakingSpaceIsKept`.
+- **Spaced ellipses** (". . ."): evidence for `SpacedEllipsisIsAnEllipsis`.
+- **Lines cut with a hyphen** before a line that starts in lowercase, and **lines
+  that start with a bullet**: evidence for the rules that a book brings (the
+  repair of hyphenated words, the folding of bullets).
+
+A count of 0 is not evidence against a rule: the book has no object for it.
+
+### Reading the edges of the pages
+
+`page_edges.py` helps a doc-steward to decide the rules about the headers, the
+page numbers and the chapter openings. It reads the pages with the layout text and
+the geometry layer of the package (it imports `pdf_to_markdown`, so it runs from
+the root of this repository), and prints Markdown:
+
+```bash
+uv run python -I docs/Layout_vs_position/page_edges.py LABEL=PDF_PATH [LABEL=PDF_PATH ...]
+```
+
+- **Lines that repeat at an edge** (the two first and the two last lines of the
+  pages, digits masked): the running headers and footers. A header is the object
+  of `RunningHeaderIsRemovedByPattern`, a footer is left to the sanitizer of the
+  book.
+- **Page numbers at the edges**: the lines made of digits alone, and the
+  difference between the number printed and the 0-based index of the page
+  (`convert_to_logical_page_number`).
+- **Pages that hold little text**: candidates for `drop_page` and for
+  `IllustrationRepeatingBodyIsDropped`.
+- **Pages that open like a chapter**: a short first line without any lowercase
+  letter, with its centering (the pattern of the chapter splitter).
+- **Origin of the indentation**: the leftmost x of the text of each page in points
+  against the leading whitespace of its leftmost layout line, evidence for
+  `IndentationIsCountedFromTheDeclaredOrigin`.
 
 ### Limits
 
@@ -427,3 +481,8 @@ source and its status.
 - `geometry_candidate.py`: proposes a geometry declaration and reports its
   margins.
 - `geometry_declaration.svg`: the four numbers of a geometry declaration.
+- `character_census.py`: counts the characters that are not ASCII, the
+  non-breaking spaces, the spaced ellipses, the hyphenated line ends and the
+  bullets of a book.
+- `page_edges.py`: reports the headers, the footers, the page numbers, the chapter
+  openings and the origin of the indentation of a book.

@@ -60,6 +60,8 @@ class GeometryCandidate:
     LAST_LINE_START_LENGTH = 40
     # The pages that a margin lists
     MAXIMUM_LISTED_PAGES = 8
+    # The examples of the text set in a size that the report shows
+    MAXIMUM_SIZE_EXAMPLES = 3
     # A raised mark: a few digits, or one or two symbols
     MARK_TEXT = re.compile(r"^(?:\d{1,3}|[^\w\s]{1,2})$")
     TENTHS = FragmentSize.TENTHS_PER_POINT
@@ -86,6 +88,15 @@ class GeometryCandidate:
         # For each size in tenths, the distance of its decimal value to the nearest
         # rounding boundary, in tenths (0.5 is far, 0 is on the boundary)
         self.size_margins: dict[int, float] = {}
+        # For each size in tenths, the first spans set in it (page, text): what
+        # kind of text a size names (a title, a legend, a mark...)
+        self.size_examples: dict[int, list[tuple[int, str]]] = collections.defaultdict(
+            list
+        )
+        # The fonts that each size is set in, with their characters
+        self.size_fonts: dict[int, collections.Counter] = collections.defaultdict(
+            collections.Counter
+        )
         reader = PdfReader(path)
         fragment_reader = FragmentReader()
         for page_number in range(0, len(reader.pages), every):
@@ -93,6 +104,7 @@ class GeometryCandidate:
             try:
                 self.pages[page_number] = fragment_reader.read(page)
                 self._count_sizes(page)
+                self._keep_examples(page_number, self.pages[page_number])
                 if short_last_lines is not None:
                     self._measure_last_line(page_number, page)
             except NotImplementedError:
@@ -115,6 +127,16 @@ class GeometryCandidate:
             )
 
         page.extract_text(visitor_text=count)
+
+    def _keep_examples(self, page_number: int, spans: list[Span]) -> None:
+        for span in spans:
+            text = span.text.strip()
+            if not text:
+                continue
+            self.size_fonts[span.size_in_tenths][span.base_font_name] += len(text)
+            examples = self.size_examples[span.size_in_tenths]
+            if len(examples) < self.MAXIMUM_SIZE_EXAMPLES:
+                examples.append((page_number, text[: self.LAST_LINE_START_LENGTH]))
 
     def _measure_last_line(self, page_number: int, page) -> None:
         lines = [
@@ -302,6 +324,14 @@ class GeometryCandidate:
             lines.append(
                 f"- {size}: {count} spans, {self.size_characters[size]} characters{flag}"
             )
+            fonts = ", ".join(
+                f"{font} ({characters})"
+                for font, characters in self.size_fonts[size].most_common()
+            )
+            lines.append(f"  - fonts (characters): {fonts}")
+            if size != self.body_size:
+                for page_number, text in self.size_examples[size]:
+                    lines.append(f"  - page {page_number}: {text!r}")
         lines += ["", "### Candidates for the raised marks", ""]
         raised = self.raised_candidates()
         if not raised:

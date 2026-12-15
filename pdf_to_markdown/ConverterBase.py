@@ -36,7 +36,7 @@ class ConverterBase(DocumentBuilder):
             self, pdf_filename, document, structural_info, diagnostics
         )
         # See ImplicitListAnnotator (the fonts of the lead words of the items)
-        document.settings.page_fonts = self._page_fonts
+        document.settings.page_geometries = self._page_geometries
         self.build_document()
 
     def get_document(self):

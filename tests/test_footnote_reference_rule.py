@@ -5,12 +5,16 @@ the size of the footnote references of the book is no part of the last sentence
 import logging
 
 from pdf_to_markdown import (
+    AlignedPage,
     ExtractedPage,
-    PageFontRegistry,
+    GeometryLine,
+    PageGeometry,
+    PageGeometryRegistry,
     PageLayout,
     Paragraph,
     ParagraphMerger,
     Sentence,
+    Span,
     StructuralInfoBase,
     TopLevelChapter,
 )
@@ -18,8 +22,8 @@ from pdf_to_markdown.typo_rules import FootnoteReferenceIsSetInASmallerSize
 
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
 
-BODY_SIZE = 14.4
-REFERENCE_SIZE = 10.8
+BODY_SIZE = 144
+REFERENCE_SIZE = 108
 
 
 class _StructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
@@ -28,29 +32,49 @@ class _StructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
     valid_rules = DeclaresTheMergeRules.valid_rules | {
         FootnoteReferenceIsSetInASmallerSize.name
     }
-    footnote_reference_sizes = frozenset({11})
+    footnote_reference_sizes_in_tenths = frozenset({108})
 
     def holds_new_chapter(self, page_number):
         return False
 
 
 class _StructuralInfoDeclaringNoSize(_StructuralInfo):
-    footnote_reference_sizes = frozenset()
+    footnote_reference_sizes_in_tenths = frozenset()
 
 
-def _page_fonts(
+def _spans(*pieces):
+    """The spans of a page, one per line from the top of the page, from
+    (text, size in tenths) pieces."""
+    return tuple(
+        Span(text, 56, 700 - 14 * place, size)
+        for place, (text, size) in enumerate(pieces)
+    )
+
+
+def _geometry_of(spans):
+    return PageGeometry(
+        tuple(GeometryLine(span.baseline_in_points, (span,)) for span in spans)
+    )
+
+
+def _page_geometries(spans, page_number=1):
+    page_geometries = PageGeometryRegistry()
+    geometry = _geometry_of(spans)
+    page_geometries.add(page_number, geometry, AlignedPage(lines=()))
+    return page_geometries
+
+
+def _page_geometries_ending_with(
     last_fragment_text, last_fragment_size, text_before="The sentence ends."
 ):
-    page_fonts = PageFontRegistry()
-    page_fonts.add(
-        1,
-        [("Font", text_before), ("Font", last_fragment_text)],
-        [BODY_SIZE, last_fragment_size],
+    return _page_geometries(
+        _spans((text_before, BODY_SIZE), (last_fragment_text, last_fragment_size))
     )
-    return page_fonts
 
 
-def _merge(head_text, tail_text, page_fonts, structural_info_class=_StructuralInfo):
+def _merge(
+    head_text, tail_text, page_geometries, structural_info_class=_StructuralInfo
+):
     chapter = TopLevelChapter("Chapter")
     for page_number in (1, 2):
         chapter.add_page(
@@ -63,18 +87,18 @@ def _merge(head_text, tail_text, page_fonts, structural_info_class=_StructuralIn
         chapter.add_sublevel(paragraph)
     chapter.renumber_sublevels()
     ParagraphMerger(
-        structural_info_class(), page_fonts
+        structural_info_class(), page_geometries=page_geometries
     ).reconstitute_paragraphs_spreading_over_two_pages(chapter)
     return chapter.get_sublevels()
 
 
 class TestWithoutTheReference:
-    rule = FootnoteReferenceIsSetInASmallerSize(frozenset({11}))
+    rule = FootnoteReferenceIsSetInASmallerSize(frozenset({108}))
 
     def test_a_number_in_a_declared_size_is_taken_away(self):
         assert (
             self.rule.without_the_reference(
-                "It ends.11", [("F", "It ends."), ("F", "11")], [14.4, 10.8]
+                "It ends.11", _spans(("It ends.", 144), ("11", 108))
             )
             == "It ends."
         )
@@ -82,35 +106,27 @@ class TestWithoutTheReference:
     def test_a_number_in_the_size_of_the_text_stays(self):
         assert (
             self.rule.without_the_reference(
-                "It ends.11", [("F", "It ends."), ("F", "11")], [14.4, 14.4]
+                "It ends.11", _spans(("It ends.", 144), ("11", 144))
             )
             == "It ends.11"
         )
         assert (
             self.rule.without_the_reference(
-                "It costs 3.5", [("F", "It costs 3.5")], [14.4]
+                "It costs 3.5", _spans(("It costs 3.5", 144))
             )
             == "It costs 3.5"
         )
 
     def test_the_reference_need_not_end_the_page(self):
-        fragments = [
-            ("F", "It ends."),
-            ("F", "2"),
-            ("F", " "),
-            ("S", "A pull quote."),
-        ]
-        assert (
-            self.rule.without_the_reference(
-                "It ends.2", fragments, [14.4, 10.8, 14.4, 14.4]
-            )
-            == "It ends."
+        spans = _spans(
+            ("It ends.", 144), ("2", 108), (" ", 144), ("A pull quote.", 144)
         )
+        assert self.rule.without_the_reference("It ends.2", spans) == "It ends."
 
     def test_a_small_number_after_other_text_stays(self):
         assert (
             self.rule.without_the_reference(
-                "It ends.2", [("F", "Another text."), ("F", "2")], [14.4, 10.8]
+                "It ends.2", _spans(("Another text.", 144), ("2", 108))
             )
             == "It ends.2"
         )
@@ -125,7 +141,9 @@ class TestParagraphsAcrossAPageBreak:
         sublevels = _merge(
             "It is shown with colored marks.2",
             "While this model differs.",
-            _page_fonts("2", REFERENCE_SIZE, "It is shown with colored marks."),
+            _page_geometries_ending_with(
+                "2", REFERENCE_SIZE, "It is shown with colored marks."
+            ),
         )
         assert len(sublevels) == 2
 
@@ -133,7 +151,9 @@ class TestParagraphsAcrossAPageBreak:
         sublevels = _merge(
             "It is shown with colored marks.2",
             "While this model differs.",
-            _page_fonts("2", REFERENCE_SIZE, "It is shown with colored marks."),
+            _page_geometries_ending_with(
+                "2", REFERENCE_SIZE, "It is shown with colored marks."
+            ),
         )
         assert sublevels[0].get_sentences()[0].text.endswith("marks.2")
 
@@ -141,25 +161,28 @@ class TestParagraphsAcrossAPageBreak:
         sublevels = _merge(
             "It lasted seven years,2",
             "While this model differs.",
-            _page_fonts("2", REFERENCE_SIZE, "It lasted seven years,"),
+            _page_geometries_ending_with("2", REFERENCE_SIZE, "It lasted seven years,"),
         )
         assert len(sublevels) == 1
 
     def test_a_reference_followed_by_a_pull_quote_is_found(self):
-        page_fonts = PageFontRegistry()
-        page_fonts.add(
-            1,
-            [("F", "It ends."), ("F", "2"), ("S", "A pull quote.")],
-            [BODY_SIZE, REFERENCE_SIZE, BODY_SIZE],
+        page_geometries = _page_geometries(
+            _spans(
+                ("It ends.", BODY_SIZE),
+                ("2", REFERENCE_SIZE),
+                ("A pull quote.", BODY_SIZE),
+            )
         )
-        sublevels = _merge("It ends.2", "While this goes on.", page_fonts)
+        sublevels = _merge("It ends.2", "While this goes on.", page_geometries)
         assert len(sublevels) == 2
 
     def test_a_number_of_the_text_makes_the_head_incomplete(self):
-        sublevels = _merge("It lasted for 11", "years.", _page_fonts("11", BODY_SIZE))
+        sublevels = _merge(
+            "It lasted for 11", "years.", _page_geometries_ending_with("11", BODY_SIZE)
+        )
         assert len(sublevels) == 1
 
     def test_without_a_declared_size_the_rule_warns(self, caplog):
         with caplog.at_level(logging.WARNING):
-            ParagraphMerger(_StructuralInfoDeclaringNoSize(), PageFontRegistry())
+            ParagraphMerger(_StructuralInfoDeclaringNoSize())
         assert "FootnoteReferenceIsSetInASmallerSize" in caplog.text

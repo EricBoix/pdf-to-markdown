@@ -15,8 +15,9 @@ class TitleEndingAPageIsSetInATitleFont(TypoRule):
     of the pictures end pages too and look alike in the layout text: only their
     font or their size differs.
 
-    The fonts are those the book declares (StructuralInfoBase.title_fonts: base
-    font name and size, without the prefix of a font subset). The line must be
+    The fonts are those the book declares (StructuralInfoBase.title_fonts_in_tenths:
+    base font name, without the prefix of a font subset, and size in tenths of a
+    point, see FragmentSize). The line must be
     the last text of the page and be read entirely from the last fragment, which
     is set in one of the fonts.
 
@@ -26,11 +27,13 @@ class TitleEndingAPageIsSetInATitleFont(TypoRule):
     reads. Trap: a rule that holds without any declared title font.
     """
 
-    def __init__(self, title_fonts: frozenset[tuple[str, int]] = frozenset()) -> None:
-        self.title_fonts = title_fonts
+    def __init__(
+        self, title_fonts_in_tenths: frozenset[tuple[str, int]] = frozenset()
+    ) -> None:
+        self.title_fonts_in_tenths = title_fonts_in_tenths
 
-    def is_set_in_a_title_font(self, base_font_name: str, size: float) -> bool:
-        return (base_font_name, round(size)) in self.title_fonts
+    def is_set_in_a_title_font(self, base_font_name: str, size_in_tenths: int) -> bool:
+        return (base_font_name, size_in_tenths) in self.title_fonts_in_tenths
 
     def placeholder_for(self, title_line: str) -> str:
         """What stands in the text of the page for the title."""

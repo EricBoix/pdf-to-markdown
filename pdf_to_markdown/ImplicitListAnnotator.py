@@ -10,7 +10,7 @@ from .ImplicitListFontBasedDeclaration import ImplicitListFontBasedDeclaration
 from .ImplicitListLetteredDeclaration import ImplicitListLetteredDeclaration
 from .ImplicitListMarkerBasedDeclaration import ImplicitListMarkerBasedDeclaration
 from .ImplicitListSpannedDeclaration import ImplicitListSpannedDeclaration
-from .PageFontRegistry import PageFontRegistry
+from .PageGeometryRegistry import PageGeometryRegistry
 
 
 class ImplicitListRole(Enum):
@@ -127,7 +127,7 @@ class ImplicitListAnnotator:
     def __init__(
         self,
         declarations: "tuple[ImplicitListDeclarationBase, ...] | list" = (),
-        page_fonts: PageFontRegistry | None = None,
+        page_geometries: PageGeometryRegistry | None = None,
     ) -> None:
         # The declarations of the book, by kind
         self.declarations: list[ImplicitListSpannedDeclaration] = []
@@ -145,9 +145,11 @@ class ImplicitListAnnotator:
                     f"{type(declaration).__name__} is no declaration of an "
                     "implicit list."
                 )
-        # The fonts of the pages, for the declarations that tell their items by
+        # The geometry of the pages, for the declarations that tell their items by
         # the font of their lead words (see ImplicitListFontBasedDeclaration)
-        self._page_fonts = page_fonts if page_fonts is not None else PageFontRegistry()
+        self._page_geometries = (
+            page_geometries if page_geometries is not None else PageGeometryRegistry()
+        )
         # The text of the pages without whitespaces, with the offset and the font
         # of each of its fragments (see _page_stream), kept once built
         self._page_streams: dict[int, tuple[str, list[tuple[int, str]]]] = {}
@@ -309,17 +311,21 @@ class ImplicitListAnnotator:
         )
 
     def _page_stream(self, page_number: int) -> tuple[str, list[tuple[int, str]]]:
-        """The text of the page that the fonts were kept for, without whitespaces,
-        and for each of its fragments (that holds text) the offset where it starts
-        in it and the base name of its font."""
+        """The text of the page that the geometry was read for, without
+        whitespaces, and for each of its spans (that holds text) the offset where it
+        starts in it and the base name of its font. The spans are read in the order
+        of the page: the lines from the top, the spans of a line from the left."""
         if page_number not in self._page_streams:
             parts: list[str] = []
             starts: list[tuple[int, str]] = []
             offset = 0
-            for font_name, fragment in self._page_fonts.get(page_number):
-                compact_fragment = "".join(fragment.split())
+            geometry = self._page_geometries.get_geometry(page_number)
+            for span in geometry.spans if geometry is not None else ():
+                compact_fragment = "".join(span.text.split())
                 if compact_fragment:
-                    starts.append((offset, FontBlockFinder.base_font_name(font_name)))
+                    starts.append(
+                        (offset, FontBlockFinder.base_font_name(span.font_name))
+                    )
                 parts.append(compact_fragment)
                 offset += len(compact_fragment)
             self._page_streams[page_number] = ("".join(parts), starts)

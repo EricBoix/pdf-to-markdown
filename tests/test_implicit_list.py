@@ -24,12 +24,14 @@ from pdf_to_markdown import (
     ListAnnotationPass,
     MarkdownWriter,
     PageBreakInserter,
-    PageFontRegistry,
+    PageGeometryRegistry,
     PageLayout,
     Paragraph,
     Sentence,
     TopLevelChapter,
 )
+
+from .fixtures.fixture_geometry import geometry_registry_of
 
 DASH_AND_PARENTHESIS = (r"- ", r"\d+\) ")
 
@@ -73,12 +75,14 @@ def plain(text):
     return [("/ABCDEF+MinionPro-Regular", text)]
 
 
-def page_fonts_of(pages):
-    """The fonts of pages: {page number: [fragments of each text, ...]}."""
-    page_fonts = PageFontRegistry()
-    for page_number, texts in pages.items():
-        page_fonts.add(page_number, [fragment for text in texts for fragment in text])
-    return page_fonts
+def page_geometries_of(pages):
+    """The geometry of pages: {page number: [fragments of each text, ...]}."""
+    return geometry_registry_of(
+        {
+            page_number: [fragment for text in texts for fragment in text]
+            for page_number, texts in pages.items()
+        }
+    )
 
 
 class TestImplicitListDeclaration:
@@ -250,7 +254,7 @@ class TestPageRange:
     def test_a_block_inside_the_range_is_a_list(self):
         annotator = ImplicitListAnnotator(
             [lead_words((2, 3))],
-            page_fonts_of({2: [led("Goal: one"), plain("wrapped")]}),
+            page_geometries_of({2: [led("Goal: one"), plain("wrapped")]}),
         )
         placements = annotator.heuristic_annotate(
             [("Goal: one", 2, True), ("wrapped", 2, True)]
@@ -263,7 +267,7 @@ class TestPageRange:
     def test_a_block_outside_the_range_is_no_list(self):
         annotator = ImplicitListAnnotator(
             [lead_words((2, 3))],
-            page_fonts_of({5: [led("Goal: one"), plain("wrapped")]}),
+            page_geometries_of({5: [led("Goal: one"), plain("wrapped")]}),
         )
         placements = annotator.heuristic_annotate(
             [("Goal: one", 5, True), ("wrapped", 5, True)]
@@ -273,7 +277,7 @@ class TestPageRange:
     def test_a_block_ends_at_the_end_of_the_range(self):
         annotator = ImplicitListAnnotator(
             [lead_words((2, 3))],
-            page_fonts_of(
+            page_geometries_of(
                 {
                     3: [led("Goal: one"), plain("wrapped")],
                     4: [led("Goal: two"), plain("wrapped")],
@@ -298,7 +302,7 @@ class TestPageRange:
     def test_a_lead_word_on_a_page_outside_the_range_starts_no_item(self):
         annotator = ImplicitListAnnotator(
             [lead_words((2, 3))],
-            page_fonts_of({2: [led("Goal: one")], 5: [led("Goal: one")]}),
+            page_geometries_of({2: [led("Goal: one")], 5: [led("Goal: one")]}),
         )
         assert annotator.starts_an_item("Goal: one", 2)
         assert not annotator.starts_an_item("Goal: one", 5)
@@ -314,7 +318,7 @@ class TestPageRange:
                 lead_words((2, 2)),
                 ImplicitListFontBasedDeclaration("aims", ("Other-Bold",), (4, 4)),
             ],
-            page_fonts_of(
+            page_geometries_of(
                 {
                     2: [led("Goal: one")],
                     4: [
@@ -345,7 +349,9 @@ class TestPageRange:
 
 class TestOwnMarker:
     def bold_fonts(self):
-        return page_fonts_of({0: [led("1. One: a"), led("10. Ten: b"), led("Goal: c")]})
+        return page_geometries_of(
+            {0: [led("1. One: a"), led("10. Ten: b"), led("Goal: c")]}
+        )
 
     def test_an_item_that_bears_a_marker_of_markdown_gets_no_other(self):
         annotator = ImplicitListAnnotator([lead_words()], self.bold_fonts())
@@ -437,7 +443,7 @@ class TestEnumeratedList:
 
 class TestLeadWordsListWithoutIndentation:
     def bold_italic_fonts(self, *texts):
-        return page_fonts_of(
+        return page_geometries_of(
             {
                 0: [
                     (
@@ -736,7 +742,7 @@ class TestMarkdown:
         assert "- First thing\n\nTitle of a picture\n\n- Last thing" in text
 
     def test_an_indented_block_starting_with_a_lead_word_is_a_list(self):
-        page_fonts = page_fonts_of(
+        page_geometries = page_geometries_of(
             {
                 0: [
                     plain("Running text that spans"),
@@ -748,7 +754,7 @@ class TestMarkdown:
                 ]
             }
         )
-        annotator = ImplicitListAnnotator([lead_words()], page_fonts)
+        annotator = ImplicitListAnnotator([lead_words()], page_geometries)
         placements = annotator.heuristic_annotate(
             [
                 ("Running text that spans", 0, False),
@@ -777,8 +783,8 @@ class TestMarkdown:
         ]
 
     def test_a_block_with_no_lead_word_is_no_list(self):
-        page_fonts = PageFontRegistry()
-        annotator = ImplicitListAnnotator([lead_words()], page_fonts)
+        page_geometries = PageGeometryRegistry()
+        annotator = ImplicitListAnnotator([lead_words()], page_geometries)
         placements = annotator.heuristic_annotate(
             [("One line.", 0, True), ("Another line.", 0, True)]
         )
@@ -958,7 +964,7 @@ class TestItemArranger:
         assert all(len(line) <= 45 for line in lines)
 
     def test_a_sentence_that_starts_with_a_lead_word_starts_an_item(self):
-        page_fonts = page_fonts_of(
+        page_geometries = page_geometries_of(
             {
                 0: [
                     plain("Intro."),
@@ -991,7 +997,7 @@ class TestItemArranger:
             )
         ]
         ImplicitListItemArranger(
-            ImplicitListAnnotator(declarations, page_fonts)
+            ImplicitListAnnotator(declarations, page_geometries)
         ).arrange(chapter)
         assert [item.get_markdown_text() for item in chapter.get_sublevels()] == [
             "Intro.",

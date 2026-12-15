@@ -4,7 +4,7 @@ from .ExtractedPage import ExtractedPage
 from .Model import TopLevelChapter
 from .PageLayout import PageLayout
 from .TableExtractor import TableExtractor
-from .PageFontRegistry import PageFontRegistry
+from .PageGeometryRegistry import PageGeometryRegistry
 from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TableRegistry import TableRegistry
 from .TextExtractor import TextExtractor
@@ -25,7 +25,7 @@ class DocumentBreaker:
     Handles PDF reading, text extraction, and chapter breaking.
 
     The tables cut out of the pages are kept in the given table registry, the
-    fonts of the pages in the given page font registry.
+    geometry of the pages in the given page geometry registry.
     """
 
     def __init__(
@@ -34,9 +34,9 @@ class DocumentBreaker:
         document,
         structural_info,
         table_registry: TableRegistry,
-        page_fonts: PageFontRegistry,
         diagnostics: DiagnosticsReporter | None = None,
         page_top_lines: PageTopLinesRegistry | None = None,
+        page_geometries: PageGeometryRegistry | None = None,
     ) -> None:
         self.document = document
         self.structural_info = structural_info
@@ -64,8 +64,8 @@ class DocumentBreaker:
             self.reader,
             structural_info,
             diagnostics=self._diagnostics,
-            page_fonts=page_fonts,
             page_top_lines=page_top_lines,
+            page_geometries=page_geometries,
         )
         self.extracted_texts = text_extractor.extract_all()
         self.removed_first_line_indentations = (

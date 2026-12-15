@@ -13,7 +13,7 @@ from .PageFirstLineIndentation import (
     PageFirstLineIndentation,
     PageFirstLineIndentationKind,
 )
-from .PageFontRegistry import PageFontRegistry
+from .PageGeometryRegistry import PageGeometryRegistry
 from .PageTopLinesRegistry import PageTopLinesRegistry
 from .typo_rules import (
     FootnoteReferenceIsSetInASmallerSize,
@@ -45,19 +45,21 @@ class ParagraphMerger:
     def __init__(
         self,
         structural_info,
-        page_fonts: PageFontRegistry | None = None,
         diagnostics: DiagnosticsReporter | None = None,
         page_top_lines: PageTopLinesRegistry | None = None,
+        page_geometries: PageGeometryRegistry | None = None,
     ) -> None:
         self.structural_info = structural_info
-        self._page_fonts = page_fonts if page_fonts is not None else PageFontRegistry()
+        self._page_geometries = (
+            page_geometries if page_geometries is not None else PageGeometryRegistry()
+        )
         self._page_top_lines = (
             page_top_lines if page_top_lines is not None else PageTopLinesRegistry()
         )
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         # The lists of the book (see ImplicitListAnnotator)
         self._implicit_lists = ImplicitListAnnotator(
-            structural_info.implicit_list_declarations, self._page_fonts
+            structural_info.implicit_list_declarations, self._page_geometries
         )
         # The rules come from the rule register of the structural information
         self._chapter_rule = structural_info.rule_register.get(
@@ -71,13 +73,13 @@ class ParagraphMerger:
         )
         if (
             self._footnote_rule is not None
-            and not self._footnote_rule.footnote_reference_sizes
+            and not self._footnote_rule.footnote_reference_sizes_in_tenths
         ):
             # Rule FootnoteReferenceIsSetInASmallerSize (its trap), see
             # docs/rules_configurable.md
             self._diagnostics.warn(
                 "The rule FootnoteReferenceIsSetInASmallerSize holds but the "
-                "structural information declares no size (footnote_reference_sizes): "
+                "structural information declares no size (footnote_reference_sizes_in_tenths): "
                 "it finds no footnote reference."
             )
         self._indented_tail_rule = structural_info.rule_if_holds(
@@ -97,11 +99,10 @@ class ParagraphMerger:
         document: this is the copy that the rules are asked about."""
         if self._footnote_rule is None:
             return head
-        text = self._footnote_rule.without_the_reference(
-            head.text,
-            self._page_fonts.get(page_number),
-            self._page_fonts.get_sizes(page_number),
-        )
+        geometry = self._page_geometries.get_geometry(page_number)
+        if geometry is None:
+            return head
+        text = self._footnote_rule.without_the_reference(head.text, geometry.spans)
         return Sentence(text, head.page_layout)
 
     def _first_line_indentation_of_the_tail_page(

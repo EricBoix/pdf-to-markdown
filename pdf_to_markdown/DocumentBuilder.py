@@ -31,7 +31,7 @@ from .PageBreakInserter import PageBreakInserter
 from .PageBreakSeen import PageBreakSeen
 from .SectionDropper import SectionDropper
 from .FontBlockMarker import FontBlockMarker
-from .PageFontRegistry import PageFontRegistry
+from .PageGeometryRegistry import PageGeometryRegistry
 from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TableRegistry import SpanningCellText, TableRegistry
 from .typo_rules import (
@@ -62,19 +62,22 @@ class DocumentBuilder:
         # The tables cut out of the pages while this document is built: they
         # belong to this document only, not to the structural information.
         self._table_registry = TableRegistry()
-        # The fonts of the pages, for the rules that look for blocks set in a
-        # caption font (the text is marked when it reaches the paragraphs)
-        self._page_fonts = PageFontRegistry()
+        # The geometry of the pages, aligned with the lines of their text: the
+        # rules that look at fonts and sizes read it (the blocks set in a caption
+        # font are marked when the text reaches the paragraphs)
+        self._page_geometries = PageGeometryRegistry()
         self._font_block_marker = FontBlockMarker(
-            structural_info, self._page_fonts, diagnostics=self._diagnostics
+            structural_info,
+            self._page_geometries,
+            diagnostics=self._diagnostics,
         )
         # The top lines of the pages, for the rule IndentedTailStartsParagraph
         self._page_top_lines = PageTopLinesRegistry()
         self._paragraph_merger = ParagraphMerger(
             structural_info,
-            self._page_fonts,
             diagnostics=self._diagnostics,
             page_top_lines=self._page_top_lines,
+            page_geometries=self._page_geometries,
         )
         self._section_dropper = SectionDropper(
             structural_info, diagnostics=self._diagnostics
@@ -88,7 +91,7 @@ class DocumentBuilder:
         # The paragraphs of the implicit lists: one paragraph per item
         self._implicit_list_item_arranger = ImplicitListItemArranger(
             ImplicitListAnnotator(
-                structural_info.implicit_list_declarations, self._page_fonts
+                structural_info.implicit_list_declarations, self._page_geometries
             )
         )
         self._page_break_inserter = PageBreakInserter(
@@ -182,9 +185,9 @@ class DocumentBuilder:
             self.document,
             self.structural_info,
             self._table_registry,
-            self._page_fonts,
             diagnostics=self._diagnostics,
             page_top_lines=self._page_top_lines,
+            page_geometries=self._page_geometries,
         )
         document_breaker.break_document_into_chapters()
 

@@ -1,6 +1,8 @@
 from .DiagnosticsReporter import DiagnosticsReporter
-from .ImplicitListFontBasedDeclaration import ImplicitListFontBasedDeclaration
-from .PageFontRegistry import PageFontRegistry
+from .FragmentReader import FragmentReader
+from .GeometryBuilder import GeometryBuilder
+from .LineAligner import LineAligner
+from .PageGeometryRegistry import PageGeometryRegistry
 from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TextSanitizer import TextSanitizer
 from .typo_rules import (
@@ -8,10 +10,6 @@ from .typo_rules import (
     LayoutTextCarriesIndentationAndColumns,
     DiacriticsFoldToBaseLetters,
     IllustrationRepeatingBodyIsDropped,
-    CaptionIsSetInACaptionFont,
-    BoxIsATitledBlockInACaptionFont,
-    TitleEndingAPageIsSetInATitleFont,
-    FootnoteReferenceIsSetInASmallerSize,
 )
 
 
@@ -39,8 +37,8 @@ class TextExtractor:
         reader,
         structural_info,
         diagnostics: DiagnosticsReporter | None = None,
-        page_fonts: PageFontRegistry | None = None,
         page_top_lines: PageTopLinesRegistry | None = None,
+        page_geometries: PageGeometryRegistry | None = None,
     ) -> None:
         self.reader = reader
         self.structural_info = structural_info
@@ -60,22 +58,20 @@ class TextExtractor:
         self._illustration_rule = structural_info.rule_if_holds(
             IllustrationRepeatingBodyIsDropped.name
         )
-        # The fonts of the pages are kept for the rules that look for blocks set in
-        # a caption font (the text itself is left as it is: see FontBlockMarker)
-        self._page_fonts = page_fonts
-        self._fonts_are_needed = page_fonts is not None and (
-            structural_info.rule_if_holds(CaptionIsSetInACaptionFont.name) is not None
-            or structural_info.rule_if_holds(BoxIsATitledBlockInACaptionFont.name)
-            is not None
-            or structural_info.rule_if_holds(TitleEndingAPageIsSetInATitleFont.name)
-            is not None
-            or structural_info.rule_if_holds(FootnoteReferenceIsSetInASmallerSize.name)
-            is not None
-            or any(
-                isinstance(declaration, ImplicitListFontBasedDeclaration)
-                for declaration in structural_info.implicit_list_declarations
+        # The geometry of the pages, read next to the text and aligned with its
+        # lines (None: it is not read)
+        self._page_geometries = page_geometries
+        self._line_aligner = LineAligner(self._diagnostics)
+        # The rules that rewrite the text of a page from its geometry (see
+        # TypoRuleForGeometry)
+        self._geometry_rules = structural_info.geometry_rules()
+        if self._geometry_rules and not self._declares_raised_marks():
+            # Rule FootnoteMarkIsDropped (its trap), see docs/rules_configurable.md
+            self._diagnostics.warn(
+                "The rule FootnoteMarkIsDropped holds but the structural "
+                "information declares no raised mark size (geometry): nothing is "
+                "dropped."
             )
-        )
         # The top lines of the pages, with their indentation, for the rule
         # IndentedTailStartsParagraph (kept whether the document holds the rule or
         # not: the evidence of the rule is read on any document, see
@@ -92,33 +88,52 @@ class TextExtractor:
                 return len(line) - len(line.lstrip(" "))
         return 0
 
-    def _keep_fonts(self, page_number: int, original_page) -> None:
-        """Keeps in the registry of the fonts the fragments of the text of the page
-        with the name of their font, folded the way the text of the page is."""
-        fragments = []
-        sizes = []
+    def _declares_raised_marks(self) -> bool:
+        """Whether the geometry of the book, or of one of its pages, declares a
+        size for the raised marks."""
+        return bool(self.structural_info.geometry.raised_mark_sizes_in_tenths) or any(
+            "raised_mark_sizes_in_tenths" in changed_fields
+            for changed_fields in self.structural_info.geometry_overrides.values()
+        )
 
-        def collect_fragment(fragment_text, _matrix, _text_matrix, font_dict, size):
-            sizes.append(size)
-            font_name = str(font_dict.get("/BaseFont")) if font_dict else None
-            fragments.append(
-                (
-                    font_name,
-                    TextSanitizer.sanitize_characters(
-                        fragment_text.replace("\t", " "), self._folding_rules
-                    ),
-                )
-            )
+    def _apply_geometry_rules(self, page_number: int, page_text: str) -> str:
+        """The text of the page rewritten by the rules that hold, from the
+        geometry that was read for it (the text is left as it is for a page
+        without geometry)."""
+        aligned_page = self._page_geometries.get(page_number)
+        if aligned_page is None:
+            return page_text
+        for rule in self._geometry_rules:
+            page_text = rule.apply_to_page(page_text, aligned_page)
+        return page_text
 
+    def _folded(self, fragment_text: str) -> str:
+        """The text of a fragment as the text of the page is: tabs turned into
+        spaces and folded to ASCII."""
+        return TextSanitizer.sanitize_characters(
+            fragment_text.replace("\t", " "), self._folding_rules
+        )
+
+    def _keep_geometry(self, page_number: int, original_page, page_text: str) -> None:
+        """Reads the geometry of the page (its lines, from the fragments of the
+        visitor, with the declaration of the book for the page) and aligns it
+        with the lines of the text of the page."""
         try:
-            original_page.extract_text(visitor_text=collect_fragment)
+            spans = FragmentReader(fold=self._folded).read(original_page)
         except NotImplementedError:
             self._diagnostics.warn(
-                f"The fonts of page {page_number} cannot be read: its captions and "
-                f"boxes are left in the text."
+                f"The geometry of page {page_number} cannot be read: its lines "
+                f"keep their text alone."
             )
             return
-        self._page_fonts.add(page_number, fragments, sizes)
+        geometry = GeometryBuilder(
+            self.structural_info.geometry_declaration(page_number)
+        ).build(spans)
+        self._page_geometries.add(
+            page_number,
+            geometry,
+            self._line_aligner.align(page_text, geometry, page_number),
+        )
 
     def _read_page_text(self, page_number: int, original_page) -> str:
         """The text of the page, in the layout mode when pypdf can, with the tabs
@@ -180,11 +195,9 @@ class TextExtractor:
             original_page = self.reader.pages[page_number]
             text = self._read_page_text(page_number, original_page)
             text = self._normalize_page_text(text, page_number)
-            # Rules CaptionIsSetInACaptionFont, BoxIsATitledBlockInACaptionFont
-            # and TitleEndingAPageIsSetInATitleFont, see
-            # docs/rules_configurable.md
-            if self._fonts_are_needed:
-                self._keep_fonts(page_number, original_page)
+            if self._page_geometries is not None:
+                self._keep_geometry(page_number, original_page, text)
+                text = self._apply_geometry_rules(page_number, text)
             # Rule IndentedTailStartsParagraph, see docs/rules_configurable.md
             # The indentation of the first lines of the page is read before the
             # leading whitespace is stripped.

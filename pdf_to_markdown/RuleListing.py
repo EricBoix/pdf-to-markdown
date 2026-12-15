@@ -16,7 +16,8 @@ class RuleListing:
     - origin: "package" for the rules of pdf-to-markdown, "book" for the rules that
       the document brings (StructuralInfoBase.book_rules);
     - kind: "merge" (decides whether a page continues a paragraph), "character"
-      (folds characters) or "other";
+      (folds characters), "geometry" (rewrites the text of a page from its
+      geometry) or "other";
     - implicit: True for a rule that always holds (a design choice of the
       converter, a document never declares it);
     - status: what the document declares: "holds", "does_not_hold" or "unknown"

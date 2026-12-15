@@ -34,8 +34,8 @@ pymupdf gives, per line, the spans with their font, size and box.
 - `ImplicitListAnnotator` tells the lead word of an item by looking for the text
   of the paragraph among the fragments of that font on the page (see
   `implicit_lists.md`): a heuristic, not the place of the paragraph.
-- The fonts of the pages come from a second extraction of every page
-  (`TextExtractor._keep_fonts`).
+- The fonts of the pages come from a second extraction of every page (the
+  geometry layer, `FragmentReader`, since `PageFontRegistry` was removed).
 
 ### 3. Lines that mix fonts, and geometry
 

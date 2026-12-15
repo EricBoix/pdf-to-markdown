@@ -106,10 +106,10 @@ footnote reference, whatever the characters around it.
   only the size is kept, with the fonts of the fragments.
 - **Available:** in the book of the 239 spans above.
 - **Absent after sentence punctuation:** in the two other books.
-- **Spike (done):** the visitor that `TextExtractor._keep_fonts` already passes
-  to pypdf gives the size of each span (the font size times the scale of the
-  text matrix and of the current matrix), so the extraction path need not
-  change. Digit-only spans smaller than 85% of the body size of their page, with
+- **Spike (done):** the visitor that `TextExtractor` passes to pypdf
+  (`FragmentReader` now) gives the size of each span (the font size times the
+  scale of the text matrix and of the current matrix), so the extraction path
+  need not change. Digit-only spans smaller than 85% of the body size of their page, with
   text before them, counted on the three books converted so far:
   - first book: 239 spans (size 10.8 against 14.4, a ratio of 0.75), the same
     239 as above. By what precedes them: 160 sentence punctuation, 23 other
@@ -125,8 +125,8 @@ footnote reference, whatever the characters around it.
   available: in the first book all 239 spans stand on the baseline of the text
   before them in the text matrix that pypdf reports (the rise operator is not
   applied), and the colour is not given to the visitor. A size rule needs the
-  structural information to name the size (as `title_fonts` does), or a
-  position of the span in the text of the page.
+  structural information to name the size (as `title_fonts_in_tenths` does), or
+  a position of the span in the text of the page.
 - **Done:** the rule `FootnoteReferenceIsSetInASmallerSize` (see
   [rules_configurable.md](rules_configurable.md)) replaces the digit tolerance of
   `TypoRuleForMerge.TERMINAL_PUNCTUATION`. The references stay in the text.

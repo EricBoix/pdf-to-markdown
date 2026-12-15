@@ -6,7 +6,7 @@ verify the normalization rules (tab→space, lstrip) without needing a real PDF.
 
 from unittest.mock import MagicMock
 
-from pdf_to_markdown import TextExtractor
+from pdf_to_markdown import GeometryDeclaration, PageGeometryRegistry, TextExtractor
 from pdf_to_markdown.typo_rules import (
     DiacriticsFoldToBaseLetters,
     SmileyGlyphsFoldToAnEmoticon,
@@ -146,3 +146,108 @@ def test_layout_fallback_is_not_reported_without_the_rule(caplog):
     with caplog.at_level("WARNING", logger="pdf_to_markdown"):
         TextExtractor(reader, si).extract_all()
     assert caplog.text == ""
+
+
+def _page_with_fragments(layout_text, fragments):
+    """A mock page: the layout text for the layout mode, the fragments (text, x,
+    y, font size) for the visitor."""
+    page = MagicMock()
+
+    def extract_text(extraction_mode=None, visitor_text=None):
+        if visitor_text is not None:
+            for text, x_pt, baseline, font_size in fragments:
+                visitor_text(
+                    text,
+                    [1, 0, 0, 1, 0, 0],
+                    [1, 0, 0, 1, x_pt, baseline],
+                    {"/BaseFont": "/Font"},
+                    font_size,
+                )
+            return ""
+        return layout_text
+
+    page.extract_text.side_effect = extract_text
+    return page
+
+
+def _reader_of(*pages):
+    reader = MagicMock()
+    reader.pages = list(pages)
+    return reader
+
+
+class TestGeometryNextToTheText:
+    def _structural_info(self, page_count, held_rules=()):
+        _, si = _make_mock(["" for _ in range(page_count)], held_rules)
+        si.geometry_declaration.return_value = GeometryDeclaration()
+        return si
+
+    def test_the_geometry_of_a_page_is_aligned_with_its_text(self):
+        page = _page_with_fragments(
+            "      First line\n   Second line",
+            [("First line", 56, 700, 10.0), ("Second line", 56, 686, 10.0)],
+        )
+        registry = PageGeometryRegistry()
+        TextExtractor(
+            _reader_of(page), self._structural_info(1), page_geometries=registry
+        ).extract_all()
+        aligned_page = registry.get(0)
+        assert aligned_page.is_aligned
+        assert [line.line_index for line in aligned_page.lines] == [0, 1]
+        assert [span.size_in_tenths for span in aligned_page.lines[0].spans] == [100]
+        assert aligned_page.lines[0].spans[0].baseline_in_points == 700
+
+    def test_the_text_is_the_same_with_or_without_the_geometry(self):
+        fragments = [("First line", 56, 700, 10.0)]
+        text = "      First line\tof text"
+        without = TextExtractor(
+            _reader_of(_page_with_fragments(text, fragments)), self._structural_info(1)
+        ).extract_all()
+        with_geometry = TextExtractor(
+            _reader_of(_page_with_fragments(text, fragments)),
+            self._structural_info(1),
+            page_geometries=PageGeometryRegistry(),
+        ).extract_all()
+        assert with_geometry == without
+
+    def test_the_geometry_is_not_read_without_a_registry(self):
+        page = _page_with_fragments("Text", [("Text", 56, 700, 10.0)])
+        TextExtractor(_reader_of(page), self._structural_info(1)).extract_all()
+        visitor_calls = [
+            call
+            for call in page.extract_text.call_args_list
+            if call.kwargs.get("visitor_text")
+        ]
+        assert visitor_calls == []
+
+    def test_the_text_of_the_spans_is_folded_like_the_text_of_the_page(self):
+        page = _page_with_fragments(
+            "caf\u00e9\tau lait", [("caf\u00e9\tau lait", 56, 700, 10.0)]
+        )
+        registry = PageGeometryRegistry()
+        TextExtractor(
+            _reader_of(page),
+            self._structural_info(1, (DiacriticsFoldToBaseLetters({"\u00e9": "e"}),)),
+            page_geometries=registry,
+        ).extract_all()
+        aligned_page = registry.get(0)
+        assert aligned_page.is_aligned
+        assert aligned_page.lines[0].spans[0].text == "cafe au lait"
+
+    def test_a_page_that_pypdf_cannot_read_keeps_its_text_alone(self, caplog):
+        page = MagicMock()
+
+        def extract_text(extraction_mode=None, visitor_text=None):
+            if visitor_text is not None:
+                raise NotImplementedError
+            return "Some text"
+
+        page.extract_text.side_effect = extract_text
+        registry = PageGeometryRegistry()
+        with caplog.at_level("WARNING"):
+            result = TextExtractor(
+                _reader_of(page), self._structural_info(1), page_geometries=registry
+            ).extract_all()
+        assert result == {0: "Some text"}
+        assert registry.get(0) is None
+        assert "geometry of page 0 cannot be read" in caplog.text

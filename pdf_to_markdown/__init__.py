@@ -49,11 +49,25 @@ from .TextSanitizer import TextSanitizer
 from .ParagraphMerger import ParagraphMerger
 from .ExtractedPage import ExtractedPage
 from .PageInfo import PageInfo, TypoFix
+from .MatrixProduct import MatrixProduct
+from .FragmentSize import FragmentSize
+from .Span import Span, SpanRole
+from .GeometryLine import GeometryLine
+from .PageGeometry import PageGeometry
+from .FragmentReader import FragmentReader
+from .GeometryBuilder import GeometryBuilder
+from .AlignedLine import AlignedLine
+from .AlignedPage import AlignedPage
+from .LineAligner import LineAligner
+from .PageGeometryRegistry import PageGeometryRegistry
+from .GeometryDeclaration import GeometryDeclaration
+from .GeometryDeclarations import GeometryDeclarations
 from .TypoFixer import TypoFixer
 from .SentenceBreaker import SentenceBreaker
 from .typo_rules import (
     TypoRule,
     TypoRuleForDocument,
+    TypoRuleForGeometry,
     TypoRuleForMerge,
     TypoRuleRegister,
     TypoRuleStatus,
@@ -82,7 +96,6 @@ from .CaptionPlaceholder import CaptionPlaceholder
 from .TitlePlaceholder import TitlePlaceholder
 from .FontBlockFinder import FontBlock, FontBlockFinder
 from .FontBlockMarker import FontBlockMarker
-from .PageFontRegistry import PageFontRegistry
 from .PageFirstLineIndentation import (
     PageFirstLineIndentation,
     PageFirstLineIndentationKind,

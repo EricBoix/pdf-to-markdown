@@ -8,7 +8,7 @@ from pdf_to_markdown import (
     FontBlock,
     FontBlockFinder,
     FontBlockMarker,
-    PageFontRegistry,
+    PageGeometryRegistry,
     StructuralInfoBase,
 )
 from pdf_to_markdown.Part import PartKind
@@ -17,6 +17,8 @@ from pdf_to_markdown.typo_rules import (
     BoxIsATitledBlockInACaptionFont,
     CaptionIsSetInACaptionFont,
 )
+
+from .fixtures.fixture_geometry import geometry_registry_of
 
 CAPTION_FONT = "CronosPro-LtCapt"
 BODY_FONT = "MinionPro-Regular"
@@ -240,7 +242,7 @@ class TestDeclaredByTheDocument:
 
     def test_rules_that_hold_without_font_are_reported(self, caplog):
         caplog.set_level("WARNING", logger="pdf_to_markdown")
-        FontBlockMarker(_DeclaringNoFont(), PageFontRegistry())
+        FontBlockMarker(_DeclaringNoFont(), PageGeometryRegistry())
         assert "declares no caption font" in caplog.text
 
 
@@ -251,16 +253,16 @@ class TestFontBlockMarker:
 
         if valid_rules is not None:
             _Info.valid_rules = valid_rules
-        page_fonts = PageFontRegistry()
-        page_fonts.add(
-            3,
-            [
-                (BODY_FONT, "Running text. "),
-                (CAPTION_FONT, "Care for the mind like a skilled gardener."),
-                (BODY_FONT, "More text."),
-            ],
+        page_geometries = geometry_registry_of(
+            {
+                3: [
+                    (BODY_FONT, "Running text. "),
+                    (CAPTION_FONT, "Care for the mind like a skilled gardener."),
+                    (BODY_FONT, "More text."),
+                ]
+            }
         )
-        return FontBlockMarker(_Info(), page_fonts)
+        return FontBlockMarker(_Info(), page_geometries)
 
     def test_a_caption_is_replaced_by_its_placeholder(self):
         marked = self._marker().mark(

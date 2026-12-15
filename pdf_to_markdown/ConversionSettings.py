@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
 from .ImplicitListDeclarationBase import ImplicitListDeclarationBase
-from .PageFontRegistry import PageFontRegistry
+from .PageGeometryRegistry import PageGeometryRegistry
 
 
 @dataclass
@@ -17,7 +17,7 @@ class ConversionSettings:
     implicit_list_declarations: list[ImplicitListDeclarationBase] = field(
         default_factory=list
     )
-    # The fonts of the pages (see PageFontRegistry), None when not kept
-    page_fonts: PageFontRegistry | None = None
+    # The geometry of the pages (see PageGeometryRegistry), None when not kept
+    page_geometries: PageGeometryRegistry | None = None
     # See LineWrapper (None: the lines of the paragraphs are never broken)
     maximum_line_length: int | None = None

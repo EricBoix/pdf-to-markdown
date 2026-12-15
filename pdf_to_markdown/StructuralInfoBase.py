@@ -1,5 +1,9 @@
 from abc import ABC, abstractmethod
+from types import MappingProxyType
+from typing import Mapping
 from .Errors import ConverterError
+from .GeometryDeclaration import GeometryDeclaration
+from .GeometryDeclarations import GeometryDeclarations
 from .ImplicitListDeclarationBase import ImplicitListDeclarationBase
 from .PageInfo import PageInfo
 from .TableDeclaration import TableDeclaration
@@ -7,6 +11,7 @@ from .typo_rules import (
     TypoRule,
     TypoRuleForCharacters,
     TypoRuleForDocument,
+    TypoRuleForGeometry,
     TypoRuleRegister,
     TypoRuleStatus,
 )
@@ -105,12 +110,35 @@ class StructuralInfoBase(ABC):
 
     # The (base name of the font without the prefix of a font subset, size) in
     # which the book sets its titles, that the rule
-    # TitleEndingAPageIsSetInATitleFont looks for at the end of a page.
-    title_fonts: frozenset[tuple[str, int]] = frozenset()
+    # TitleEndingAPageIsSetInATitleFont looks for at the end of a page. The size is
+    # the effective size (scaled by the matrices) in tenths of a point: 16.6 points
+    # is 166 (see FragmentSize).
+    title_fonts_in_tenths: frozenset[tuple[str, int]] = frozenset()
 
-    # The sizes (rounded) in which the book sets its footnote references, that the
-    # rule FootnoteReferenceIsSetInASmallerSize looks for at the end of a page.
-    footnote_reference_sizes: frozenset[int] = frozenset()
+    # The sizes in which the book sets its footnote references, that the rule
+    # FootnoteReferenceIsSetInASmallerSize looks for at the end of a page, in tenths
+    # of a point like title_fonts_in_tenths: 10.8 points is 108.
+    footnote_reference_sizes_in_tenths: frozenset[int] = frozenset()
+
+    # The declarations whose unit changed (they were the size that the visitor
+    # reports, rounded, that is no size when the matrices hold it) and their
+    # new name: a book that still holds the old one is refused, since it would
+    # silently find nothing.
+    OBSOLETE_SIZE_DECLARATIONS: dict[str, str] = {
+        "title_fonts": "title_fonts_in_tenths",
+        "footnote_reference_sizes": "footnote_reference_sizes_in_tenths",
+    }
+
+    # The whole numbers that the geometry layer compares with (see
+    # GeometryDeclaration and docs/design_exact_geometry.md): the default of the
+    # book, and the overrides of the pages or ranges of pages (a page number or
+    # range(first, after_last) as the key, the fields that change as the value,
+    # the others are inherited from the default). A derived class overrides
+    # them, a class attribute is enough.
+    geometry: GeometryDeclaration = GeometryDeclaration()
+    geometry_overrides: Mapping[int | range, Mapping[str, object]] = MappingProxyType(
+        {}
+    )
 
     # The language of the book, as NLTK names it: its sentences are cut by the
     # tokenizer of that language (rule SentencesEndWhereTheEnglishTokenizerSaysSo).
@@ -168,17 +196,39 @@ class StructuralInfoBase(ABC):
         # The pages dropped by the rule IllustrationRepeatingBodyIsDropped, found
         # once the text of the pages is extracted
         self._pages_repeating_the_body: set[int] = set()
+        self._check_obsolete_size_declarations()
         # The typographic rules, handed to the code that acts on them (the only
         # place where the register of the package is built)
         self.rule_register = TypoRuleRegister.default(
             self.diacritic_foldings,
             self.caption_maximum_lines,
-            self.title_fonts,
-            self.footnote_reference_sizes,
+            self.title_fonts_in_tenths,
+            self.footnote_reference_sizes_in_tenths,
             self.language,
             self.book_rules,
         )
         self._check_rule_declarations()
+        # Checked at once: the geometry declarations do not depend on the pages
+        self._geometry_declarations = GeometryDeclarations(
+            self.geometry, self.geometry_overrides
+        )
+
+    def _check_obsolete_size_declarations(self) -> None:
+        for old_name, new_name in self.OBSOLETE_SIZE_DECLARATIONS.items():
+            if hasattr(self, old_name):
+                raise ConverterError(
+                    f"{type(self).__name__} declares {old_name}, which is now "
+                    f"{new_name}: the sizes are the effective size in tenths of a "
+                    f"point (a size of 16.6 points is 166), not the size that the "
+                    f"visitor reports rounded."
+                )
+
+    # --- Geometry: what the document declares to the geometry layer
+
+    def geometry_declaration(self, page_number: int) -> GeometryDeclaration:
+        """The geometry declaration that holds for a page: the default of the
+        book, or the one that the overrides of the page make of it."""
+        return self._geometry_declarations.for_page(page_number)
 
     # --- Rules: what the document declares about the typographic rules (see TypoRule)
 
@@ -224,6 +274,15 @@ class StructuralInfoBase(ABC):
         return [
             rule
             for rule in self.rule_register.document_rules()
+            if self.rule_holds(rule.name)
+        ]
+
+    def geometry_rules(self) -> list[TypoRuleForGeometry]:
+        """The rules rewriting the text of a page from its geometry that the
+        document holds, to be applied by TextExtractor to each page."""
+        return [
+            rule
+            for rule in self.rule_register.geometry_rules()
             if self.rule_holds(rule.name)
         ]
 

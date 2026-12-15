@@ -218,12 +218,13 @@ of a page, and written as a plain paragraph.
 - **Boundary:** a line that mixes a caption font and another font is not part of
   a block and stays in the running text.
 - **Code:** `typo_rules/CaptionIsSetInACaptionFont.py`; the blocks are found by
-  `FontBlockFinder`. The fonts of each page are kept when the page is extracted
-  (`TextExtractor`, a second extraction of the page with the visitor of pypdf,
-  into the `PageFontRegistry`), the text itself is left as it is. Action site
-  `FontBlockMarker`, called by `LevelBreaker` when the text of a page is about
-  to be split into paragraphs, that is once the chapters, the sub-chapters and
-  the sections were found in it: it replaces the caption by its placeholder. The
+  `FontBlockFinder`. The geometry of each page (its spans, with their font and
+  size) is read when the page is extracted (`TextExtractor`, with the visitor of
+  pypdf, into the `PageGeometryRegistry`), the text itself is left as it is.
+  Action site `FontBlockMarker`, called by `LevelBreaker` when the text of a
+  page is about to be split into paragraphs, that is once the chapters, the
+  sub-chapters and the sections were found in it: it replaces the caption by its
+  placeholder. The
   splitter turns the placeholder into a caption part (`CaptionPlaceholder`,
   `ParagraphAndBlockquoteSplitter`), the level breaker into a `CaptionParagraph`,
   which `ParagraphMerger` never takes for the first or the last paragraph of a
@@ -271,8 +272,9 @@ with a digit that belongs to the sentence). The reference stays in the text: the
 merge rules are asked about the sentence without it.
 
 - **Declaration:** the rule in `valid_rules`, and the class attribute
-  `footnote_reference_sizes` of the structural information: the set of the sizes
-  (rounded) of the references of the book.
+  `footnote_reference_sizes_in_tenths` of the structural information: the set of
+  the sizes of the references of the book, the effective size (scaled by the
+  matrices) in tenths of a point (10.8 points is 108, see `FragmentSize`).
 - **Boundary:** only the last sentence of a page is looked at, and only when it
   ends with digits that the page holds as a fragment of digits alone, in a
   declared size, right after the text of the sentence (a pull quote or a box may
@@ -280,13 +282,40 @@ merge rules are asked about the sentence without it.
   available from the extractor, and a size alone would take for references the
   small page numbers of a table of contents: a book declares the rule only where
   the sizes are those of its footnotes.
-- **Code:** `typo_rules/FootnoteReferenceIsSetInASmallerSize.py`; the sizes of the
-  fragments are kept with their fonts (`PageFontRegistry`); action site
-  `ParagraphMerger`, which hands the rules a copy of the last sentence of the
+- **Code:** `typo_rules/FootnoteReferenceIsSetInASmallerSize.py`; the spans of
+  the page, with their sizes, are read from the `PageGeometryRegistry`; action
+  site `ParagraphMerger`, which hands the rules a copy of the last sentence of the
   page without its reference. It replaces the digits that
   `TypoRuleForMerge.TERMINAL_PUNCTUATION` used to accept after the punctuation,
   for every book.
 - **Trap:** a rule that holds without any declared size.
+
+## FootnoteMarkIsDropped
+
+The raised marks of the text are the footnote references of the book, and they
+are dropped from the text: "mindfulness.3 This is" reads "mindfulness. This is".
+The pdf extraction leaves the digit glued to the word ("Abhidhamma1 section"), and
+a reference that glues a sentence to the next one makes the tokenizer cut it
+elsewhere than the reader does: once the references are gone the numbering of
+the sentences of the book may move, so turning the rule on is a decision of the
+steward of the book, who updates the reference of the conversion.
+
+- **Declaration:** the rule in `valid_rules`, and the geometry of the book
+  (`geometry` and `geometry_overrides` of the structural information, see
+  `GeometryDeclaration`): `raised_mark_sizes_in_tenths` and
+  `raised_mark_maximum_offset`. That a raised mark is a footnote reference is the
+  belief that the rule states; the geometry layer only finds the marks.
+  `docs/Layout_vs_position/geometry_candidate.py` proposes the numbers.
+- **Boundary:** only the text of the spans that the geometry flags as raised marks
+  is dropped, and only on a line whose letters are those of its spans. The
+  footnotes at the bottom of the pages are dropped by the `Sanitizer` of the
+  book, not by this rule. It does not need the rule
+  `FootnoteReferenceIsSetInASmallerSize`, which only tells the merge rules about
+  the digits that end a page and keeps them in the text.
+- **Code:** `typo_rules/FootnoteMarkIsDropped.py`, of the kind
+  `TypoRuleForGeometry`; action site `TextExtractor.extract_all`, once the
+  geometry of the page is read and aligned with its text.
+- **Trap:** a rule that holds without any declared raised mark size.
 
 ## TitleEndingAPageIsSetInATitleFont
 
@@ -301,16 +330,17 @@ pictures end pages too and look alike in the layout text; only their font or
 their size differs.
 
 - **Declaration:** the rule in `valid_rules`, and the class attribute
-  `title_fonts` of the structural information: a set of (base name of the
-  font without the prefix of a font subset, size).
+  `title_fonts_in_tenths` of the structural information: a set of (base name of
+  the font without the prefix of a font subset, size), the size being the
+  effective size in tenths of a point (16.6 points is 166, see `FragmentSize`).
 - **Boundary:** only the last text of a page is looked at, and only when the
   last fragment of the page reads, letter for letter, as the last line of the
   text. A title in the middle of a page is left to the pattern of the book.
-- **Code:** `typo_rules/TitleEndingAPageIsSetInATitleFont.py`; the sizes of
-  the fragments are kept with their fonts (`PageFontRegistry`); action site
-  `FontBlockMarker.mark_ending_title`, called by `LevelBreaker` before the text
-  is split into the sublevels of a level, which replaces the line by its
-  placeholder (`TitlePlaceholder`). The splitter of the level that the title
+- **Code:** `typo_rules/TitleEndingAPageIsSetInATitleFont.py`; the spans of
+  the page, with their fonts and sizes, are read from the `PageGeometryRegistry`;
+  action site `FontBlockMarker.mark_ending_title`, called by `LevelBreaker`
+  before the text is split into the sublevels of a level, which replaces the line
+  by its placeholder (`TitlePlaceholder`). The splitter of the level that the title
   names reads the placeholder as it reads a name (the splitter of the book
   decides which level that is: the placeholder is left alone by the splitters of
   the other levels). The pattern of the book is not involved: it still decides
@@ -374,6 +404,41 @@ that opens a chapter has no header: the chapter name was taken out of its text.
   the conversion (`ConverterError`), naming the page, the pattern and the
   beginning of the text.
 
+## IlluminatedLettering
+
+A page that opens with an illumination (a decorated first letter, set larger
+than the text and spreading over two lines, also called a drop capital) confuses
+the extraction of the text: the letter ends up away from the first word of the
+paragraph. The rule puts it back before the first word. Illuminations are rare,
+hence the rule is opt-in, page by page.
+
+- **Declaration:** the rule in `valid_rules`, and in `pages_info` the key
+  `illumination: True` of each page that opens with an illumination. The page is
+  not necessarily one that opens a chapter of the top level of the document (the
+  chapters of a book may be a lower level). Two ways to find the letter:
+  - the optional key `illumination_delimiter` of the page: the letter followed
+    by the text that stands after it in the extracted text (e.g. `"Wwords"`),
+    for a letter that ends up mid-text, after a return character. The key is
+    refused without `illumination`.
+  - without delimiter, the pattern: a title, blank lines, then a first line of
+    text that misses its first letter (it starts with a lowercase letter) while
+    the letter is the first character of the second line.
+- **Boundary:** only the pages that declare it are repaired, the rule never
+  detects an illumination. A letter that is a word on its own (`I`, `A`) is
+  separated from the word that follows it. With a delimiter, the hand made
+  spacing of the first lines of a page that opens a chapter of the top level is
+  removed too.
+- **Code:** `typo_rules/IlluminatedLettering.py`; action site
+  `DocumentBreaker._treat_page_text`, which asks the rule for each page that
+  declares an illumination, right before the sanitizer of the book. Without the
+  rule nothing is repaired, and a page that declares an illumination is reported
+  (a warning of the logger `pdf_to_markdown`).
+- **Trap:** a page that declares an illumination where nothing is found to
+  repair stops the conversion (`ConverterError`), naming the page: a delimiter
+  that is not found, or found more than once; a text that is not a title
+  followed by blank lines and two lines; a first line that does not start with a
+  lowercase letter.
+
 ## KeyPointIsAPullQuote
 
 A "key point" box, set apart on a page (a title, then a few lines), is written
@@ -398,8 +463,8 @@ the lines of the body keep one line each.
 
 ## Rules that a book brings
 
-A convention that only one book has (the repair of the illuminated initial of
-its chapters, for example) needs no place in this package. The book defines the
+A convention that only one book has (the folding of its bullets, for example)
+needs no place in this package. The book defines the
 rule as a class that derives from `TypoRule` in its own repository, and lists an
 instance in the class attribute `book_rules` of its structural information.
 

@@ -53,7 +53,7 @@ class ListAnnotationPass:
         if not settings.implicit_list_declarations:
             return [None] * len(sublevels)
         placements = ImplicitListAnnotator(
-            settings.implicit_list_declarations, settings.page_fonts
+            settings.implicit_list_declarations, settings.page_geometries
         ).heuristic_annotate(chapter.implicit_list_entries())
         for sublevel, placement in zip(sublevels, placements):
             if isinstance(sublevel, Paragraph):

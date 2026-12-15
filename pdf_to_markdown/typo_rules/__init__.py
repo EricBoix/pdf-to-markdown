@@ -5,6 +5,7 @@ from .BlockquoteRepeatingParagraphIsDropped import BlockquoteRepeatingParagraphI
 from .BoxIsATitledBlockInACaptionFont import BoxIsATitledBlockInACaptionFont
 from .CaptionIsSetInACaptionFont import CaptionIsSetInACaptionFont
 from .DiacriticsFoldToBaseLetters import DiacriticsFoldToBaseLetters
+from .FootnoteMarkIsDropped import FootnoteMarkIsDropped
 from .FootnoteReferenceIsSetInASmallerSize import FootnoteReferenceIsSetInASmallerSize
 from .TitleEndingAPageIsSetInATitleFont import (
     TitleEndingAPageIsSetInATitleFont,
@@ -41,6 +42,7 @@ from .TableRowIsOnItsPrintedPage import TableRowIsOnItsPrintedPage
 from .TypoRule import TypoRule
 from .TypoRuleForCharacters import TypoRuleForCharacters
 from .TypoRuleForDocument import TypoRuleForDocument
+from .TypoRuleForGeometry import TypoRuleForGeometry
 from .TypoRuleForMerge import TypoRuleForMerge
 from .TypoRuleRegister import TypoRuleRegister
 from .TypoRuleStatus import TypoRuleStatus

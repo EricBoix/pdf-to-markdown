@@ -1,6 +1,6 @@
 from .DiagnosticsReporter import DiagnosticsReporter
 from .FontBlockFinder import FontBlock, FontBlockFinder
-from .PageFontRegistry import PageFontRegistry
+from .PageGeometryRegistry import PageGeometryRegistry
 from .StructuralInfoBase import StructuralInfoBase
 from .typo_rules import (
     CaptionIsSetInACaptionFont,
@@ -26,11 +26,11 @@ class FontBlockMarker:
     def __init__(
         self,
         structural_info: StructuralInfoBase,
-        page_fonts: PageFontRegistry,
+        page_geometries: PageGeometryRegistry,
         diagnostics: DiagnosticsReporter | None = None,
     ) -> None:
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
-        self._page_fonts = page_fonts
+        self._page_geometries = page_geometries
         # The rules (None when the document does not hold them) come from the
         # structural information
         self._caption_rule = structural_info.rule_if_holds(
@@ -46,12 +46,12 @@ class FontBlockMarker:
         # For each page, the runs that were read in the text of the page, as the
         # text reaches the splitter in pieces
         self._runs_read: dict[int, set[int]] = {}
-        if self._title_rule is not None and not self._title_rule.title_fonts:
+        if self._title_rule is not None and not self._title_rule.title_fonts_in_tenths:
             # Rule TitleEndingAPageIsSetInATitleFont (its trap), see
             # docs/rules_configurable.md
             self._diagnostics.warn(
                 "The rule TitleEndingAPageIsSetInATitleFont holds but the "
-                "structural information declares no title font (title_fonts): "
+                "structural information declares no title font (title_fonts_in_tenths): "
                 "nothing can be recognized."
             )
         if (
@@ -83,7 +83,7 @@ class FontBlockMarker:
         """
         if not self.is_needed:
             return text
-        fragments = self._page_fonts.get(page_number)
+        fragments = self._fragments_of(page_number)
         page_lines = text.split("\n")
         blocks, runs_read = self._finder.find_blocks(page_lines, fragments)
         self._runs_read.setdefault(page_number, set()).update(runs_read)
@@ -152,24 +152,31 @@ class FontBlockMarker:
         )
         return marked_lines
 
+    def _fragments_of(self, page_number: int) -> list[tuple[str | None, str]]:
+        """The pieces of text of the page with the name of their font, in the order
+        that the page is read (none for a page whose geometry was not read)."""
+        geometry = self._page_geometries.get_geometry(page_number)
+        if geometry is None:
+            return []
+        return [(span.font_name, span.text) for span in geometry.spans]
+
     def _ends_in_a_title(self, lines: list[str], page_number: int) -> bool:
         """Whether the last line of the text is the last text of the page and is
-        set in a font and a size of the titles."""
-        fragments = self._page_fonts.get(page_number)
-        sizes = self._page_fonts.get_sizes(page_number)
+        set in a font and a size of the titles: the last span of the page, in
+        reading order, that holds letters."""
+        geometry = self._page_geometries.get_geometry(page_number)
         non_blank_lines = [line for line in lines if line.strip()]
-        if not non_blank_lines or len(sizes) != len(fragments):
+        if geometry is None or not non_blank_lines:
             return False
         last_line_letters = FontBlockFinder.letters_of(non_blank_lines[-1])
-        for (font_name, fragment_text), size in zip(
-            reversed(fragments), reversed(sizes)
-        ):
-            fragment_letters = FontBlockFinder.letters_of(fragment_text)
-            if not fragment_letters:
+        for span in reversed(geometry.spans):
+            span_letters = FontBlockFinder.letters_of(span.text)
+            if not span_letters:
                 continue
-            return fragment_letters == last_line_letters and (
+            return span_letters == last_line_letters and (
                 self._title_rule.is_set_in_a_title_font(
-                    FontBlockFinder.base_font_name(font_name), size
+                    FontBlockFinder.base_font_name(span.font_name),
+                    span.size_in_tenths,
                 )
             )
         return False
@@ -179,7 +186,7 @@ class FontBlockMarker:
         (rules CaptionIsSetInACaptionFont and BoxIsATitledBlockInACaptionFont, their
         trap). To be called once the whole document was split."""
         for page_number, runs_read in sorted(self._runs_read.items()):
-            runs = self._finder.runs(self._page_fonts.get(page_number))
+            runs = self._finder.runs(self._fragments_of(page_number))
             for run_index, run in enumerate(runs):
                 if (
                     run_index not in runs_read

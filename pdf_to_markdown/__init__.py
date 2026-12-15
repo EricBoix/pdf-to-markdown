@@ -101,7 +101,7 @@ from .PageFirstLineIndentation import (
     PageFirstLineIndentation,
     PageFirstLineIndentationKind,
 )
-from .PageTopLinesRegistry import PageTopLinesRegistry
+from .FirstLineIndentationReader import FirstLineIndentationReader
 from .TablePlaceholder import TablePlaceholder
 from .TableRegistry import SpanningCellText, TableContent, TableRegistry
 from .DroppedElementNote import DroppedElementNote

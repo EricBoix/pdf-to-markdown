@@ -56,15 +56,14 @@ last sentence of the page before. It is asked right after
 before `UnpunctuatedHeadContinues`: the head of a page break can be the title of
 a dropped illustration, which has no terminal punctuation.
 
-- **Indent:** counted in whitespaces of the layout text of the page, as
-  `TextExtractor` extracts it (`PageTopLinesRegistry` keeps the first lines of
-  each page before the leading whitespace is stripped). The first printed line
-  of the page (found by its first letters) is indented when it starts at least
-  two whitespaces (`PageFirstLineIndentation.MINIMUM_INDENT_CHARACTERS`) to the
-  right of the line below it. Two lines of the same page are compared, since
-  the layout text reads the indentation against the leftmost text of each page.
-  A margin start, a block indent (both lines indented alike) or a hanging
-  indent says nothing.
+- **Indent:** read in points from the geometry of the page
+  (`FirstLineIndentationReader`). The first printed line of the page (found by
+  its first letters) is indented when the left end of its text is at least
+  `first_line_indent_in_points` (a whole number that the book declares in its
+  `GeometryDeclaration`) to the right of the line below it. Two lines of the
+  same page are compared. A margin start, a block indent (both lines indented
+  alike) or a hanging indent says nothing. A book that holds the rule and
+  declares no such number gets a warning (its trap) and the rule knows nothing.
 - **Never says "continues":** a page that opens at the margin may continue the
   paragraph above or not (see `MarginStartContinues` in
   [rules_possible.md](rules_possible.md)).

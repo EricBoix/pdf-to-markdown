@@ -5,7 +5,6 @@ from .Model import TopLevelChapter
 from .PageLayout import PageLayout
 from .TableExtractor import TableExtractor
 from .PageGeometryRegistry import PageGeometryRegistry
-from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TableRegistry import TableRegistry
 from .TextExtractor import TextExtractor
 from .TextSanitizer import TextSanitizer
@@ -35,7 +34,6 @@ class DocumentBreaker:
         structural_info,
         table_registry: TableRegistry,
         diagnostics: DiagnosticsReporter | None = None,
-        page_top_lines: PageTopLinesRegistry | None = None,
         page_geometries: PageGeometryRegistry | None = None,
     ) -> None:
         self.document = document
@@ -64,7 +62,6 @@ class DocumentBreaker:
             self.reader,
             structural_info,
             diagnostics=self._diagnostics,
-            page_top_lines=page_top_lines,
             page_geometries=page_geometries,
         )
         self.extracted_texts = text_extractor.extract_all()

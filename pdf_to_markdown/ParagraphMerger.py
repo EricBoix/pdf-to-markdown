@@ -15,7 +15,7 @@ from .PageFirstLineIndentation import (
     PageFirstLineIndentationKind,
 )
 from .PageGeometryRegistry import PageGeometryRegistry
-from .PageTopLinesRegistry import PageTopLinesRegistry
+from .FirstLineIndentationReader import FirstLineIndentationReader
 from .typo_rules import (
     FootnoteReferenceIsSetInASmallerSize,
     IndentedTailStartsParagraph,
@@ -47,15 +47,14 @@ class ParagraphMerger:
         self,
         structural_info,
         diagnostics: DiagnosticsReporter | None = None,
-        page_top_lines: PageTopLinesRegistry | None = None,
         page_geometries: PageGeometryRegistry | None = None,
     ) -> None:
         self.structural_info = structural_info
         self._page_geometries = (
             page_geometries if page_geometries is not None else PageGeometryRegistry()
         )
-        self._page_top_lines = (
-            page_top_lines if page_top_lines is not None else PageTopLinesRegistry()
+        self._first_line_indentation_reader = FirstLineIndentationReader(
+            self._page_geometries, structural_info
         )
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         # The lists of the book (see ImplicitListAnnotator)
@@ -88,6 +87,17 @@ class ParagraphMerger:
         self._indented_tail_rule = structural_info.rule_if_holds(
             IndentedTailStartsParagraph.name
         )
+        if (
+            self._indented_tail_rule is not None
+            and not structural_info.geometry_declares_first_line_indent()
+        ):
+            # Rule IndentedTailStartsParagraph (its trap), see
+            # docs/rules_configurable.md
+            self._diagnostics.warn(
+                "The rule IndentedTailStartsParagraph holds but the structural "
+                "information declares no first line indent (first_line_indent_in_"
+                "points of its geometry): it finds no indented first line."
+            )
         self._merge_rules: list[TypoRuleForMerge] = (
             structural_info.rule_register.merge_rules()
         )
@@ -115,7 +125,7 @@ class ParagraphMerger:
         starts (rule IndentedTailStartsParagraph, see docs/rules_configurable.md).
         A page whose lines cannot be read is reported for a document that holds
         the rule (its trap)."""
-        indentation = self._page_top_lines.first_line_indentation(
+        indentation = self._first_line_indentation_reader.first_line_indentation(
             tail.page_layout.page_number, tail.text
         )
         if (

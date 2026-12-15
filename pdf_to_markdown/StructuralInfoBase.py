@@ -225,6 +225,11 @@ class StructuralInfoBase(ABC):
         size for the raised marks."""
         return self._geometry_declarations.declares_raised_marks()
 
+    def geometry_declares_first_line_indent(self) -> bool:
+        """Whether the geometry of the book, or of one of its pages, declares how
+        far a first line sticks out to be indented."""
+        return self._geometry_declarations.declares_first_line_indent()
+
     def geometry_declaration(self, page_number: int) -> GeometryDeclaration:
         """The geometry declaration that holds for a page: the default of the
         book, or the one that the overrides of the page make of it."""

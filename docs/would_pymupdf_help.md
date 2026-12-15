@@ -21,8 +21,8 @@ then be indented differently on two pages.
   107 the leftmost text is a table, at x = 83: the list is indented by 1 and
   the paragraph breaking pattern of the book (a line indented by 3) does not cut
   its items. The book works around it with a `typo_and_fix` on that page.
-- `PageFirstLineIndentation` can only compare two lines of the same page for the
-  same reason.
+- `PageFirstLineIndentation` could only compare two lines of the same page for
+  the same reason; it now compares the x in points of the geometry layer.
 - `get_text("dict")` of pymupdf gives the x of each line.
 - pypdf's own visitor (`visitor_text`) also gives the text matrix, hence a
   position: this one does not need pymupdf.

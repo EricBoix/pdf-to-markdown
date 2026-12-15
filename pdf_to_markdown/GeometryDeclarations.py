@@ -61,6 +61,14 @@ class GeometryDeclarations:
             for declaration in self._every_declaration()
         )
 
+    def declares_first_line_indent(self) -> bool:
+        """Whether the book, or one of its pages, declares how far a first line
+        sticks out to be indented."""
+        return any(
+            declaration.first_line_indent_in_points
+            for declaration in self._every_declaration()
+        )
+
     def _every_declaration(self) -> list[GeometryDeclaration]:
         return [self.default] + [declaration for _, declaration in self._overridden]
 

@@ -27,6 +27,10 @@ class GeometryDeclaration:
       illumination), in tenths of a point: 286 is an initial of 28.6 points.
       An initial is attached to the line whose baseline is within the baseline
       tolerance of its own.
+    - first_line_indent_in_points: in points, how far to the right of the line
+      below it the first line of a page must start to be indented, as the first
+      line of a paragraph is (the rule IndentedTailStartsParagraph). 0 declares
+      none: the rule then knows nothing of the indentation of a page.
     - styles: the named styles of the book, each a set of (base font name, size in
       tenths) pairs; a font of None stands for any font. The geometry layer tags
       each span with the names of the styles that it matches and gives no meaning
@@ -44,6 +48,7 @@ class GeometryDeclaration:
     raised_mark_sizes_in_tenths: frozenset[int] = frozenset()
     raised_mark_maximum_offset: int = 0
     initial_sizes_in_tenths: frozenset[int] = frozenset()
+    first_line_indent_in_points: int = 0
     styles: Mapping[str, frozenset[tuple[str | None, int]]] = field(
         default_factory=dict
     )
@@ -57,6 +62,9 @@ class GeometryDeclaration:
             "raised_mark_sizes_in_tenths", self.raised_mark_sizes_in_tenths
         )
         self._check_sizes("initial_sizes_in_tenths", self.initial_sizes_in_tenths)
+        self._check_whole_number(
+            "first_line_indent_in_points", self.first_line_indent_in_points, 0
+        )
         self._check_styles(self.styles)
         if self.raised_mark_sizes_in_tenths and self.raised_mark_maximum_offset == 0:
             raise ConverterError(

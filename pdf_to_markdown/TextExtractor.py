@@ -3,7 +3,6 @@ from .FragmentReader import FragmentReader
 from .GeometryBuilder import GeometryBuilder
 from .LineAligner import LineAligner
 from .PageGeometryRegistry import PageGeometryRegistry
-from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TextSanitizer import TextSanitizer
 from .typo_rules import (
     SpacedEllipsisIsAnEllipsis,
@@ -37,7 +36,6 @@ class TextExtractor:
         reader,
         structural_info,
         diagnostics: DiagnosticsReporter | None = None,
-        page_top_lines: PageTopLinesRegistry | None = None,
         page_geometries: PageGeometryRegistry | None = None,
     ) -> None:
         self.reader = reader
@@ -75,11 +73,6 @@ class TextExtractor:
                 "information declares no raised mark size (geometry): nothing is "
                 "dropped."
             )
-        # The top lines of the pages, with their indentation, for the rule
-        # IndentedTailStartsParagraph (kept whether the document holds the rule or
-        # not: the evidence of the rule is read on any document, see
-        # RuleRecommendation)
-        self._page_top_lines = page_top_lines
         # For each page, the number of whitespaces that were removed from the
         # indentation of its first line (see ExtractedPage).
         self.removed_first_line_indentations: dict[int, int] = {}
@@ -193,11 +186,6 @@ class TextExtractor:
             if self._page_geometries is not None:
                 self._keep_geometry(page_number, original_page, text)
                 text = self._apply_geometry_rules(page_number, text)
-            # Rule IndentedTailStartsParagraph, see docs/rules_configurable.md
-            # The indentation of the first lines of the page is read before the
-            # leading whitespace is stripped.
-            if self._page_top_lines is not None:
-                self._page_top_lines.add(page_number, text)
             # lstrip is required before holds_new_chapter classification
             # It is delegated to the structural info because a book might
             # have to keep the indentation of the first line of a page (e.g.

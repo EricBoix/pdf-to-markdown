@@ -32,7 +32,6 @@ from .PageBreakSeen import PageBreakSeen
 from .SectionDropper import SectionDropper
 from .FontBlockMarker import FontBlockMarker
 from .PageGeometryRegistry import PageGeometryRegistry
-from .PageTopLinesRegistry import PageTopLinesRegistry
 from .TableRegistry import SpanningCellText, TableRegistry
 from .typo_rules import (
     BlockquoteRepeatingParagraphIsDropped,
@@ -71,12 +70,9 @@ class DocumentBuilder:
             self._page_geometries,
             diagnostics=self._diagnostics,
         )
-        # The top lines of the pages, for the rule IndentedTailStartsParagraph
-        self._page_top_lines = PageTopLinesRegistry()
         self._paragraph_merger = ParagraphMerger(
             structural_info,
             diagnostics=self._diagnostics,
-            page_top_lines=self._page_top_lines,
             page_geometries=self._page_geometries,
         )
         self._section_dropper = SectionDropper(
@@ -186,7 +182,6 @@ class DocumentBuilder:
             self.structural_info,
             self._table_registry,
             diagnostics=self._diagnostics,
-            page_top_lines=self._page_top_lines,
             page_geometries=self._page_geometries,
         )
         document_breaker.break_document_into_chapters()

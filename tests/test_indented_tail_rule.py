@@ -8,9 +8,9 @@ import pytest
 
 from pdf_to_markdown import (
     ExtractedPage,
+    GeometryDeclaration,
     PageFirstLineIndentation,
     PageLayout,
-    PageTopLinesRegistry,
     Paragraph,
     ParagraphMerger,
     Sentence,
@@ -22,12 +22,14 @@ from pdf_to_markdown.typo_rules import (
     TypoRuleVerdict,
 )
 
+from .fixtures.fixture_geometry import registry_of_indented_lines
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
 
-INDENTED = PageFirstLineIndentation.of_lines(3, 0)
-MARGIN = PageFirstLineIndentation.of_lines(0, 0)
-BLOCK = PageFirstLineIndentation.of_lines(6, 6)
-HANGING = PageFirstLineIndentation.of_lines(0, 6)
+MINIMUM_INDENT_IN_POINTS = 5
+INDENTED = PageFirstLineIndentation.of_lines(84, 72, MINIMUM_INDENT_IN_POINTS)
+MARGIN = PageFirstLineIndentation.of_lines(72, 72, MINIMUM_INDENT_IN_POINTS)
+BLOCK = PageFirstLineIndentation.of_lines(96, 96, MINIMUM_INDENT_IN_POINTS)
+HANGING = PageFirstLineIndentation.of_lines(72, 96, MINIMUM_INDENT_IN_POINTS)
 UNKNOWN = PageFirstLineIndentation.unknown()
 
 HEAD_PAGE = 1
@@ -40,6 +42,7 @@ def _sentence(text, page_number=HEAD_PAGE):
 
 class _StructuralInfoHoldingTheRule(DeclaresTheMergeRules, StructuralInfoBase):
     valid_rules = DeclaresTheMergeRules.valid_rules | {IndentedTailStartsParagraph.name}
+    geometry = GeometryDeclaration(first_line_indent_in_points=MINIMUM_INDENT_IN_POINTS)
     pages_info = {}
     total_page_number = 3
 
@@ -128,8 +131,7 @@ def _merge(
 ):
     """The paragraphs of a chapter after the merge of the paragraphs cut by the
     page break, the first lines of the page of the tail being tail_page_lines."""
-    page_top_lines = PageTopLinesRegistry()
-    page_top_lines.add(TAIL_PAGE, "\n".join(tail_page_lines))
+    page_geometries = registry_of_indented_lines(TAIL_PAGE, tail_page_lines)
     chapter = TopLevelChapter("Chapter")
     for page_number in (HEAD_PAGE, TAIL_PAGE):
         chapter.add_page(
@@ -139,7 +141,7 @@ def _merge(
     chapter.add_sublevel(_paragraph(TAIL_PAGE, tail_text))
     chapter.renumber_sublevels()
     ParagraphMerger(
-        structural_info_class(), page_top_lines=page_top_lines
+        structural_info_class(), page_geometries=page_geometries
     ).reconstitute_paragraphs_spreading_over_two_pages(chapter)
     return chapter.get_sublevels()
 

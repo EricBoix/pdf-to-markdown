@@ -68,6 +68,7 @@ class DocumentBreaker:
         self.removed_first_line_indentations = (
             text_extractor.removed_first_line_indentations
         )
+        self.dropped_footnote_marks = text_extractor.dropped_footnote_marks
         self.table_extractor = TableExtractor(
             structural_info, table_registry, diagnostics=self._diagnostics
         )

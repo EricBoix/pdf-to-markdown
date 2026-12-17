@@ -65,9 +65,11 @@ The markdown can carry html comments telling what the converter did (off by
 default, for a clean markdown): the page markers `<!-- page reader=iv pdf=4 -->`
 (`reader`: number printed on the page, `pdf`: PDF viewer page, first is 1), the
 markdownlint guards (`<!-- markdownlint-disable-line MD026 -->`) and the
-converter notes (`<!-- Converter note: ... -->`). Setting
+converter notes (`<!-- Converter note: ... -->`), among them the one standing where
+the rule `FootnoteMarkIsDropped` dropped a footnote mark
+(`<!-- Converter note: footnote 3 dropped -->`). Setting
 `PDF_TO_MARKDOWN_DEBUG_COMMENTS=1` switches them all on without changing the
-converter.
+converter (`jejune convert run --with-debug-comments` sets it).
 
 - A sentence belongs to the page where it starts. Between blocks a marker is a
   paragraph of its own; within a paragraph it is on a line of its own (one

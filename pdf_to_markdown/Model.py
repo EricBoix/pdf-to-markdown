@@ -16,6 +16,8 @@ from .Errors import ConverterError
 from .NumberedListAnnotator import NumberedListPlacement
 from .ImplicitListAnnotator import ImplicitListPlacement
 from .ConversionSettings import ConversionSettings
+from .DroppedFootnoteMark import DroppedFootnoteMark
+from .LineWrapper import LineWrapper
 from .PageLayout import PageLayout
 from .PageMarker import PageMarker
 
@@ -88,6 +90,11 @@ class Sentence(Numbered, Parent):
         # a line end of the printed text follows, kept only for a book that holds
         # the rule VerseLineEndsAreKept: the text itself is folded on one line.
         self.line_end_after_words = line_end_after_words
+        # The footnote marks that the rule FootnoteMarkIsDropped dropped from the
+        # text of the sentence, each as (the number of words that precede it in
+        # the text, what it said). They are written as html comments when the
+        # debug comments are on (see DroppedFootnoteMarkPlacer).
+        self.dropped_footnote_marks: tuple[tuple[int, str], ...] = ()
 
     def append(self, other: "Sentence") -> None:
         """
@@ -98,6 +105,25 @@ class Sentence(Numbered, Parent):
         self.line_end_after_words |= frozenset(
             words_before + word for word in other.line_end_after_words
         )
+        self.dropped_footnote_marks += tuple(
+            (words_before + word_count, label)
+            for word_count, label in other.dropped_footnote_marks
+        )
+
+    def words_with_notes(self) -> list[str]:
+        """The words of the text (as str.split(" ") cuts them), the comment of each
+        footnote mark dropped (see DroppedFootnoteMark.comment_of) written after
+        the word it follows, glued to it, or before the first word. The count of
+        the words is that of the text: the indexes of the words are unchanged."""
+        words = self.text.split(" ")
+        for word_count, label in self.dropped_footnote_marks:
+            comment = LineWrapper.unbreakable(DroppedFootnoteMark.comment_of(label))
+            if word_count <= 0:
+                words[0] = comment + LineWrapper.unbreakable(" ") + words[0]
+            else:
+                last_word = min(word_count, len(words)) - 1
+                words[last_word] += LineWrapper.unbreakable(" ") + comment
+        return words
 
     def get_document_reference_long(self) -> str:
         # Paragraphs are nameless so we must grab the grand-parent

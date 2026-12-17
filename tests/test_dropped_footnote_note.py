@@ -1,0 +1,154 @@
+"""A footnote mark that the rule FootnoteMarkIsDropped dropped leaves a note in
+the markdown written with the debug comments, where it stood."""
+
+from mdutils.mdutils import MdUtils
+
+from pdf_to_markdown import (
+    Document,
+    DroppedFootnoteMark,
+    DroppedFootnoteMarkPlacer,
+    GeometryBuilder,
+    GeometryDeclaration,
+    LineAligner,
+    MarkdownWriter,
+    PageLayout,
+    Paragraph,
+    Sentence,
+    Span,
+    TopLevelChapter,
+)
+from pdf_to_markdown.typo_rules import FootnoteMarkIsDropped
+
+BODY_SIZE = 100
+MARK_SIZE = 58
+
+DECLARATION = GeometryDeclaration(
+    baseline_tolerance=3,
+    raised_mark_sizes_in_tenths=frozenset({MARK_SIZE}),
+    raised_mark_maximum_offset=4,
+)
+
+
+def _dropped_marks(page_text, spans, page_number=0):
+    geometry = GeometryBuilder(DECLARATION).build(spans)
+    aligned_page = LineAligner().align(page_text, geometry, page_number)
+    return FootnoteMarkIsDropped().dropped_marks(page_number, page_text, aligned_page)
+
+
+def _document(*sentence_texts_by_paragraph):
+    layout = PageLayout(1, 0)
+    chapter = TopLevelChapter("Chapter")
+    chapter.page_layout = layout
+    for sentence_texts in sentence_texts_by_paragraph:
+        paragraph = Paragraph(layout)
+        for text in sentence_texts:
+            paragraph.add_sublevel(Sentence(text, layout))
+        paragraph.renumber_sublevels()
+        chapter.add_sublevel(paragraph)
+    chapter.renumber_sublevels()
+    document = Document("Test")
+    document.add_chapter(chapter)
+    return document
+
+
+def _markdown(document, page_markers):
+    md_file = MdUtils(file_name="unused")
+    MarkdownWriter(md_file, page_markers).write_sublevels(
+        document.get_chapters_with_page_breaks(), 2
+    )
+    return md_file.file_data_text.strip("\n")
+
+
+class TestTheRuleRecordsTheMarksItDrops:
+    def test_a_mark_is_recorded_with_its_label_and_the_letters_around_it(self):
+        spans = [
+            Span("mindfulness.", 56, 355, BODY_SIZE),
+            Span("3", 114, 358, MARK_SIZE),
+            Span("This is the next sentence.", 130, 355, BODY_SIZE),
+        ]
+        marks = _dropped_marks("   mindfulness.3 This is the next sentence.", spans)
+        assert marks == [DroppedFootnoteMark(0, "3", "mindfulness", "thisisthenextsen")]
+
+    def test_the_context_goes_across_the_lines(self):
+        spans = [
+            Span("the Abhidhamma", 56, 355, BODY_SIZE),
+            Span("12", 140, 358, MARK_SIZE),
+            Span("section", 150, 355, BODY_SIZE),
+            Span("of the Pali", 56, 341, BODY_SIZE),
+        ]
+        marks = _dropped_marks("the Abhidhamma12 section\nof the Pali", spans)
+        assert [(mark.label, mark.letters_before) for mark in marks] == [
+            ("12", "theabhidhamma")
+        ]
+        assert marks[0].letters_after == "sectionofthepali"
+
+    def test_a_page_without_mark_records_nothing(self):
+        spans = [Span("A line.", 56, 355, BODY_SIZE)]
+        assert _dropped_marks("A line.", spans) == []
+
+
+class TestThePlacerPutsTheMarksInTheSentences:
+    MARK = DroppedFootnoteMark(0, "3", "mindfulness", "thisisthenextsen")
+
+    def _sentences(self, document):
+        return [
+            sentence
+            for paragraph in document.get_chapters()[0].get_sublevels()
+            for sentence in paragraph.get_sentences()
+        ]
+
+    def test_a_mark_at_the_end_of_a_sentence_belongs_to_it(self):
+        document = _document(["It is mindfulness.", "This is the next sentence."])
+        DroppedFootnoteMarkPlacer().place(document, [self.MARK])
+        first, second = self._sentences(document)
+        assert first.dropped_footnote_marks == ((3, "3"),)
+        assert second.dropped_footnote_marks == ()
+
+    def test_a_mark_in_the_middle_of_a_sentence_follows_its_word(self):
+        document = _document(["The mindfulness this is the next sentence."])
+        DroppedFootnoteMarkPlacer().place(document, [self.MARK])
+        assert self._sentences(document)[0].dropped_footnote_marks == ((2, "3"),)
+
+    def test_a_mark_that_is_not_found_is_not_written(self):
+        document = _document(["Nothing to see."])
+        DroppedFootnoteMarkPlacer().place(document, [self.MARK])
+        assert self._sentences(document)[0].dropped_footnote_marks == ()
+
+    def test_the_marks_are_found_in_their_order(self):
+        marks = [
+            DroppedFootnoteMark(0, "1", "firstword", "thenmore"),
+            DroppedFootnoteMark(0, "2", "secondword", "thenmore"),
+        ]
+        document = _document(["First word then more.", "Second word then more."])
+        DroppedFootnoteMarkPlacer().place(document, marks)
+        first, second = self._sentences(document)
+        assert first.dropped_footnote_marks == ((2, "1"),)
+        assert second.dropped_footnote_marks == ((2, "2"),)
+
+
+class TestTheNoteIsWrittenWithTheDebugComments:
+    COMMENT = "<!-- Converter note: footnote 3 dropped -->"
+
+    def _document_with_a_mark(self):
+        document = _document(["It is mindfulness.", "This is the next sentence."])
+        DroppedFootnoteMarkPlacer().place(
+            document, [DroppedFootnoteMark(0, "3", "mindfulness", "thisisthenextsen")]
+        )
+        return document
+
+    def test_the_comment_stands_where_the_mark_was(self):
+        markdown = _markdown(self._document_with_a_mark(), page_markers=True)
+        assert (
+            f"It is mindfulness. {self.COMMENT} This is the next sentence." in markdown
+        )
+
+    def test_nothing_is_written_without_the_debug_comments(self):
+        markdown = _markdown(self._document_with_a_mark(), page_markers=False)
+        assert "footnote" not in markdown
+        assert markdown.endswith("It is mindfulness. This is the next sentence.")
+
+    def test_a_mark_before_the_first_word_is_written_before_it(self):
+        sentence = Sentence("Word here.", PageLayout(1, 0))
+        sentence.dropped_footnote_marks = ((0, "7"),)
+        assert sentence.words_with_notes()[0].startswith("<!--")
+        assert sentence.text == "Word here."

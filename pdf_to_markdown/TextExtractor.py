@@ -1,4 +1,5 @@
 from .DiagnosticsReporter import DiagnosticsReporter
+from .DroppedFootnoteMark import DroppedFootnoteMark
 from .FragmentReader import FragmentReader
 from .GeometryBuilder import GeometryBuilder
 from .LineAligner import LineAligner
@@ -90,6 +91,9 @@ class TextExtractor:
         # For each page, the number of whitespaces that were removed from the
         # indentation of its first line (see ExtractedPage).
         self.removed_first_line_indentations: dict[int, int] = {}
+        # The footnote marks that the rule FootnoteMarkIsDropped dropped, in
+        # reading order (see DroppedFootnoteMarkPlacer).
+        self.dropped_footnote_marks: list[DroppedFootnoteMark] = []
 
     @staticmethod
     def _first_line_indentation(text: str) -> int:
@@ -106,6 +110,10 @@ class TextExtractor:
         if aligned_page is None:
             return page_text
         for rule in self._geometry_rules:
+            if isinstance(rule, FootnoteMarkIsDropped):
+                self.dropped_footnote_marks.extend(
+                    rule.dropped_marks(page_number, page_text, aligned_page)
+                )
             page_text = rule.apply_to_page(
                 page_text,
                 aligned_page,

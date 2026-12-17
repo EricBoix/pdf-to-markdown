@@ -313,10 +313,20 @@ steward of the book, who updates the reference of the conversion.
   book, not by this rule. It does not need the rule
   `FootnoteReferenceIsSetInASmallerSize`, which only tells the merge rules about
   the digits that end a page and keeps them in the text.
+- **Record:** each mark dropped is recorded with its label and the letters
+  around it (`DroppedFootnoteMark`). Once the document is built, the
+  `DroppedFootnoteMarkPlacer` finds each one among the sentences and keeps it in
+  `Sentence.dropped_footnote_marks`. With the debug comments on
+  (`jejune convert run --with-debug-comments`, or
+  `PDF_TO_MARKDOWN_DEBUG_COMMENTS=1`), the markdown tells where the mark stood:
+  `<!-- Converter note: footnote 3 dropped -->` right after the word it
+  followed. Without them the markdown is unchanged.
 - **Code:** `typo_rules/FootnoteMarkIsDropped.py`, of the kind
   `TypoRuleForGeometry`; action site `TextExtractor.extract_all`, once the
   geometry of the page is read and aligned with its text.
-- **Trap:** a rule that holds without any declared raised mark size.
+- **Trap:** a rule that holds without any declared raised mark size. A dropped
+  mark whose surrounding text is no longer in the sentences cannot be placed: it
+  is reported as a warning and no comment is written.
 
 ## IndentationIsCountedFromTheDeclaredOrigin
 

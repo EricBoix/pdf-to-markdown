@@ -13,6 +13,8 @@ from .Model import (
 from .PageLayout import PageLayout
 from .StructuralInfoBase import StructuralInfoBase
 from .DiagnosticsReporter import DiagnosticsReporter
+from .DroppedFootnoteMark import DroppedFootnoteMark
+from .DroppedFootnoteMarkPlacer import DroppedFootnoteMarkPlacer
 from .DocumentBreaker import DocumentBreaker
 from .Errors import ConverterError
 from .LevelBreaker import (
@@ -91,6 +93,9 @@ class DocumentBuilder:
                 structural_info.implicit_list_declarations, self._page_geometries
             )
         )
+        # The footnote marks dropped from the text of the pages (see
+        # DroppedFootnoteMarkPlacer)
+        self._dropped_footnote_marks: list[DroppedFootnoteMark] = []
         self._page_break_inserter = PageBreakInserter(
             reading_order_rule=structural_info.rule_if_holds(
                 ReadingOrderIsLineOrder.name
@@ -150,6 +155,11 @@ class DocumentBuilder:
         # whole book is the evidence).
         for document_rule in self.structural_info.document_rules():
             document_rule.apply_to_document(self.document, self._diagnostics)
+        # Last of all: the text of the sentences is final, the footnote marks
+        # that were dropped from the text can be recorded in them.
+        DroppedFootnoteMarkPlacer(self._diagnostics).place(
+            self.document, self._dropped_footnote_marks
+        )
 
     def _left_out_pages(self) -> list:
         """The pages that the rule IllustrationRepeatingBodyIsDropped dropped have
@@ -186,6 +196,7 @@ class DocumentBuilder:
             page_geometries=self._page_geometries,
         )
         document_breaker.break_document_into_chapters()
+        self._dropped_footnote_marks = document_breaker.dropped_footnote_marks
 
     def break_paragraph_into_sentences(self, paragraph: Paragraph) -> None:
         paragraph_layout = paragraph.page_layout

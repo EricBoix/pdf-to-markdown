@@ -16,6 +16,17 @@ class LineWrapper:
     _UNBREAKABLE_SPACE = "\x00"
 
     @classmethod
+    def unbreakable(cls, text: str) -> str:
+        """The text whose spaces are not to be broken while wrapping (see
+        breakable, which gives them back once the lines are made)."""
+        return text.replace(" ", cls._UNBREAKABLE_SPACE)
+
+    @classmethod
+    def breakable(cls, text: str) -> str:
+        """The spaces that unbreakable took, given back."""
+        return text.replace(cls._UNBREAKABLE_SPACE, " ")
+
+    @classmethod
     def wrap(
         cls,
         text: str,

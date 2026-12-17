@@ -105,6 +105,8 @@ from .FirstLineIndentationReader import FirstLineIndentationReader
 from .TablePlaceholder import TablePlaceholder
 from .TableRegistry import SpanningCellText, TableContent, TableRegistry
 from .DroppedElementNote import DroppedElementNote
+from .DroppedFootnoteMark import DroppedFootnoteMark
+from .DroppedFootnoteMarkPlacer import DroppedFootnoteMarkPlacer
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
 from .PageBreakInserter import PageBreakInserter
 from .SectionDropper import SectionDropper

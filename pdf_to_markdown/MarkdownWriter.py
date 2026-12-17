@@ -26,7 +26,9 @@ class MarkdownWriter:
     annotated first (see ListAnnotationPass).
 
     When page_markers is set, the page breaks (see PageBreak) are written as
-    page markers (see PageMarker): they are skipped otherwise.
+    page markers (see PageMarker): they are skipped otherwise. The same switch
+    writes, where the rule FootnoteMarkIsDropped dropped a footnote mark, the
+    comment that tells it (see DroppedFootnoteMark.comment_of).
     """
 
     # Trailing punctuation characters that markdownlint rule MD026 rejects in
@@ -185,7 +187,7 @@ class MarkdownWriter:
                     comments.append(sublevel.comment)
                     segments.append([])
                 continue
-            segments[-1].append(sublevel.text)
+            segments[-1].append(self._text_of(sublevel))
         if any(sentence.line_end_after_words for sentence in paragraph.get_sentences()):
             return self._verse_lines(
                 paragraph, line_prefix, inside_prefix, placement, failed
@@ -221,6 +223,14 @@ class MarkdownWriter:
                 wrapped_parts.append(inside_prefix + comments[position])
         return "\n".join(wrapped_parts)
 
+    def _text_of(self, sentence) -> str:
+        """The text of the sentence as it is written: with the comments of the
+        footnote marks that were dropped from it when the page markers are asked
+        for (see Sentence.words_with_notes)."""
+        if self._page_markers:
+            return " ".join(sentence.words_with_notes())
+        return sentence.text
+
     def _verse_lines(
         self,
         paragraph: Paragraph,
@@ -245,7 +255,11 @@ class MarkdownWriter:
                     comments.append(sublevel.comment)
                     stretches.append([[]])
                 continue
-            words = sublevel.text.split(" ")
+            words = (
+                sublevel.words_with_notes()
+                if self._page_markers
+                else sublevel.text.split(" ")
+            )
             for word_index, word in enumerate(words):
                 stretches[-1][-1].append(word)
                 if word_index in sublevel.line_end_after_words:
@@ -281,7 +295,7 @@ class MarkdownWriter:
             "Verse paragraph written with %d line ends.",
             sum(len(lines) - 1 for lines in written_stretches if lines),
         )
-        return "\n".join(wrapped_parts)
+        return LineWrapper.breakable("\n".join(wrapped_parts))
 
     def write_table(self, table: Table) -> None:
         """Add the table.

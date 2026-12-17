@@ -512,6 +512,34 @@ the lines of the body keep one line each.
 - **Trap:** a title line that no box includes (its body is missing, or does not
   match) is reported with its page; its text stays as the page printed it.
 
+## VerseLineEndsAreKept
+
+A line end inside a paragraph is a line end of the text: the four lines of a stanza
+(a poem, an address...) are written one per line, instead of being folded into a
+single line as the lines of running text are. The sentences do not change: the
+words of a sentence are those of the folded text, only the places where the
+printed text went to the next line are remembered.
+
+- **Declaration:** the rule in `valid_rules`. Nothing else: every paragraph of the
+  book is concerned, so a book that mixes verse and prose does not hold it.
+- **Boundary:** only the paragraphs (not the blockquotes, the boxes, the captions
+  nor the tables), and only the newlines that the paragraph splitter of the book
+  leaves inside a paragraph. A newline between two sentences is a line end after
+  the last word of the first one. A line is written with a markdown hard break
+  (two trailing spaces, exactly: `markdownlint` MD009 accepts it with its default
+  `br_spaces` of 2); the last line of a paragraph, and the line before a page
+  marker, end without it. The lines that follow the first one stand at the column
+  where the text of an item of a list starts. A paragraph that has line ends is
+  never wrapped to a maximum line length.
+- **Code:** `typo_rules/VerseLineEndsAreKept.py`; action sites
+  `DocumentBuilder.break_paragraph_into_sentences` (the line ends are kept in
+  `Sentence.line_end_after_words`, found by
+  `SentenceBreaker.break_into_sentences_with_line_ends`) and
+  `MarkdownWriter.paragraph_lines` (`_verse_lines`). Without the rule nothing is
+  kept and the output is the one of before the rule existed.
+- **Trap:** the number of line ends of each paragraph written is reported
+  (debug).
+
 ## Rules that a book brings
 
 A convention that only one book has (the folding of its bullets, for example)

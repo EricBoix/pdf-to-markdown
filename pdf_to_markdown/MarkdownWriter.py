@@ -15,6 +15,7 @@ from .Model import (
 )
 from .NumberedListAnnotator import NumberedListAnnotator, NumberedListRole
 from .TableRegistry import SpanningCellText
+from .typo_rules import VerseLineEndsAreKept
 
 
 class MarkdownWriter:
@@ -185,6 +186,10 @@ class MarkdownWriter:
                     segments.append([])
                 continue
             segments[-1].append(sublevel.text)
+        if any(sentence.line_end_after_words for sentence in paragraph.get_sentences()):
+            return self._verse_lines(
+                paragraph, line_prefix, inside_prefix, placement, failed
+            )
         if implicit_placement.added_marker and segments[0]:
             segments[0][0] = implicit_placement.added_marker + segments[0][0]
         if placement.letter_number and segments[0]:
@@ -214,6 +219,68 @@ class MarkdownWriter:
                 )
             if not is_last:
                 wrapped_parts.append(inside_prefix + comments[position])
+        return "\n".join(wrapped_parts)
+
+    def _verse_lines(
+        self,
+        paragraph: Paragraph,
+        line_prefix: str,
+        inside_prefix: str,
+        placement,
+        failed: bool,
+    ) -> str:
+        """The paragraph written with the line ends of the printed text (rule
+        VerseLineEndsAreKept): one line per printed line, every line but the last
+        of a stretch ending with a markdown hard break (two spaces), the lines
+        that follow the first one starting with inside_prefix, at the column where
+        the text of the item starts. The lines are never wrapped to a maximum line
+        length. A page marker stays a line of its own (without a hard break
+        before it), the stretches on each side being written the same way.
+        """
+        stretches: list[list[list[str]]] = [[[]]]
+        comments: list[str] = []
+        for sublevel in paragraph.get_sublevels_with_page_breaks():
+            if isinstance(sublevel, PageBreak):
+                if self._page_markers:
+                    comments.append(sublevel.comment)
+                    stretches.append([[]])
+                continue
+            words = sublevel.text.split(" ")
+            for word_index, word in enumerate(words):
+                stretches[-1][-1].append(word)
+                if word_index in sublevel.line_end_after_words:
+                    stretches[-1].append([])
+        written_stretches: list[list[str]] = [
+            [" ".join(words) for words in stretch if words] for stretch in stretches
+        ]
+        implicit_placement = paragraph.implicit_list_placement
+        if implicit_placement.added_marker and written_stretches[0]:
+            written_stretches[0][0] = (
+                implicit_placement.added_marker + written_stretches[0][0]
+            )
+        if placement.letter_number and written_stretches[0]:
+            rest = written_stretches[0][0][2:].lstrip()
+            written_stretches[0][0] = f"{placement.letter_number}." + (
+                " " + rest if rest else ""
+            )
+        suffix = NumberedListAnnotator.failure_suffix() if failed else ""
+        wrapped_parts: list[str] = []
+        for position, lines in enumerate(written_stretches):
+            is_last = position == len(written_stretches) - 1
+            if lines or position == 0:
+                prefixed = [
+                    (line_prefix if position == 0 and index == 0 else inside_prefix)
+                    + line
+                    for index, line in enumerate(lines)
+                ] or [line_prefix]
+                body = (VerseLineEndsAreKept.HARD_BREAK + "\n").join(prefixed)
+                wrapped_parts.append(body + (suffix if is_last else ""))
+            if not is_last:
+                wrapped_parts.append(inside_prefix + comments[position])
+        self._logger.debug(
+            "Verse paragraph written with %d line ends.",
+            sum(len(lines) - 1 for lines in written_stretches if lines),
+        )
         return "\n".join(wrapped_parts)
 
     def write_table(self, table: Table) -> None:

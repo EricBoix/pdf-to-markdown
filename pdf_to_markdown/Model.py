@@ -76,15 +76,28 @@ class Sentence(Numbered, Parent):
     A sentence _has_ a Layout (a page identifier for the reader to retrieve it)
     """
 
-    def __init__(self, text: str, layout: PageLayout) -> None:
+    def __init__(
+        self,
+        text: str,
+        layout: PageLayout,
+        line_end_after_words: frozenset[int] = frozenset(),
+    ) -> None:
         self.text = text
         self.page_layout = layout.__copy__()
+        # The indexes of the words (as str.split() counts them in the text) that
+        # a line end of the printed text follows, kept only for a book that holds
+        # the rule VerseLineEndsAreKept: the text itself is folded on one line.
+        self.line_end_after_words = line_end_after_words
 
     def append(self, other: "Sentence") -> None:
         """
         Append text to the current sentence.
         """
+        words_before = len(self.text.split())
         self.text += " " + other.text
+        self.line_end_after_words |= frozenset(
+            words_before + word for word in other.line_end_after_words
+        )
 
     def get_document_reference_long(self) -> str:
         # Paragraphs are nameless so we must grab the grand-parent

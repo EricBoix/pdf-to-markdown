@@ -52,6 +52,7 @@ from .TypoRuleForDocument import TypoRuleForDocument
 from .TypoRuleForGeometry import TypoRuleForGeometry
 from .TypoRuleForMerge import TypoRuleForMerge
 from .UnpunctuatedHeadContinues import UnpunctuatedHeadContinues
+from .VerseLineEndsAreKept import VerseLineEndsAreKept
 from .UppercaseNameSplitAcrossLinesIsOneWord import (
     UppercaseNameSplitAcrossLinesIsOneWord,
 )
@@ -120,6 +121,7 @@ class TypoRuleRegister:
                 BlockquoteRepeatingParagraphIsDropped(),
                 NumberedItemStartingAPageIsNotAContinuation(),
                 TableRowCutHasEmptyCellAndLowercaseStart(),
+                VerseLineEndsAreKept(),
                 MergeNeverCrossesAChapterOrSubChapter(),
                 TableBetweenInterruptsTheTextFlow(),
                 UppercaseNameSplitAcrossLinesIsOneWord(),

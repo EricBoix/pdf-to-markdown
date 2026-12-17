@@ -52,6 +52,7 @@ from .TypoRuleRegister import TypoRuleRegister
 from .TypoRuleStatus import TypoRuleStatus
 from .TypoRuleVerdict import TypoRuleVerdict
 from .UnpunctuatedHeadContinues import UnpunctuatedHeadContinues
+from .VerseLineEndsAreKept import VerseLineEndsAreKept
 from .UppercaseNameSplitAcrossLinesIsOneWord import (
     UppercaseNameSplitAcrossLinesIsOneWord,
 )

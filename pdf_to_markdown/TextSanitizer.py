@@ -151,6 +151,16 @@ class TextSanitizer:
         )
 
     @staticmethod
+    def framing_word_count_before(framed_sentence: str, sentence: str) -> int:
+        """How many words the framing of a sentence (see
+        frame_sentences_if_unbalanced) put before its first word: 0 for a sentence
+        left unchanged. The marker is glued to the first word: it adds one word
+        less than it has."""
+        if framed_sentence == sentence:
+            return 0
+        return len(TextSanitizer._MISMATCH_START.split()) - 1
+
+    @staticmethod
     def _frame_sentence_if_unbalanced(sentence: str) -> str:
         """Frame a sentence that contains a word-terminal apostrophe.
 

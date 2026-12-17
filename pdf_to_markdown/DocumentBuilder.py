@@ -38,6 +38,7 @@ from .typo_rules import (
     ReadingOrderIsLineOrder,
     IllustrationRepeatingBodyIsDropped,
     LevelIsOnItsPrintedPage,
+    VerseLineEndsAreKept,
     SentencesEndWhereTheEnglishTokenizerSaysSo,
     UppercaseNameSplitAcrossLinesIsOneWord,
 )
@@ -196,11 +197,22 @@ class DocumentBuilder:
             )
         # (The boundary apostrophes of the sentences are preserved as-is, see
         # SentenceBreaker.)
-        for new_sentence_text in self._sentence_rule().break_into_sentences(
-            paragraph.text
-        ):
+        # The line ends of the printed text are kept for a book that holds the
+        # rule VerseLineEndsAreKept (see docs/rules_configurable.md).
+        keeps_line_ends = (
+            self.structural_info.rule_if_holds(VerseLineEndsAreKept.name) is not None
+            and type(paragraph) is Paragraph
+        )
+        for (
+            new_sentence_text,
+            line_ends,
+        ) in self._sentence_rule().break_into_sentences_with_line_ends(paragraph.text):
             new_sentence_layout = paragraph_layout.__copy__()
-            new_sentence = Sentence(new_sentence_text, new_sentence_layout)
+            new_sentence = Sentence(
+                new_sentence_text,
+                new_sentence_layout,
+                line_ends if keeps_line_ends else frozenset(),
+            )
             paragraph.add_sublevel(new_sentence)
             paragraph.renumber_sublevels()
 

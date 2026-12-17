@@ -37,3 +37,13 @@ class SentencesEndWhereTheEnglishTokenizerSaysSo(TypoRule):
     def break_into_sentences(self, paragraph_text: str) -> list[str]:
         """The (non empty) sentences of the text of a paragraph, in order."""
         return SentenceBreaker.break_into_sentences(paragraph_text, self.language)
+
+    def break_into_sentences_with_line_ends(
+        self, paragraph_text: str
+    ) -> list[tuple[str, frozenset[int]]]:
+        """The sentences of break_into_sentences, each with the indexes of its
+        words that a printed line end follows (see the rule
+        VerseLineEndsAreKept)."""
+        return SentenceBreaker.break_into_sentences_with_line_ends(
+            paragraph_text, self.language
+        )

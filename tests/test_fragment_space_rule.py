@@ -13,7 +13,7 @@ from pdf_to_markdown import (
     TextExtractor,
     TypoRuleForGeometry,
 )
-from pdf_to_markdown.typo_rules import FragmentSpaceIsKept
+from pdf_to_markdown.typo_rules import FootnoteMarkIsDropped, FragmentSpaceIsKept
 
 BODY_SIZE = 100
 RULE_NAME = "FragmentSpaceIsKept"
@@ -182,3 +182,57 @@ class TestTheRuleIsHeldByTheDocument:
     def test_text_extractor_is_built_with_the_rule(self):
         extractor = TextExtractor(reader=None, structural_info=_Holding())
         assert [rule.name for rule in extractor._geometry_rules] == [RULE_NAME]
+
+
+MARK_SIZE = 58
+FOOTNOTE_DECLARATION = GeometryDeclaration(
+    baseline_tolerance=3,
+    raised_mark_sizes_in_tenths=frozenset({MARK_SIZE}),
+    raised_mark_maximum_offset=4,
+)
+
+
+def _the_rules_in_turn(rules, page_text, spans):
+    geometry = GeometryBuilder(FOOTNOTE_DECLARATION).build(spans)
+    aligned_page = LineAligner().align(page_text, geometry, 0)
+    for rule in rules:
+        page_text = rule.apply_to_page(page_text, aligned_page, FOOTNOTE_DECLARATION)
+    return page_text
+
+
+class TestAFootnoteMarkOnTheLine:
+    """Page 90: "the Abhidhamma1 section of the Pali canon", the mark is a raised
+    fragment and each word after it is set with its own space."""
+
+    SPANS = [
+        _span("the Abhidhamma", 56, 355),
+        Span("1", 140, 358, MARK_SIZE),
+        _span(" ", 146, 355),
+        _span("section", 146, 355),
+        _span(" ", 190, 355),
+        _span("of", 190, 355),
+    ]
+    TEXT = "the Abhidhamma1section of"
+
+    def test_the_rule_applied_before_the_mark_is_dropped_keeps_the_words_apart(self):
+        rules = [FragmentSpaceIsKept(), FootnoteMarkIsDropped()]
+        assert _the_rules_in_turn(rules, self.TEXT, self.SPANS) == (
+            "the Abhidhamma section of"
+        )
+
+    def test_a_line_that_another_rule_rewrote_is_left_as_it_is(self):
+        # the alignment stands for the line as the layout text had it
+        rules = [FootnoteMarkIsDropped(), FragmentSpaceIsKept()]
+        assert _the_rules_in_turn(rules, self.TEXT, self.SPANS) == (
+            "the Abhidhamma" + "section of"
+        )
+
+    def test_the_register_applies_the_rule_before_the_mark_is_dropped(self):
+        class _Info(StructuralInfoBase):
+            pages_info = {}
+            total_page_number = 1
+            valid_rules = frozenset({RULE_NAME, "FootnoteMarkIsDropped"})
+            geometry = FOOTNOTE_DECLARATION
+
+        names = [rule.name for rule in _Info().geometry_rules()]
+        assert names.index(RULE_NAME) < names.index("FootnoteMarkIsDropped")

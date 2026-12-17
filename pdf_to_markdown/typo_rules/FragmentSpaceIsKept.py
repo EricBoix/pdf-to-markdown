@@ -30,6 +30,12 @@ class FragmentSpaceIsKept(TypoRuleForGeometry):
     that the text already holds is not doubled. The space that is put back is a
     plain space: the text of a page is ASCII (see TextExtractor).
 
+    Order: the rule is applied before FootnoteMarkIsDropped (see
+    TypoRuleRegister). The alignment describes the lines as the layout text has
+    them, and a line whose letters were changed by a rule applied before this one
+    is left as it is, so a line holding a footnote mark would keep its glued words
+    if the mark were dropped first.
+
     Action site: TextExtractor.extract_all.
     """
 
@@ -44,6 +50,14 @@ class FragmentSpaceIsKept(TypoRuleForGeometry):
     ) -> str:
         lines = page_text.split("\n")
         for aligned_line in aligned_page.lines:
+            # The alignment describes the line as the layout text had it: a line
+            # that a rule applied before this one has rewritten (a dropped mark,
+            # for instance) has other letters, and the places of the gaps no
+            # longer stand where the spans say.
+            if self.WHITESPACE.sub("", lines[aligned_line.line_index]) != (
+                self.WHITESPACE.sub("", aligned_line.text)
+            ):
+                continue
             gaps = self._gaps(aligned_line)
             if gaps:
                 lines[aligned_line.line_index] = self._with_spaces(

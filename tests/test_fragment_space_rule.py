@@ -1,6 +1,6 @@
-"""The rule NonBreakingSpaceIsKept: a non-breaking space of the pdf is a space of
-the text, whatever the layout mode of pypdf made of the fragments around it (see
-TypoRuleForGeometry)."""
+"""The rule FragmentSpaceIsKept: a space that the pdf sets as a fragment of its
+own (plain or non-breaking) is a space of the text, whatever the layout mode of
+pypdf made of the fragments around it (see TypoRuleForGeometry)."""
 
 from pdf_to_markdown import (
     FragmentReader,
@@ -13,10 +13,10 @@ from pdf_to_markdown import (
     TextExtractor,
     TypoRuleForGeometry,
 )
-from pdf_to_markdown.typo_rules import NonBreakingSpaceIsKept
+from pdf_to_markdown.typo_rules import FragmentSpaceIsKept
 
 BODY_SIZE = 100
-RULE_NAME = "NonBreakingSpaceIsKept"
+RULE_NAME = "FragmentSpaceIsKept"
 IDENTITY = [1, 0, 0, 1, 0, 0]
 
 
@@ -28,7 +28,7 @@ def _apply(page_text, spans):
     declaration = GeometryDeclaration()
     geometry = GeometryBuilder(declaration).build(spans)
     aligned_page = LineAligner().align(page_text, geometry, 0)
-    return NonBreakingSpaceIsKept().apply_to_page(page_text, aligned_page, declaration)
+    return FragmentSpaceIsKept().apply_to_page(page_text, aligned_page, declaration)
 
 
 class TestKeepingTheSpace:
@@ -59,6 +59,47 @@ class TestKeepingTheSpace:
             _span("n.", 56, 672),
         ]
         assert _apply("Isee\na line\nn.", spans) == "I see\na line\nn."
+
+
+class TestKeepingThePlainSpaceOfALigature:
+    def test_the_space_before_a_ligature_gets_back(self):
+        # page 88: ' ' and 'fl' are set at the same x, the layout text glues them
+        spans = [
+            _span("see those angels", 147.5),
+            _span(" ", 286.5),
+            _span("fl", 286.5),
+            _span("oating through", 286.5),
+        ]
+        assert (
+            _apply("see those angelsfloating through", spans)
+            == "see those angels floating through"
+        )
+
+    def test_the_space_before_a_ligature_after_an_italic_title(self):
+        # page 345: "Udana" is set in italics, the plain space precedes "fi"
+        spans = [
+            _span("by the ", 56.7),
+            _span("Udana", 151.9),
+            _span(" ", 179.2),
+            _span("fi", 179.2),
+            _span("ts very well", 179.2),
+        ]
+        assert (
+            _apply("by the Udanafits very well", spans) == "by the Udana fits very well"
+        )
+
+    def test_the_space_between_an_initial_and_its_text(self):
+        # the initial of a chapter is on a baseline of its own
+        spans = [
+            _span("I", 56.1, 395),
+            _span(" ", 65.7, 408),
+            _span("suppose that", 66.9, 408),
+        ]
+        assert _apply("Isuppose that", spans) == "I suppose that"
+
+    def test_a_space_that_the_text_holds_is_not_doubled(self):
+        spans = [_span("angels", 56), _span(" ", 100), _span("fl", 100)]
+        assert _apply("angels fl", spans) == "angels fl"
 
 
 class TestLeavingTheTextAlone:
@@ -96,14 +137,18 @@ class TestTheFragmentReaderKeepsTheSpace:
         spans = FragmentReader().read(self._Page(["I", "\xa0", "haven't"]))
         assert [span.text for span in spans] == ["I", "\xa0", "haven't"]
 
-    def test_a_blank_fragment_is_still_dropped(self):
-        spans = FragmentReader().read(self._Page(["I", " ", "", "see"]))
+    def test_a_fragment_holding_only_a_plain_space_is_a_span(self):
+        spans = FragmentReader().read(self._Page(["angels", " ", "fl"]))
+        assert [span.text for span in spans] == ["angels", " ", "fl"]
+
+    def test_an_empty_or_line_break_fragment_is_still_dropped(self):
+        spans = FragmentReader().read(self._Page(["I", "\n", "", "see"]))
         assert [span.text for span in spans] == ["I", "see"]
 
 
 class TestTheRuleOfThePackage:
     def test_it_is_a_rule_for_geometry(self):
-        rule = NonBreakingSpaceIsKept()
+        rule = FragmentSpaceIsKept()
         assert isinstance(rule, TypoRuleForGeometry)
         assert rule.kind == "geometry"
         assert rule.configurable

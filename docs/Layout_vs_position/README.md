@@ -392,7 +392,7 @@ uv run python -I docs/Layout_vs_position/character_census.py \
   typographic quotes, dashes and ellipses are folded for every book (see
   `rules_implicit.md`).
 - **Non-breaking spaces** in the fragments of the visitor: evidence for
-  `NonBreakingSpaceIsKept`.
+  `FragmentSpaceIsKept`.
 - **Spaced ellipses** (". . ."): evidence for `SpacedEllipsisIsAnEllipsis`.
 - **Lines cut with a hyphen** before a line that starts in lowercase, and **lines
   that start with a bullet**: evidence for the rules that a book brings (the

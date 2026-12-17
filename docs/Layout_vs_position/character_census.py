@@ -13,7 +13,7 @@ For each PDF it prints:
   the typographic quotes, dashes and ellipsis (folded to ASCII for every book, see
   TypographicQuotesAndDashesFoldToAscii of rules_implicit.md) and the others;
 - the fragments of the visitor that hold a non-breaking space, and the words glued
-  by it in the layout text (rule NonBreakingSpaceIsKept);
+  by it in the layout text (rule FragmentSpaceIsKept);
 - the spaced ellipses ". . ." of the layout text (rule SpacedEllipsisIsAnEllipsis);
 - the lines that end with a hyphen before a line that starts in lowercase (the
   words that the typesetter cut, a rule that a book may bring, see "Rules that a
@@ -167,7 +167,7 @@ class CharacterCensus:
                 )
                 lines += self._examples_text(self.character_examples[character][:2])
             lines.append("")
-        lines += ["### Non-breaking spaces (NonBreakingSpaceIsKept)", ""]
+        lines += ["### Non-breaking spaces (FragmentSpaceIsKept)", ""]
         lines.append(
             f"{len(self.non_breaking_fragments)} fragments of the visitor hold one, "
             f"pages {self._pages_text(page for page, _ in self.non_breaking_fragments) or 'none'}."

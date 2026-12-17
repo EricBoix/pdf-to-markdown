@@ -6,32 +6,34 @@ from ..GeometryDeclaration import GeometryDeclaration
 from .TypoRuleForGeometry import TypoRuleForGeometry
 
 
-class NonBreakingSpaceIsKept(TypoRuleForGeometry):
-    """A non-breaking space of the pdf is a space of the text: "I\\xa0haven't"
-    reads "I haven't", never "Ihaven't".
+class FragmentSpaceIsKept(TypoRuleForGeometry):
+    """A space that the pdf sets as a fragment of its own is a space of the text:
+    "I\\xa0haven't" reads "I haven't", never "Ihaven't", and the lone " " before a
+    ligature reads "angels floating", never "angelsfloating".
 
     The layout mode of pypdf does not keep it when the fragments around it are
     all given the same x by the pdf (the text position is not advanced between
     them): each fragment then looks like a jump backwards, opens a group of its
     own, no padding is computed between the groups and the fragment holding only
-    the non-breaking space is dropped as blank. The words are glued.
+    the space (plain or non-breaking) is dropped as blank. The words are glued.
+    The ligatures ("fl", "fi") and the initials of the chapters set the fragments
+    that way.
 
     The geometry layer reads the fragment as the visitor of pypdf hands it over
-    (FragmentReader keeps those that hold a non-breaking space). This rule puts a
-    space back in the text of a line where a span holds a non-breaking space and
-    the text has no whitespace.
+    (FragmentReader keeps those that hold a space). This rule puts a space back in
+    the text of a line where a span holds a space and the text has no whitespace.
 
     Boundary: only the places among the letters of a line that the spans hold a
-    non-breaking space at, and only on a line whose letters are those of its spans
-    (a line that the alignment took from several geometry lines in another order
-    is left as it is). A non-breaking space at the start or at the end of a line
-    adds nothing. The space that is put back is a plain space: the text of a page
-    is ASCII (see TextExtractor).
+    space at, and only on a line whose letters are those of its spans (a line that
+    the alignment took from several geometry lines in another order is left as it
+    is). A space at the start or at the end of a line adds nothing, and a space
+    that the text already holds is not doubled. The space that is put back is a
+    plain space: the text of a page is ASCII (see TextExtractor).
 
     Action site: TextExtractor.extract_all.
     """
 
-    NON_BREAKING_SPACE = "\xa0"
+    SPACES = (" ", "\xa0")
     WHITESPACE = re.compile(r"\s+")
 
     def apply_to_page(
@@ -51,14 +53,14 @@ class NonBreakingSpaceIsKept(TypoRuleForGeometry):
 
     def _gaps(self, aligned_line: AlignedLine) -> set[int]:
         """The number of letters (whitespace left out) that precede each
-        non-breaking space of the spans, empty when the spans do not read the
+        space of the spans, empty when the spans do not read the
         line."""
         letters_of_the_line = self.WHITESPACE.sub("", aligned_line.text)
         gaps: set[int] = set()
         letter_count = 0
         for span in aligned_line.spans:
             for character in span.text:
-                if character == self.NON_BREAKING_SPACE:
+                if character in self.SPACES:
                     gaps.add(letter_count)
                 elif not character.isspace():
                     letter_count += 1

@@ -22,7 +22,7 @@ from .LayoutTextCarriesIndentationAndColumns import (
 )
 from .IndentedTailStartsParagraph import IndentedTailStartsParagraph
 from .LowercaseTailContinues import LowercaseTailContinues
-from .NonBreakingSpaceIsKept import NonBreakingSpaceIsKept
+from .FragmentSpaceIsKept import FragmentSpaceIsKept
 from .MergeNeverCrossesAChapterOrSubChapter import (
     MergeNeverCrossesAChapterOrSubChapter,
 )

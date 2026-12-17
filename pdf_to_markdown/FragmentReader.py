@@ -10,8 +10,9 @@ class FragmentReader:
 
     The matrices give the place and the size of a fragment. The reader drops the
     fragments that no line is made of: those without text (but for those that
-    hold a non-breaking space, see NonBreakingSpaceIsKept), those outside the page
-    (the pages of some producers hold a few at a negative x) and the rotated ones
+    hold a space, plain or non-breaking, see FragmentSpaceIsKept), those outside
+    the page (the pages of some producers hold a few at a negative x) and the
+    rotated ones
     (layout mode strips the rotated text too, so the layout lines do not hold
     it). The baseline is rounded to the point and the size is read in tenths of a
     point (see FragmentSize): these are the only places where a decimal number is
@@ -22,10 +23,13 @@ class FragmentReader:
     the same line as a geometry line only when both are folded the same way.
     """
 
-    NON_BREAKING_SPACE = "\xa0"
+    SPACES = (" ", "\xa0")
 
     def __init__(self, fold: Callable[[str], str] | None = None) -> None:
         self._fold = fold
+
+    def _is_a_space(self, text: str) -> bool:
+        return "\n" not in text and any(space in text for space in self.SPACES)
 
     def read(self, page) -> list[Span]:
         """The spans of the page, in the order of the visitor. pypdf raises
@@ -34,9 +38,10 @@ class FragmentReader:
         spans: list[Span] = []
 
         def collect_fragment(text, cm_matrix, tm_matrix, font_dict, font_size):
-            # A fragment that holds only a non-breaking space is kept: it is the
-            # space that the rule NonBreakingSpaceIsKept puts back in the text
-            if not text.strip() and self.NON_BREAKING_SPACE not in text:
+            # A fragment that holds only a space (plain or non-breaking) is kept:
+            # it is the space that the rule FragmentSpaceIsKept puts back in the
+            # text. One that holds a line break is not: it is no space of a line.
+            if not text.strip() and not self._is_a_space(text):
                 return
             product = MatrixProduct.of(tm_matrix, cm_matrix)
             if product.is_rotated or product.e < 0:

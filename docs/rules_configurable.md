@@ -354,27 +354,31 @@ is indented by 3 on page 106 and by 1 on page 107).
   `TypoRuleForGeometry`; action site `TextExtractor.extract_all`.
 - **Trap:** a rule that holds without any declared origin.
 
-## NonBreakingSpaceIsKept
+## FragmentSpaceIsKept
 
-A non-breaking space of the pdf is a space of the text: "I haven't", never
-"Ihaven't". The layout mode of pypdf loses it when the pdf gives the same x to
-the fragments around it (the text position is not advanced between them): each
-fragment then looks like a jump backwards and opens a group of its own, no
-padding is computed between the groups, and the fragment holding only the
-non-breaking space is dropped as blank. The words are glued (page 149 of
-Mastering the Core Teachings of the Buddha: "Ihaven't found").
+A space that the pdf sets as a fragment of its own is a space of the text:
+"I haven't", never "Ihaven't" (page 149 of Mastering the Core Teachings of the
+Buddha, the space is a non-breaking one), and "angels floating", never
+"angelsfloating" (page 88, a plain space before the ligature "fl"). The layout
+mode of pypdf loses it when the pdf gives the same x to the fragments around it
+(the text position is not advanced between them): each fragment then looks like
+a jump backwards and opens a group of its own, no padding is computed between
+the groups, and the fragment holding only the space is dropped as blank. The
+words are glued. The ligatures ("fl", "fi") and the initials of the chapters set
+the fragments that way.
 
 - **Declaration:** the rule in `valid_rules`. It needs no geometry declaration.
-- **Boundary:** `FragmentReader` keeps the fragments that hold a non-breaking
-  space, and the rule puts a plain space back in the text of a line at each place
-  among its letters that a span holds a non-breaking space at, when the text has
-  no whitespace there, and only on a line whose letters are those of its spans.
-  A non-breaking space at the start or at the end of a line adds nothing. A space
-  that is lost with no non-breaking space in the pdf (the gap between "angels"
-  and a ligature "fl" is only a position) is no part of this rule.
-- **Code:** `typo_rules/NonBreakingSpaceIsKept.py`, of the kind
+- **Boundary:** `FragmentReader` keeps the fragments that hold a space, plain or
+  non-breaking, but those that hold a line break. The rule puts a plain space back
+  in the text of a line at each place among its letters that a span holds a space
+  at, when the text has no whitespace there, and only on a line whose letters are
+  those of its spans. A space at the start or at the end of a line adds nothing,
+  and a space that the text already holds is not doubled.
+- **Code:** `typo_rules/FragmentSpaceIsKept.py`, of the kind
   `TypoRuleForGeometry`; action site `TextExtractor.extract_all`, once the
   geometry of the page is read and aligned with its text.
+- **History:** the rule was introduced as `NonBreakingSpaceIsKept`, for the
+  non-breaking space alone.
 
 ## TitleEndingAPageIsSetInATitleFont
 

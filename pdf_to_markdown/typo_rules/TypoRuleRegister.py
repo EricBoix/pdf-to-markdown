@@ -12,7 +12,7 @@ from .FootnoteMarkIsDropped import FootnoteMarkIsDropped
 from .IndentationIsCountedFromTheDeclaredOrigin import (
     IndentationIsCountedFromTheDeclaredOrigin,
 )
-from .NonBreakingSpaceIsKept import NonBreakingSpaceIsKept
+from .FragmentSpaceIsKept import FragmentSpaceIsKept
 from .FootnoteReferenceIsSetInASmallerSize import FootnoteReferenceIsSetInASmallerSize
 from .TitleEndingAPageIsSetInATitleFont import (
     TitleEndingAPageIsSetInATitleFont,
@@ -116,7 +116,7 @@ class TypoRuleRegister:
                 IlluminatedLettering(),
                 FootnoteMarkIsDropped(),
                 IndentationIsCountedFromTheDeclaredOrigin(),
-                NonBreakingSpaceIsKept(),
+                FragmentSpaceIsKept(),
                 KeyPointIsAPullQuote(),
                 BlockquoteRepeatingParagraphIsDropped(),
                 NumberedItemStartingAPageIsNotAContinuation(),

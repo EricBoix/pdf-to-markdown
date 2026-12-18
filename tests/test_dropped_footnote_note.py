@@ -126,6 +126,73 @@ class TestThePlacerPutsTheMarksInTheSentences:
         assert second.dropped_footnote_marks == ((2, "2"),)
 
 
+class TestAMarkThatEndsTheTextOfASection:
+    """The text after the mark is the title of the next section, a caption, a
+    table: none of the sentences."""
+
+    MARK = DroppedFootnoteMark(0, "1", "tothethreshold", "meditationthescien")
+
+    def _sentences(self, document):
+        return [
+            sentence
+            for paragraph in document.get_chapters()[0].get_sublevels()
+            for sentence in paragraph.get_sentences()
+        ]
+
+    def test_the_letters_before_the_mark_find_it(self):
+        document = _document(["It is close to the threshold."], ["Another text."])
+        DroppedFootnoteMarkPlacer().place(document, [self.MARK])
+        first, second = self._sentences(document)
+        assert first.dropped_footnote_marks == ((6, "1"),)
+        assert second.dropped_footnote_marks == ()
+
+    def test_the_letters_before_are_looked_for_after_the_previous_mark_only(self):
+        earlier = DroppedFootnoteMark(0, "1", "tothethreshold", "headingnotfound")
+        later = DroppedFootnoteMark(0, "2", "anothertext", "nextword")
+        document = _document(
+            ["It is close to the threshold."], ["Another text. Next word."]
+        )
+        DroppedFootnoteMarkPlacer().place(document, [later, earlier])
+        first, second = self._sentences(document)
+        assert first.dropped_footnote_marks == ()
+        assert second.dropped_footnote_marks == ((2, "2"),)
+
+
+class TestAMarkWhoseLettersBeforeAreNoLongerThere:
+    """The letters before the mark end a title, or the book fixed a typo among
+    them: the letters after it find it."""
+
+    def _sentences(self, document):
+        return [
+            sentence
+            for paragraph in document.get_chapters()[0].get_sublevels()
+            for sentence in paragraph.get_sentences()
+        ]
+
+    def test_a_mark_that_follows_a_title_and_a_first_word(self):
+        mark = DroppedFootnoteMark(0, "1", "ceconsciousness", "consistsofwhatev")
+        document = _document(["Consciousness consists of whatever we experience."])
+        DroppedFootnoteMarkPlacer().place(document, [mark])
+        assert self._sentences(document)[0].dropped_footnote_marks == ((1, "1"),)
+
+    def test_a_mark_after_a_word_that_the_book_fixed(self):
+        mark = DroppedFootnoteMark(0, "3", "innateprograming", "whichiscontinu")
+        document = _document(["Our innate programming, which is continually felt."])
+        DroppedFootnoteMarkPlacer().place(document, [mark])
+        assert self._sentences(document)[0].dropped_footnote_marks == ((3, "3"),)
+
+    def test_the_letters_after_are_looked_for_after_the_previous_mark_only(self):
+        earlier = DroppedFootnoteMark(0, "1", "zzzzzzzzzzzzzzzz", "latertext")
+        later = DroppedFootnoteMark(0, "2", "yyyyyyyyyyyyyyyy", "firsttext")
+        document = _document(["First text.", "Later text."])
+        DroppedFootnoteMarkPlacer().place(document, [earlier, later])
+        first, second = self._sentences(document)
+        # The first mark ends the first sentence (the letters after it start the
+        # second); the second finds its letters before that position only
+        assert first.dropped_footnote_marks == ((2, "1"),)
+        assert second.dropped_footnote_marks == ()
+
+
 class TestTheNoteIsWrittenWithTheDebugComments:
     COMMENT = "<!-- Converter note: footnote 3 dropped -->"
 

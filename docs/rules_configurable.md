@@ -315,6 +315,16 @@ steward of the book, who updates the reference of the conversion.
   `raised_mark_maximum_offset`. That a raised mark is a footnote reference is the
   belief that the rule states; the geometry layer only finds the marks.
   `metrology/geometry_candidate.py` proposes the numbers.
+  A book whose references are set in a size that other text shares (The Mind
+  Illuminated: 10.8 points, also the size of its sidebars and captions) cannot
+  name them by size: a size would turn all that text into marks. It declares
+  them by style instead: the style `footnote_reference` (see
+  `GeometryDeclaration.styles`), a `raised_mark_minimum_offset` above 0 and the
+  `raised_mark_maximum_offset`, and no `raised_mark_sizes_in_tenths`. A mark is
+  then a fragment of that style made of digits alone that sits between the two
+  offsets above a line; digits of the style at the level of a line, or a word of
+  that size, stay in the text. Marks made of a symbol (`*`) are not found that
+  way.
 - **Boundary:** only the text of the spans that the geometry flags as raised marks
   is dropped, and only on a line whose letters are those of its spans. The
   footnotes at the bottom of the pages are dropped by the `Sanitizer` of the

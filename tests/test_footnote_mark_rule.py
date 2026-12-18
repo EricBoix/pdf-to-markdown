@@ -191,7 +191,7 @@ class TestTheRulesAreAppliedByTheExtractor:
     def test_a_rule_that_holds_without_a_declared_size_is_reported(self, caplog):
         with caplog.at_level("WARNING"):
             result = self._extract(_HoldingWithoutMarks)
-        assert "declares no raised mark size" in caplog.text
+        assert "declares no raised mark" in caplog.text
         assert result == {0: "mindfulness.3 This is it."}
 
     def test_a_size_declared_by_an_override_is_a_declared_size(self, caplog):
@@ -205,5 +205,5 @@ class TestTheRulesAreAppliedByTheExtractor:
 
         with caplog.at_level("WARNING"):
             result = self._extract(_DeclaringByOverride)
-        assert "declares no raised mark size" not in caplog.text
+        assert "declares no raised mark" not in caplog.text
         assert result == {0: "mindfulness. This is it."}

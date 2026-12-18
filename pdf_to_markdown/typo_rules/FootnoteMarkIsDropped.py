@@ -15,7 +15,9 @@ class FootnoteMarkIsDropped(TypoRuleForGeometry):
 
     The geometry layer finds the raised marks from the sizes that the document
     declares (StructuralInfoBase.geometry: raised_mark_sizes_in_tenths and
-    raised_mark_maximum_offset). That a mark is a footnote reference is the
+    raised_mark_maximum_offset, or, when the size of the references is shared by
+    other text, their style with a raised_mark_minimum_offset: the digits of that
+    style that sit raised). That a mark is a footnote reference is the
     belief that this rule states. The digits stay glued to the word otherwise, as
     the pdf extraction leaves them ("Abhidhamma1 section"), and a sentence that a
     reference glues to the next one is cut where the reader cuts it once the

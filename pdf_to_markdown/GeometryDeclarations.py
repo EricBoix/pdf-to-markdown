@@ -54,10 +54,11 @@ class GeometryDeclarations:
         )
 
     def declares_raised_marks(self) -> bool:
-        """Whether the book, or one of its pages, declares a size for the raised
-        marks."""
+        """Whether the book, or one of its pages, declares its raised marks, by
+        a size or by the style of the footnote references."""
         return any(
             declaration.raised_mark_sizes_in_tenths
+            or declaration.raised_marks_are_of_a_style
             for declaration in self._every_declaration()
         )
 

@@ -25,6 +25,14 @@ class GeometryBuilder:
     within the maximum offset, an initial to the nearest line within the baseline
     tolerance. One that no line takes stands on a line of its own, flagged too.
 
+    A book may declare its raised marks by style (see
+    GeometryDeclaration.raised_mark_minimum_offset) when their size is shared by
+    other text: a raised mark is then a span of the style FOOTNOTE_REFERENCE made
+    of digits alone, which does not build a line either, and which a line takes
+    only when it sits between the minimum and the maximum offset above it. One
+    that no line takes so is no mark: it is attached to the line within the
+    baseline tolerance, or stands on a line of its own, in the body.
+
     Every decision compares whole numbers. The spans are not changed but for
     their role.
     """
@@ -34,17 +42,17 @@ class GeometryBuilder:
 
     def build(self, spans: Iterable[Span]) -> PageGeometry:
         spans = [self._with_styles(span) for span in spans]
-        raised_mark_sizes = self.declaration.raised_mark_sizes_in_tenths
         initial_sizes = self.declaration.initial_sizes_in_tenths
         body = [
             span
             for span in spans
-            if span.size_in_tenths not in raised_mark_sizes | initial_sizes
+            if span.size_in_tenths not in initial_sizes
+            and not self._may_be_a_raised_mark(span)
         ]
         lines = self._lines_of_the_body(body)
         lines_of_their_own: list[_LineUnderConstruction] = []
         for span in spans:
-            if span.size_in_tenths in raised_mark_sizes:
+            if self._may_be_a_raised_mark(span):
                 role = SpanRole.RAISED_MARK
             elif span.size_in_tenths in initial_sizes:
                 role = SpanRole.INITIAL
@@ -52,6 +60,11 @@ class GeometryBuilder:
                 continue
             flagged = replace(span, role=role)
             line = self._line_taking(flagged, lines)
+            if line is None and self.declaration.raised_marks_are_of_a_style:
+                # Digits of the style that no line takes as a mark: body text,
+                # which may join the lines that other such digits stand on
+                flagged = replace(span, role=SpanRole.BODY)
+                line = self._line_taking(flagged, lines + lines_of_their_own)
             if line is not None:
                 line.spans.append(flagged)
             else:
@@ -66,6 +79,19 @@ class GeometryBuilder:
                 for geometry_line in (self._frozen(line) for line in lines)
                 if geometry_line.key
             )
+        )
+
+    def _may_be_a_raised_mark(self, span: Span) -> bool:
+        """Whether the span may be a raised mark: it has a size of the raised
+        marks or, for a book that declares them by style, it is made of digits
+        alone and has the style of the footnote references (a line decides
+        whether it sits raised)."""
+        if span.size_in_tenths in self.declaration.raised_mark_sizes_in_tenths:
+            return True
+        return (
+            self.declaration.raised_marks_are_of_a_style
+            and GeometryDeclaration.FOOTNOTE_REFERENCE in span.styles
+            and span.text.strip().isdigit()
         )
 
     def _with_styles(self, span: Span) -> Span:
@@ -99,7 +125,9 @@ class GeometryBuilder:
             offset = flagged.baseline_in_points - line.baseline_in_points
             if flagged.role is SpanRole.RAISED_MARK:
                 may_be_attached = (
-                    0 <= offset <= self.declaration.raised_mark_maximum_offset
+                    self.declaration.raised_mark_minimum_offset
+                    <= offset
+                    <= self.declaration.raised_mark_maximum_offset
                 )
             else:
                 may_be_attached = abs(offset) <= self.declaration.baseline_tolerance

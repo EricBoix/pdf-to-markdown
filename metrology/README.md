@@ -135,6 +135,25 @@ book repository (see `line_order.py`).
 uv run python metrology/geometry_overrides.py ../jejune_doc_The_Mind_Illuminated
 ```
 
+### `raised_marks.py`: the marks that a declaration by style would drop
+
+For a book whose footnote references are set in a size that other text shares,
+applies the declaration by style (`raised_mark_minimum_offset`, see
+`docs/rules_configurable.md`, rule `FootnoteMarkIsDropped`) to the pdf and lists
+the marks it would drop, with the offsets seen, the page and the text that
+precedes each. It also lists the digits of the style that stay in the text, to
+check that no reference is among them. Reads the pdf only; the declaration is
+given on the command line.
+
+```bash
+uv run python metrology/raised_marks.py PDF_FILE_OR_BOOK_REPOSITORY [...] \
+  --reference-size TENTHS --minimum-offset POINTS --maximum-offset POINTS \
+  [--tolerance POINTS] [--every N]
+```
+
+`geometry_candidate.py` proposes the three numbers (section "Candidate
+declaration of the raised marks by style").
+
 ### `font_pairs.py`: what a font is used for
 
 The (font, size) pairs of a pdf that set a few spans, with their number of spans

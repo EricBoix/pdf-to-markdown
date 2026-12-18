@@ -262,6 +262,47 @@ class GeometryCandidate:
             initial_sizes_in_tenths=frozenset(initials),
         )
 
+    def raised_candidates_of_a_shared_size(self) -> dict[int, collections.Counter]:
+        """The raised mark candidates of the sizes that candidate_declaration does
+        not propose because other text shares them: their marks can only be named
+        by style (GeometryDeclaration.raised_mark_minimum_offset)."""
+        proposed = self.candidate_declaration().raised_mark_sizes_in_tenths
+        return {
+            size: offsets
+            for size, offsets in self.raised_candidates().items()
+            if size not in proposed and sum(offsets.values()) >= self.MINIMUM_COUNT
+        }
+
+    def _raised_marks_by_style_report(self) -> list[str]:
+        shared = self.raised_candidates_of_a_shared_size()
+        if not shared:
+            return []
+        offsets = [offset for counter in shared.values() for offset in counter]
+        pairs = ", ".join(f"(None, {size})" for size in sorted(shared))
+        return [
+            "",
+            "### Candidate declaration of the raised marks by style",
+            "",
+            "These sizes have raised digits and symbols, but other text shares "
+            "them, so a size cannot name the marks. They can be named by the "
+            "style of the footnote references, with the offsets seen (the "
+            "fragments of the style made of digits alone that sit between the "
+            "minimum and the maximum offset above a line are the marks). Check "
+            "that the style is only that of the references: the share of its "
+            "digits that sit raised is above.",
+            "",
+            "```python",
+            "geometry = GeometryDeclaration(",
+            f"    baseline_tolerance={self.tolerance},",
+            f"    raised_mark_minimum_offset={min(offsets)},",
+            f"    raised_mark_maximum_offset={max(offsets)},",
+            "    styles={",
+            f"        GeometryDeclaration.FOOTNOTE_REFERENCE: frozenset({{{pairs}}}),",
+            "    },",
+            ")",
+            "```",
+        ]
+
     # ---- styles ---------------------------------------------------------
 
     @property
@@ -568,6 +609,9 @@ class GeometryCandidate:
             f"{self._frozenset_text(declaration.initial_sizes_in_tenths)},",
             ")",
             "```",
+        ]
+        lines += self._raised_marks_by_style_report()
+        lines += [
             "",
             "### Margins of the candidate",
             "",

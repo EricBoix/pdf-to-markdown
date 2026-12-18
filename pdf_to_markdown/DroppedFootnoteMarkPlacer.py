@@ -20,6 +20,10 @@ class DroppedFootnoteMarkPlacer:
 
     It is a pass of its own, the last one but the rules of the whole document
     (see DocumentBuilder.build_document): the text of the sentences is final.
+    A mark that ends a paragraph, a section or a page is followed by text that is
+    none of the sentences (the title of the next section, a caption): it is then
+    found by the letters that precede it alone; one that follows a title or a
+    typo that the book fixed, by the letters that follow it alone.
     Trap: a mark whose context is not found in the sentences (the text around it
     was changed, or dropped with its section) is reported as a warning and not
     written.
@@ -76,13 +80,27 @@ class DroppedFootnoteMarkPlacer:
     def _position_of(mark: DroppedFootnoteMark, stream: str, cursor: int) -> int | None:
         """Where the mark stood in the letters of the document: after the
         position of the previous mark when the context is found there, else
-        anywhere."""
+        anywhere. The text that follows a mark may be none of the sentences (the
+        title of the next section, a caption, a table): the letters before it
+        are then looked for, after the previous mark only. So are the letters
+        after it when the letters before it are no longer in the sentences (they
+        end a title, or the book fixed a typo among them)."""
         if not mark.context:
             return None
         for start in (cursor, 0):
             found = stream.find(mark.context, max(0, start - len(mark.letters_before)))
             if found >= 0:
                 return found + len(mark.letters_before)
+        if mark.letters_before:
+            found = stream.find(
+                mark.letters_before, max(0, cursor - len(mark.letters_before))
+            )
+            if found >= 0:
+                return found + len(mark.letters_before)
+        if mark.letters_after:
+            found = stream.find(mark.letters_after, cursor)
+            if found >= 0:
+                return found
         return None
 
     @staticmethod

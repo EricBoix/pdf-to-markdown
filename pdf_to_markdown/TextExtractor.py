@@ -80,8 +80,9 @@ class TextExtractor:
             # Rule FootnoteMarkIsDropped (its trap), see docs/rules_configurable.md
             self._diagnostics.warn(
                 "The rule FootnoteMarkIsDropped holds but the structural "
-                "information declares no raised mark size (geometry): nothing is "
-                "dropped."
+                "information declares no raised mark (geometry: a size, or a "
+                "minimum offset with the style of the footnote references): "
+                "nothing is dropped."
             )
         if (
             IndentationIsCountedFromTheDeclaredOrigin.name in held_geometry_rules

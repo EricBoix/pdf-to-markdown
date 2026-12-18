@@ -9,7 +9,7 @@ fragments (visitor_text: x, y, font size, no padding). Two operations follow:
   matching  finds, for each layout line, the geometry line that is the same
             line of the page (it compares their text)
 
-This tool runs both and counts what fails. Definitions: see README.md.
+This tool runs both and counts what fails. Definitions: see docs/Layout_vs_position/README.md.
 
 Stages, per page (a page is aligned when every layout line is matched and every
 geometry line is used):
@@ -28,7 +28,7 @@ Whitespace is removed on both sides before comparing.
 Units: x_pt is the x of a fragment or geometry line (visitor view), in points;
 x_int is the padding of a layout line (layout view), an integer count of spaces.
 
-Usage: see README.md. Reads PDF files only; writes nothing but its stdout.
+Usage: see metrology/README.md. Reads PDF files only; writes nothing but its stdout.
 """
 
 import argparse
@@ -41,6 +41,8 @@ import sys
 
 from pypdf import PdfReader
 from pypdf._text_extraction import mult
+
+from pdf_source import PdfSource
 
 
 class AlignmentMeasure:
@@ -334,12 +336,7 @@ class AlignmentMeasure:
 
 def parse_arguments():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument(
-        "book",
-        nargs="+",
-        metavar="LABEL=PDF_PATH",
-        help="a label for the report, an equals sign, the path of a PDF file",
-    )
+    PdfSource.add_arguments(parser)
     return parser.parse_args()
 
 
@@ -347,9 +344,8 @@ def main():
     logging.disable(logging.CRITICAL)  # pypdf warns on every rotated page
     measure = AlignmentMeasure()
     results = []
-    for book in parse_arguments().book:
-        label, _, path = book.partition("=")
-        results.append(measure.measure_book(label, path))
+    for source in parse_arguments().sources:
+        results.append(measure.measure_book(source.name, source.pdf_path))
     print(json.dumps(results, indent=1))
 
 

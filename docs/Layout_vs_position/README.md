@@ -232,7 +232,9 @@ Four cases, from the easiest:
 
 `align_measure.py` runs grouping and matching on every page of PDF files and
 counts the pages that are aligned. It reads the PDF files, changes nothing, and
-writes a JSON report on its standard output.
+writes a JSON report on its standard output. The tool lives in `metrology/`
+with the other measuring tools (see `metrology/README.md`); this section
+describes how to run it.
 
 ### Prerequisites
 
@@ -247,17 +249,17 @@ writes a JSON report on its standard output.
 ### Usage
 
 ```bash
-uv run python -I docs/Layout_vs_position/align_measure.py \
-  LABEL=PDF_PATH [LABEL=PDF_PATH ...] > result.json
+uv run python metrology/align_measure.py \
+  PDF_FILE_OR_BOOK_REPOSITORY [...] > result.json
 ```
 
-`LABEL` is a name for the report. One argument per book. Example, for one book
-(its `original_data` directory holds a single PDF):
+Each argument is a pdf file or the clone of a book repository (see
+`metrology/README.md`), and names its book in the report: the name of the
+repository, or of the pdf file without its extension. Example, for one book:
 
 ```bash
-PDF_DIR=../jejune_doc_The_Mind_Illuminated/original_data
-uv run python -I docs/Layout_vs_position/align_measure.py \
-  "The_Mind_Illuminated=$(ls "$PDF_DIR"/*.pdf)" > result.json
+uv run python metrology/align_measure.py \
+  ../jejune_doc_The_Mind_Illuminated > result.json
 ```
 
 - Page errors go to the standard error.
@@ -309,10 +311,10 @@ report of the last run is kept next to it, in `measures_result.json`.
 2. Run the generator on that report:
 
 ```bash
-uv run python docs/Layout_vs_position/make_measures_result.py \
+uv run python metrology/make_measures_result.py \
   report.json --output docs/Layout_vs_position/measures_result.md \
   --observations docs/Layout_vs_position/measures_observations.md \
-  --code-commit COMMIT --book-commit LABEL=COMMIT [--book-commit ...] \
+  --code-commit COMMIT --book-commit NAME=COMMIT [--book-commit ...] \
   [--date YYYY-MM-DD] [--pypdf-version X] [--note "free line"]
 ```
 
@@ -320,26 +322,27 @@ uv run python docs/Layout_vs_position/make_measures_result.py \
   with their first words, the unmatched lines, the padding and the coverage.
 - The conditions are arguments, because the report does not hold them: the
   commit of this repository (`--code-commit`, required), the commit of each
-  book repository (`--book-commit LABEL=COMMIT`, with the labels given to the
-  tool), the date (default: today), the pypdf version (default: the installed
-  one) and free lines (`--note`).
+  book repository (`--book-commit NAME=COMMIT`, with the names that the
+  tool gave to the books in the report), the date (default: today), the pypdf
+  version (default: the installed one) and free lines (`--note`).
 - The observations are conclusions, so they are written by hand in
   `measures_observations.md`, which the generator appends. Update that file
   after a new run, since its numbers are not checked against the report.
 - Without `--output` the Markdown goes to the standard output.
-- Do not run the generator with `-I`: it imports `align_measure.py` from its
-  own directory, for the stage constants.
+- The generator imports `align_measure.py` from its own directory, for the
+  stage constants.
 
 ### Proposing a geometry declaration
 
 `geometry_candidate.py` helps a doc-steward to find the numbers of section 4.3.
-It reads the pdf with the geometry layer of the package (it imports
-`pdf_to_markdown`, so it runs from the root of this repository) and prints
-Markdown:
+The tool lives in `metrology/` with the other measuring tools (see
+`metrology/README.md`); this section describes its report. It reads the pdf
+with the geometry layer of the package (it imports `pdf_to_markdown`, so it
+runs from the root of this repository) and prints Markdown:
 
 ```bash
-uv run python -I docs/Layout_vs_position/geometry_candidate.py \
-  LABEL=PDF_PATH [LABEL=PDF_PATH ...] [--every N] [--tolerance POINTS]
+uv run python metrology/geometry_candidate.py \
+  PDF_FILE_OR_BOOK_REPOSITORY [...] [--every N] [--tolerance POINTS]
 ```
 
 - **Sizes**: every effective size in tenths of a point, with its spans and its
@@ -351,6 +354,25 @@ uv run python -I docs/Layout_vs_position/geometry_candidate.py \
   the body that stand above the baseline of a line, by size, with the offsets
   seen and the share of the spans of that size that they make.
 - **Candidates for the initials**: the single letters at least twice the body.
+- **Candidates for the styles**, by kind, each with its spans and its first
+  examples, then the `styles` they would make:
+  - `title`: a (font, size) larger than the body, whose spans are mostly alone on
+    their line;
+  - `footnote_reference`: a size smaller than the body whose spans are mostly
+    digits only (the font is left open, as `(None, size)`);
+  - `caption`: a font that is no body font, set mostly below the body size and in
+    whole lines (its sizes are left open);
+  - `lead_word`: a (font, size) whose spans mostly start a line as one to three
+    words followed by another font.
+
+  They are weaker than the numbers above. On The Mind Illuminated, against the
+  styles its steward declared: the footnote reference size 108 is found exactly,
+  `MinionPro-It` at 166 is among six title candidates (the others are the other
+  titles of the book), `MinionPro-Bold` is found as a lead word at 144 (declared
+  in any size), one of the four caption fonts is found (`CronosPro-LtCapt`; the
+  others set few lines, or mix fonts on a line) and `MinionPro-BoldIt` is missed.
+  Zen and Four Hundred Stanzas get title candidates or none, no more. A candidate
+  tells where to look: the steward checks the pages and names the styles.
 - **The candidate declaration**, as the Python text of a `GeometryDeclaration`.
   A size is proposed only when at least half of its spans are candidates: the
   references of The Mind Illuminated are set in a size that other text shares, so
@@ -377,12 +399,13 @@ the hand written declarations (MCTB2 604 of 608 pages, the others all).
 ### Counting the characters of a book
 
 `character_census.py` helps a doc-steward to decide the rules that act on
-characters, and the rules that a book may bring. It imports nothing from
-`pdf_to_markdown`, and prints Markdown:
+characters, and the rules that a book may bring. The tool lives in
+`metrology/` (see `metrology/README.md`); this section describes its report. It
+imports nothing from `pdf_to_markdown`, and prints Markdown:
 
 ```bash
-uv run python -I docs/Layout_vs_position/character_census.py \
-  LABEL=PDF_PATH [LABEL=PDF_PATH ...] [--every N]
+uv run python metrology/character_census.py \
+  PDF_FILE_OR_BOOK_REPOSITORY [...] [--every N]
 ```
 
 - **Characters that are not ASCII**, by kind (letter with a diacritic, private
@@ -403,12 +426,14 @@ A count of 0 is not evidence against a rule: the book has no object for it.
 ### Reading the edges of the pages
 
 `page_edges.py` helps a doc-steward to decide the rules about the headers, the
-page numbers and the chapter openings. It reads the pages with the layout text and
-the geometry layer of the package (it imports `pdf_to_markdown`, so it runs from
-the root of this repository), and prints Markdown:
+page numbers and the chapter openings. The tool lives in `metrology/` (see
+`metrology/README.md`); this section describes its report. It reads the pages
+with the layout text and the geometry layer of the package (it imports
+`pdf_to_markdown`, so it runs from the root of this repository), and prints
+Markdown:
 
 ```bash
-uv run python -I docs/Layout_vs_position/page_edges.py LABEL=PDF_PATH [LABEL=PDF_PATH ...]
+uv run python metrology/page_edges.py PDF_FILE_OR_BOOK_REPOSITORY [...]
 ```
 
 - **Lines that repeat at an edge** (the two first and the two last lines of the
@@ -462,9 +487,10 @@ source and its status.
 ## 8. Files
 
 - `README.md`: this document.
-- `align_measure.py`: the measurement tool.
-- `make_measures_result.py`: the generator of `measures_result.md` from the
-  JSON report.
+- `align_measure.py`: moved to `metrology/` (see `metrology/README.md`), the
+  measurement tool.
+- `make_measures_result.py`: moved to `metrology/`, the generator of
+  `measures_result.md` from the JSON report.
 - `measures_result.json`: the JSON report of the last run of the tool.
 - `measures_observations.md`: the hand-written observations, appended to
   `measures_result.md` by the generator.
@@ -478,11 +504,12 @@ source and its status.
 - `x_pt_visitor_view.svg`: x_pt, the x of the visitor view, on two pages.
 - `x_int_layout_view.svg`: x_int, the x of the layout view, on the same pages.
 - `pypdf_positions.svg`: the position (x_pt) of a fragment.
-- `geometry_candidate.py`: proposes a geometry declaration and reports its
-  margins.
+- `geometry_candidate.py`: moved to `metrology/` (see `metrology/README.md`),
+  proposes a geometry declaration and reports its margins.
 - `geometry_declaration.svg`: the four numbers of a geometry declaration.
-- `character_census.py`: counts the characters that are not ASCII, the
-  non-breaking spaces, the spaced ellipses, the hyphenated line ends and the
-  bullets of a book.
-- `page_edges.py`: reports the headers, the footers, the page numbers, the chapter
-  openings and the origin of the indentation of a book.
+- `character_census.py`: moved to `metrology/` (see `metrology/README.md`),
+  counts the characters that are not ASCII, the non-breaking spaces, the spaced
+  ellipses, the hyphenated line ends and the bullets of a book.
+- `page_edges.py`: moved to `metrology/` (see `metrology/README.md`), reports the
+  headers, the footers, the page numbers, the chapter openings and the origin of
+  the indentation of a book.

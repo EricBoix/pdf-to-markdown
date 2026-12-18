@@ -20,7 +20,7 @@ For each PDF it prints:
   book brings" of rules_configurable.md);
 - the lines that start with a bullet (a rule that a book may bring).
 
-Usage: see README.md.
+Usage: see metrology/README.md.
 """
 
 import argparse
@@ -30,6 +30,8 @@ import re
 import unicodedata
 
 from pypdf import PdfReader
+
+from pdf_source import PdfSource
 
 
 class CharacterCensus:
@@ -201,7 +203,7 @@ class CharacterCensus:
 
 def parse_arguments():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("books", nargs="+", metavar="LABEL=PDF_PATH")
+    PdfSource.add_arguments(parser)
     parser.add_argument(
         "--every",
         type=int,
@@ -215,9 +217,8 @@ def main():
     logging.disable(logging.CRITICAL)
     arguments = parse_arguments()
     print("# Character census\n")
-    for book in arguments.books:
-        label, path = book.split("=", 1)
-        print(CharacterCensus(label, path, arguments.every).report())
+    for source in arguments.sources:
+        print(CharacterCensus(source.name, source.pdf_path, arguments.every).report())
 
 
 if __name__ == "__main__":

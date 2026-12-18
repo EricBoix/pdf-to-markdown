@@ -12,6 +12,10 @@ For each PDF it prints, as Markdown:
 - the candidates for the raised marks (short digits or symbols, smaller than the
   body, set above the baseline of a line) and for the initials (a large single
   letter), with the offsets seen;
+- the candidates for the named styles (title, footnote reference, caption, lead
+  words of the lists): the (font, size) pairs whose spans behave as such a text
+  does, each with its counts and its first spans, and the `styles` that they
+  would make;
 - the candidate declaration, as the Python text of a `GeometryDeclaration`;
 - the margins of that declaration: the decisions that lie at a declared number
   (a baseline joined at the tolerance, one just beyond it, a mark at the maximum
@@ -20,16 +24,18 @@ For each PDF it prints, as Markdown:
   candidates for the flag `paragraph_fits_on_page`, which stays a belief of the
   steward (see docs/design_exact_geometry.md).
 
-Usage: see README.md.
+Usage: see metrology/README.md.
 """
 
 import argparse
 import collections
+import dataclasses
 import logging
 import re
 
 from pypdf import PdfReader
 
+from pdf_source import PdfSource
 from pdf_to_markdown import (
     FragmentReader,
     FragmentSize,
@@ -39,6 +45,23 @@ from pdf_to_markdown import (
     Span,
     SpanRole,
 )
+
+
+@dataclasses.dataclass
+class PairStatistics:
+    """What the spans set in one font and size are seen to be."""
+
+    spans: int = 0
+    characters: int = 0
+    # The spans that are the only text of their line
+    alone_on_their_line: int = 0
+    # The spans made of digits only
+    digits_only: int = 0
+    # The spans that start a line, are a few words long, and are followed on the
+    # line by a span set in another font
+    lead_words: int = 0
+    examples: list[tuple[int, str]] = dataclasses.field(default_factory=list)
+    digit_examples: list[tuple[int, str]] = dataclasses.field(default_factory=list)
 
 
 class GeometryCandidate:
@@ -62,6 +85,16 @@ class GeometryCandidate:
     MAXIMUM_LISTED_PAGES = 8
     # The examples of the text set in a size that the report shows
     MAXIMUM_SIZE_EXAMPLES = 3
+    # A style is proposed only for a font and size seen at least that often
+    MINIMUM_SPANS_FOR_A_STYLE = 3
+    # A lead word is that many words long at most
+    MAXIMUM_LEAD_WORDS = 3
+    # A font is proposed for the captions when that share of the lines that hold
+    # it are set in it entirely, and it sets at least that many lines
+    MINIMUM_CAPTION_LINE_SHARE = 0.8
+    MINIMUM_CAPTION_LINES = 10
+    # The examples of a style that the report shows
+    MAXIMUM_STYLE_EXAMPLES = 2
     # A raised mark: a few digits, or one or two symbols
     MARK_TEXT = re.compile(r"^(?:\d{1,3}|[^\w\s]{1,2})$")
     TENTHS = FragmentSize.TENTHS_PER_POINT
@@ -229,6 +262,170 @@ class GeometryCandidate:
             initial_sizes_in_tenths=frozenset(initials),
         )
 
+    # ---- styles ---------------------------------------------------------
+
+    @property
+    def body_font(self) -> str:
+        """The font that most of the body size is set in."""
+        return self.size_fonts[self.body_size].most_common(1)[0][0]
+
+    def pair_statistics(self):
+        """For each (font, size) pair, what its spans are seen to be, and for each
+        font, how many lines it sets entirely and how many lines hold it."""
+        builder = GeometryBuilder(
+            GeometryDeclaration(baseline_tolerance=self.tolerance)
+        )
+        pairs: dict[tuple[str, int], PairStatistics] = collections.defaultdict(
+            PairStatistics
+        )
+        entirely: collections.Counter = collections.Counter()
+        holding: collections.Counter = collections.Counter()
+        for page_number, spans in self.pages.items():
+            for line in builder.build(spans).lines:
+                texts = [span for span in line.spans if span.text.strip()]
+                for font in {span.base_font_name for span in texts}:
+                    holding[font] += 1
+                if len({span.base_font_name for span in texts}) == 1 and texts:
+                    entirely[texts[0].base_font_name] += 1
+                for index, span in enumerate(texts):
+                    statistics = pairs[(span.base_font_name, span.size_in_tenths)]
+                    statistics.spans += 1
+                    statistics.characters += len(span.text.strip())
+                    statistics.alone_on_their_line += len(texts) == 1
+                    statistics.digits_only += span.text.strip().isdigit()
+                    statistics.lead_words += (
+                        index == 0
+                        and len(texts) > 1
+                        and len(span.text.split()) <= self.MAXIMUM_LEAD_WORDS
+                        and texts[1].base_font_name != span.base_font_name
+                    )
+                    shown = " ".join(span.text.split())[: self.LAST_LINE_START_LENGTH]
+                    if len(statistics.examples) < self.MAXIMUM_STYLE_EXAMPLES:
+                        statistics.examples.append((page_number, shown))
+                    if (
+                        span.text.strip().isdigit()
+                        and len(statistics.digit_examples) < self.MAXIMUM_STYLE_EXAMPLES
+                    ):
+                        statistics.digit_examples.append((page_number, shown))
+        return pairs, entirely, holding
+
+    def style_candidates(
+        self,
+    ) -> dict[str, list[tuple[str | None, int | None, PairStatistics]]]:
+        """The (font, size) pairs that look like a style, by kind (the names of
+        the styles that the rules read, then "lead_word"): a font and size larger
+        than the body whose spans are mostly alone on their line (title), a size
+        smaller than the body whose spans are mostly digits (footnote_reference),
+        a font that is no body font, is set mostly below the body size and sets
+        whole lines (caption: its sizes are left open), a (font, size) whose spans
+        mostly start a line as a few words followed by another font (lead_word). The steward checks
+        each one on the pages."""
+        pairs, entirely, holding = self.pair_statistics()
+        initial_sizes = set(self.initial_candidates())
+        found: dict[str, list] = {
+            GeometryDeclaration.TITLE: [],
+            GeometryDeclaration.FOOTNOTE_REFERENCE: [],
+            GeometryDeclaration.CAPTION: [],
+            "lead_word": [],
+        }
+        for (font, size), statistics in sorted(pairs.items()):
+            if statistics.spans < self.MINIMUM_SPANS_FOR_A_STYLE:
+                continue
+            if (
+                size > self.body_size
+                and size not in initial_sizes
+                and statistics.alone_on_their_line / statistics.spans
+                >= self.MINIMUM_SHARE
+            ):
+                found[GeometryDeclaration.TITLE].append((font, size, statistics))
+            if (
+                size < self.body_size
+                and statistics.digits_only / statistics.spans >= self.MINIMUM_SHARE
+            ):
+                found[GeometryDeclaration.FOOTNOTE_REFERENCE].append(
+                    (
+                        None,
+                        size,
+                        dataclasses.replace(
+                            statistics, examples=statistics.digit_examples
+                        ),
+                    )
+                )
+        # A font that sets the caption: no body font, set mostly below the body
+        # size and in whole lines
+        small_characters: collections.Counter = collections.Counter()
+        font_characters: collections.Counter = collections.Counter()
+        font_spans: collections.Counter = collections.Counter()
+        font_examples: dict[str, list[tuple[int, str]]] = {}
+        for (font, size), statistics in pairs.items():
+            font_characters[font] += statistics.characters
+            font_spans[font] += statistics.spans
+            if size < self.body_size:
+                small_characters[font] += statistics.characters
+            font_examples.setdefault(font, statistics.examples)
+        caption_fonts = set()
+        for font in sorted(font_spans):
+            if (
+                font != self.body_font
+                and font_spans[font] >= self.MINIMUM_SPANS_FOR_A_STYLE
+                and holding[font] >= self.MINIMUM_CAPTION_LINES
+                and entirely[font] / holding[font] >= self.MINIMUM_CAPTION_LINE_SHARE
+                and small_characters[font] / font_characters[font] >= self.MINIMUM_SHARE
+            ):
+                caption_fonts.add(font)
+                statistics = PairStatistics(
+                    spans=font_spans[font], examples=font_examples[font]
+                )
+                found[GeometryDeclaration.CAPTION].append((font, None, statistics))
+        for (font, size), statistics in sorted(pairs.items()):
+            if (
+                font not in caption_fonts
+                and font != self.body_font
+                and statistics.spans >= self.MINIMUM_SPANS_FOR_A_STYLE
+                and statistics.lead_words / statistics.spans >= self.MINIMUM_SHARE
+            ):
+                found["lead_word"].append((font, size, statistics))
+        return found
+
+    def _styles_report(self) -> list[str]:
+        candidates = self.style_candidates()
+        lines = [
+            "",
+            "### Candidates for the styles",
+            "",
+            "Each is a (font, size) pair, or a font alone (size left open) for the "
+            "captions. A candidate is no more than what its "
+            "spans look like: the steward checks the pages, and keeps what the "
+            "rules should read.",
+            "",
+        ]
+        for kind, entries in candidates.items():
+            lines.append(f"- {kind}:" + (" none" if not entries else ""))
+            for font, size, statistics in entries:
+                size_text = "any size" if size is None else f"{size} tenths"
+                lines.append(
+                    f"  - ({font!r}, {size!r}): {statistics.spans} spans at "
+                    f"{size_text}, e.g. "
+                    + ", ".join(
+                        f"page {page}: {text!r}" for page, text in statistics.examples
+                    )
+                )
+        proposed = {kind: entries for kind, entries in candidates.items() if entries}
+        if proposed:
+            lines += ["", "```python", "styles={"]
+            for kind, entries in proposed.items():
+                name = (
+                    f"GeometryDeclaration.{kind.upper()}"
+                    if kind != "lead_word"
+                    else f'"lead_word_in_<style>"'
+                )
+                pairs_text = ", ".join(
+                    f"({font!r}, {size!r})" for font, size, _ in entries
+                )
+                lines.append(f"    {name}: frozenset({{{pairs_text}}}),")
+            lines += ["}", "```"]
+        return lines
+
     # ---- margins --------------------------------------------------------
 
     def tolerance_margin(self, declaration: GeometryDeclaration):
@@ -352,6 +549,7 @@ class GeometryCandidate:
                 f"- size {size}: {count} spans ({self._share(size, count):.0%} of "
                 f"the spans of that size)"
             )
+        lines += self._styles_report()
         lines += [
             "",
             "### Candidate declaration",
@@ -434,7 +632,7 @@ class GeometryCandidate:
 
 def parse_arguments():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("books", nargs="+", metavar="LABEL=PDF_PATH")
+    PdfSource.add_arguments(parser)
     parser.add_argument(
         "--every",
         type=int,
@@ -458,12 +656,11 @@ def main():
     logging.disable(logging.CRITICAL)
     arguments = parse_arguments()
     print("# Candidate geometry declarations\n")
-    for book in arguments.books:
-        label, path = book.split("=", 1)
+    for source in arguments.sources:
         print(
             GeometryCandidate(
-                label,
-                path,
+                source.name,
+                source.pdf_path,
                 arguments.every,
                 arguments.tolerance,
                 arguments.short_last_lines,

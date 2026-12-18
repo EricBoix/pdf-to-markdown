@@ -314,7 +314,7 @@ steward of the book, who updates the reference of the conversion.
   `GeometryDeclaration`): `raised_mark_sizes_in_tenths` and
   `raised_mark_maximum_offset`. That a raised mark is a footnote reference is the
   belief that the rule states; the geometry layer only finds the marks.
-  `docs/Layout_vs_position/geometry_candidate.py` proposes the numbers.
+  `metrology/geometry_candidate.py` proposes the numbers.
 - **Boundary:** only the text of the spans that the geometry flags as raised marks
   is dropped, and only on a line whose letters are those of its spans. The
   footnotes at the bottom of the pages are dropped by the `Sanitizer` of the

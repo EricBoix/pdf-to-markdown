@@ -23,7 +23,7 @@ For each PDF it prints:
   indentations when that leftmost text moves (rule
   IndentationIsCountedFromTheDeclaredOrigin).
 
-Usage: see README.md.
+Usage: see metrology/README.md.
 """
 
 import argparse
@@ -33,6 +33,7 @@ import re
 
 from pypdf import PdfReader
 
+from pdf_source import PdfSource
 from pdf_to_markdown import FragmentReader
 
 
@@ -218,7 +219,7 @@ class PageEdges:
 
 def parse_arguments():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("books", nargs="+", metavar="LABEL=PDF_PATH")
+    PdfSource.add_arguments(parser)
     return parser.parse_args()
 
 
@@ -226,9 +227,8 @@ def main():
     logging.disable(logging.CRITICAL)
     arguments = parse_arguments()
     print("# Page edges\n")
-    for book in arguments.books:
-        label, path = book.split("=", 1)
-        print(PageEdges(label, path).report())
+    for source in arguments.sources:
+        print(PageEdges(source.name, source.pdf_path).report())
 
 
 if __name__ == "__main__":

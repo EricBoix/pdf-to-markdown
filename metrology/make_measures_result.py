@@ -6,8 +6,9 @@ because the report does not hold them. The observations are conclusions, so
 they are written by hand in their own file and appended as they are (a top
 heading of that file becomes a second-level heading).
 
-Usage: see README.md. Reads the report (and the observations file), and writes
-the Markdown on its standard output or in --output.
+Usage: see metrology/README.md and docs/Layout_vs_position/README.md. Reads the
+report (and the observations file), and writes the Markdown on its standard
+output or in --output.
 """
 
 import argparse
@@ -352,7 +353,7 @@ def parse_arguments():
         "--book-commit",
         action="append",
         default=[],
-        metavar="LABEL=COMMIT",
+        metavar="NAME=COMMIT",
         help="commit of a book repository, one per book (repeatable)",
     )
     parser.add_argument(

@@ -445,6 +445,11 @@ uv run python metrology/page_edges.py PDF_FILE_OR_BOOK_REPOSITORY [...]
   (`convert_to_logical_page_number`).
 - **Pages that hold little text**: candidates for `drop_page` and for
   `IllustrationRepeatingBodyIsDropped`.
+- **Pages that hold rotated text**: the chart and figure pages (the title of
+  an axis, a margin note), with the rotated pieces of text found. The converter
+  drops the rotated text itself (see `FragmentReader`); the page is a candidate
+  for `drop_page`, which the steward decides after looking at it. In MCTB2 the
+  five pages 310 to 314 hold some, and no other page does.
 - **Pages that open like a chapter**: a short first line without any lowercase
   letter, with its centering (the pattern of the chapter splitter).
 - **Origin of the indentation**: the leftmost x of the text of each page in points

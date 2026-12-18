@@ -14,6 +14,10 @@ For each PDF it prints:
   of the structural information);
 - the pages that hold little text (candidates for `drop_page`, or for the rule
   IllustrationRepeatingBodyIsDropped);
+- the pages that hold rotated text (the title of an axis, a margin note): the
+  chart and figure pages, which the converter reads badly. The converter drops
+  the rotated text itself (see FragmentReader); the page is a candidate for
+  `drop_page`, which the steward decides after looking at it;
 - the pages whose first line (after the running header, if any) looks like the
   title of a chapter: no lowercase letter, short (the pattern of the chapter
   splitter of the book);
@@ -34,7 +38,7 @@ import re
 from pypdf import PdfReader
 
 from pdf_source import PdfSource
-from pdf_to_markdown import FragmentReader
+from pdf_to_markdown import FragmentReader, MatrixProduct
 
 
 class PageEdges:
@@ -52,19 +56,26 @@ class PageEdges:
     DIGITS = re.compile(r"\d+")
     LONE_NUMBER = re.compile(r"^\s*(\d+)\s*$")
     CHAPTER_TITLE_SHAPE = re.compile(r"^[^a-z]{3,60}$")
+    # The rotated pieces of text that an entry shows for a page
+    MAXIMUM_ROTATED_TEXTS = 4
 
     def __init__(self, label: str, path: str) -> None:
         self.label = label
         self.layout_lines: dict[int, list[str]] = {}
         self.leftmost_x: dict[int, int] = {}
+        # The text of the rotated fragments of the pages that hold some
+        self.rotated_texts: dict[int, list[str]] = {}
         reader = PdfReader(path)
         fragment_reader = FragmentReader()
         for page_number, page in enumerate(reader.pages):
             try:
                 text = page.extract_text(extraction_mode="layout")
                 spans = fragment_reader.read(page)
+                rotated_texts = self._rotated_texts(page)
             except NotImplementedError:
                 continue
+            if rotated_texts:
+                self.rotated_texts[page_number] = rotated_texts
             self.layout_lines[page_number] = [
                 line.rstrip() for line in text.split("\n") if line.strip()
             ]
@@ -72,6 +83,20 @@ class PageEdges:
                 self.leftmost_x[page_number] = round(min(span.x_pt for span in spans))
 
     # ---- helpers --------------------------------------------------------
+
+    @staticmethod
+    def _rotated_texts(page) -> list[str]:
+        """The text of the fragments that FragmentReader drops as rotated (or as
+        standing left of the page)."""
+        texts: list[str] = []
+
+        def collect_fragment(text, cm_matrix, tm_matrix, font_dict, font_size):
+            product = MatrixProduct.of(tm_matrix, cm_matrix)
+            if text.strip() and (product.is_rotated or product.e < 0):
+                texts.append(text.strip())
+
+        page.extract_text(visitor_text=collect_fragment)
+        return texts
 
     def _mask(self, line: str) -> str:
         return self.DIGITS.sub("#", " ".join(line.split()))
@@ -155,6 +180,20 @@ class PageEdges:
             for page_number, size in sorted(pages.items())
         ] or ["None."]
 
+    def rotated_text(self) -> list[str]:
+        pages = sorted(self.rotated_texts.items())
+        report = [
+            f"- page {page_number}: {len(texts)} rotated fragment(s): "
+            f"{', '.join(repr(text) for text in texts[: self.MAXIMUM_ROTATED_TEXTS])}"
+            for page_number, texts in pages[: self.MAXIMUM_LISTED_PAGES]
+        ]
+        if len(pages) > self.MAXIMUM_LISTED_PAGES:
+            report.append(
+                f"- ... and {len(pages) - self.MAXIMUM_LISTED_PAGES} more pages "
+                f"({len(pages)} pages in all)"
+            )
+        return report or ["None."]
+
     def chapter_openings(self) -> list[str]:
         report = []
         for page_number, lines in sorted(self.layout_lines.items()):
@@ -209,6 +248,7 @@ class PageEdges:
             ("Lines that repeat at an edge (digits masked)", self.repeated_lines()),
             ("Page numbers at the edges", self.page_numbers()),
             ("Pages that hold little text", self.little_text()),
+            ("Pages that hold rotated text", self.rotated_text()),
             ("Pages that open like a chapter", self.chapter_openings()),
             ("Origin of the indentation", self.origin()),
         )

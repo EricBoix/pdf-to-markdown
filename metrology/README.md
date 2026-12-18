@@ -81,7 +81,8 @@ The report is described in `docs/Layout_vs_position/README.md`, section
 
 ### `page_edges.py`: the edges of the pages
 
-Reports the running headers, the footers, the page numbers, the chapter openings
+Reports the running headers, the footers, the page numbers, the pages that hold
+little text or rotated text (candidates for `drop_page`), the chapter openings
 and the origin of the indentation of a book, to decide the rules about them.
 Reads the pdf with the layout text and the geometry layer of the package.
 

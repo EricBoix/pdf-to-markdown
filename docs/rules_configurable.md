@@ -100,12 +100,20 @@ flow). The converter relies on it wherever it reads the text of a page.
 
 - **Exceptions inside it:** floats such as pull quotes and the text of an
   illustration, interleaved in line order inside a paragraph.
-- **Code:** `typo_rules/ReadingOrderIsLineOrder.py`; action site
-  `PageBreakInserter` (it gets the rule from the structural information only when
-  the document declares it).
-- **Trap:** `ReadingOrderIsLineOrder.order_violations`: the pages of the page
-  breaks must strictly increase. The order of the pages only, not the order
-  inside a page.
+- **Code:** `typo_rules/ReadingOrderIsLineOrder.py`; action sites
+  `PageBreakInserter` (order of the pages) and `TextExtractor` (order of the lines
+  of a page). They get the rule from the structural information only when the
+  document declares it.
+- **Trap:** two checks.
+  - `ReadingOrderIsLineOrder.order_violations`: the pages of the page breaks must
+    strictly increase.
+  - `ReadingOrderIsLineOrder.order_violations_of_page`: inside a page, the lines
+    of the text go down the page. From the geometry aligned with the text, the
+    highest baseline of a line may not be above the lowest baseline of the line
+    before it by more than `baseline_tolerance` of the declaration of the page.
+    The lines without geometry are left aside, and so is a page whose geometry
+    cannot be read. It is reported as a warning naming the page and the two
+    lines (action site `TextExtractor.extract_all`).
 
 ## SpacedEllipsisIsAnEllipsis
 

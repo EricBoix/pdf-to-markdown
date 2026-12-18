@@ -12,6 +12,7 @@ from .typo_rules import (
     IllustrationRepeatingBodyIsDropped,
     FootnoteMarkIsDropped,
     IndentationIsCountedFromTheDeclaredOrigin,
+    ReadingOrderIsLineOrder,
 )
 
 
@@ -58,6 +59,9 @@ class TextExtractor:
         )
         self._illustration_rule = structural_info.rule_if_holds(
             IllustrationRepeatingBodyIsDropped.name
+        )
+        self._reading_order_rule = structural_info.rule_if_holds(
+            ReadingOrderIsLineOrder.name
         )
         # The geometry of the pages, read next to the text and aligned with its
         # lines (None: it is not read)
@@ -149,6 +153,20 @@ class TextExtractor:
             self._line_aligner.align(page_text, geometry, page_number),
         )
 
+    def _check_the_order_of_the_lines(self, page_number: int) -> None:
+        """Rule ReadingOrderIsLineOrder (its trap inside a page), see
+        docs/rules_configurable.md: the lines of the text go down the page."""
+        aligned_page = self._page_geometries.get(page_number)
+        if self._reading_order_rule is None or aligned_page is None:
+            return
+        tolerance = self.structural_info.geometry_declaration(
+            page_number
+        ).baseline_tolerance
+        for message in self._reading_order_rule.order_violations_of_page(
+            page_number, aligned_page, tolerance
+        ):
+            self._diagnostics.warn(message)
+
     def _read_page_text(self, page_number: int, original_page) -> str:
         """The text of the page, in the layout mode when pypdf can, with the tabs
         turned into spaces."""
@@ -211,6 +229,7 @@ class TextExtractor:
             text = self._normalize_page_text(text, page_number)
             if self._page_geometries is not None:
                 self._keep_geometry(page_number, original_page, text)
+                self._check_the_order_of_the_lines(page_number)
                 text = self._apply_geometry_rules(page_number, text)
             # lstrip is required before holds_new_chapter classification
             # It is delegated to the structural info because a book might

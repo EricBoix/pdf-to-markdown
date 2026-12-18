@@ -3,6 +3,7 @@ import re
 from dataclasses import dataclass, field
 from enum import Enum
 
+from .ConverterNote import ConverterNote
 from .DebugComments import DebugComments
 
 
@@ -65,7 +66,7 @@ class NumberedListAnnotator:
 
     _logger = logging.getLogger("pdf_to_markdown")
 
-    FAILURE_NOTE = "<!-- Converter note: failing on ordered list -->"
+    FAILURE_NOTE = ConverterNote.comment("failing on ordered list")
 
     # Stands for a table in the paragraph texts given to heuristic_annotate.
     # Unlike any other sibling that is not a paragraph (None), a table does not

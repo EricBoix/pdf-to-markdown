@@ -38,3 +38,13 @@ class _Declaring(StructuralInfoBase):
 class TestStructuralInformation:
     def test_a_page_has_no_header_by_default(self):
         assert _Declaring().get_page_header(None) == ""
+
+
+class TestHeaderOf:
+    def test_the_header_that_remove_takes_from_the_page(self):
+        assert RULE.header_of("12 | THE BOOK\n\nText.", r"12 \| THE BOOK") == (
+            "12 | THE BOOK"
+        )
+
+    def test_a_page_without_the_header_has_none(self):
+        assert RULE.header_of("Text.", r"12 \| THE BOOK") == ""

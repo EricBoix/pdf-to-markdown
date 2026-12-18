@@ -1,6 +1,8 @@
 from .DiagnosticsReporter import DiagnosticsReporter
 from .DroppedFootnoteMark import DroppedFootnoteMark
+from .ConverterNote import ConverterNote
 from .FragmentReader import FragmentReader
+from .PageNote import PageNote
 from .GeometryBuilder import GeometryBuilder
 from .LineAligner import LineAligner
 from .PageGeometryRegistry import PageGeometryRegistry
@@ -98,6 +100,9 @@ class TextExtractor:
         # The footnote marks that the rule FootnoteMarkIsDropped dropped, in
         # reading order (see DroppedFootnoteMarkPlacer).
         self.dropped_footnote_marks: list[DroppedFootnoteMark] = []
+        # What the extraction dropped from the pages, as notes of the markdown
+        # (the rotated text, see FragmentReader)
+        self.page_notes: list[PageNote] = []
 
     @staticmethod
     def _first_line_indentation(text: str) -> int:
@@ -136,14 +141,27 @@ class TextExtractor:
         """Reads the geometry of the page (its lines, from the fragments of the
         visitor, with the declaration of the book for the page) and aligns it
         with the lines of the text of the page."""
+        fragment_reader = FragmentReader(fold=self._folded)
         try:
-            spans = FragmentReader(fold=self._folded).read(original_page)
+            spans = fragment_reader.read(original_page)
         except NotImplementedError:
             self._diagnostics.warn(
                 f"The geometry of page {page_number} cannot be read: its lines "
                 f"keep their text alone."
             )
             return
+        if any(fragment_reader.rotated_texts):
+            self.page_notes.append(
+                PageNote(
+                    page_number,
+                    "rotated text dropped: "
+                    + ", ".join(
+                        ConverterNote.quoted(text)
+                        for text in fragment_reader.rotated_texts
+                        if text
+                    ),
+                )
+            )
         geometry = GeometryBuilder(
             self.structural_info.geometry_declaration(page_number)
         ).build(spans)

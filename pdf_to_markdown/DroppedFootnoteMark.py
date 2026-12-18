@@ -1,6 +1,8 @@
 import re
 from dataclasses import dataclass
 
+from .ConverterNote import ConverterNote
+
 
 @dataclass(frozen=True)
 class DroppedFootnoteMark:
@@ -41,4 +43,4 @@ class DroppedFootnoteMark:
     @staticmethod
     def comment_of(label: str) -> str:
         """The html comment that stands in the markdown where the mark was."""
-        return f"<!-- Converter note: footnote {label} dropped -->"
+        return ConverterNote.comment(f"footnote {label} dropped")

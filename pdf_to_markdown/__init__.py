@@ -87,6 +87,8 @@ from .Splitter import (
     ParagraphAndBlockquoteSplitter,
 )
 from .Part import Part, PartKind
+from .ConverterNote import ConverterNote
+from .PageNote import PageNote
 from .DebugComments import DebugComments
 from .PageMarker import PageMarker
 from .TableDeclaration import TableDeclaration

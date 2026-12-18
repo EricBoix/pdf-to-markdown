@@ -7,12 +7,15 @@ from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
     Document,
+    DocumentBuilder,
     PageBreak,
     PageBreakInserter,
+    PageInfo,
     PageLayout,
     PageMarker,
     Paragraph,
     Sentence,
+    StructuralInfoBase,
     TopLevelChapter,
 )
 from pdf_to_markdown import MarkdownWriter
@@ -122,3 +125,138 @@ class TestInserter:
             [(PAGE_SIX, NOTE)],
         )
         assert "follows the last element" in caplog.text
+
+
+class _Declaring(StructuralInfoBase):
+    pages_info = {2: {"drop_page": True}, 5: {"drop_page": True}}
+    total_page_number = 8
+    # The builder only checks that the levels are declared
+    level_splitters = (object,)
+
+
+class TestPagesDroppedByTheBook:
+    def test_each_page_flagged_with_drop_page_leaves_a_note(self):
+        builder = DocumentBuilder("unused.pdf", Document("Test"), _Declaring())
+        assert [
+            (layout.page_number, note) for layout, note in builder._left_out_pages()
+        ] == [(2, PageInfo.DROPPED_PAGE_NOTE), (5, PageInfo.DROPPED_PAGE_NOTE)]
+
+    def test_the_note_tells_the_page_in_the_markdown(self):
+        lines = _lines(
+            [_paragraph(("First.", PAGE_IV)), _paragraph(("Third.", PAGE_SIX))],
+            [(PAGE_V, PageInfo.DROPPED_PAGE_NOTE)],
+        )
+        assert "<!-- Converter note: page dropped, page reader=v pdf=5 -->" in lines
+
+
+class TestPageNotes:
+    """What was dropped from a page stands right after the marker of the page."""
+
+    HEADER = "running header dropped: '287 THE BOOK'"
+
+    @staticmethod
+    def _lines_with_page_notes(leaves, page_notes, diagnostics=None):
+        chapter = TopLevelChapter("Chapter")
+        chapter.page_layout = PAGE_IV
+        for leaf in leaves:
+            chapter.add_sublevel(leaf)
+        chapter.renumber_sublevels()
+        document = Document("Test")
+        document.add_chapter(chapter)
+        PageBreakInserter(diagnostics=diagnostics).insert_page_breaks(
+            document, page_notes=page_notes
+        )
+        md_file = MdUtils(file_name="unused")
+        MarkdownWriter(md_file, True).write_sublevels(
+            document.get_chapters_with_page_breaks(), 2
+        )
+        return md_file.file_data_text.strip("\n").split("\n")
+
+    def test_the_note_stands_after_the_marker_of_its_page(self):
+        lines = self._lines_with_page_notes(
+            [_paragraph(("First.", PAGE_IV)), _paragraph(("Third.", PAGE_SIX))],
+            [(PAGE_SIX, self.HEADER)],
+        )
+        marker = lines.index("<!-- page reader=6 pdf=6 -->")
+        note = lines.index(
+            f"<!-- Converter note: {self.HEADER}, page reader=6 pdf=6 -->"
+        )
+        assert marker < note < lines.index("Third.")
+
+    def test_the_notes_of_a_page_keep_their_order(self):
+        lines = self._lines_with_page_notes(
+            [_paragraph(("First.", PAGE_IV))],
+            [(PAGE_IV, self.HEADER), (PAGE_IV, "rotated text dropped: 'Axis'")],
+        )
+        header = next(i for i, line in enumerate(lines) if "running header" in line)
+        rotated = next(i for i, line in enumerate(lines) if "rotated text" in line)
+        assert lines.index("<!-- page reader=iv pdf=4 -->") < header < rotated
+
+    def test_a_page_that_no_element_starts_on_leaves_its_note_before_the_next_marker(
+        self,
+    ):
+        lines = self._lines_with_page_notes(
+            [_paragraph(("First.", PAGE_IV)), _paragraph(("Third.", PAGE_SIX))],
+            [(PAGE_V, self.HEADER)],
+        )
+        note = next(i for i, line in enumerate(lines) if "running header" in line)
+        assert "reader=v pdf=5" in lines[note]
+        assert lines.index("<!-- page reader=iv pdf=4 -->") < note
+        assert note < lines.index("<!-- page reader=6 pdf=6 -->")
+
+    def test_the_notes_are_no_page_marker_for_the_order_of_the_pages(self):
+        inserter = PageBreakInserter()
+        chapter = TopLevelChapter("Chapter")
+        chapter.page_layout = PAGE_IV
+        chapter.add_sublevel(_paragraph(("First.", PAGE_IV)))
+        chapter.renumber_sublevels()
+        document = Document("Test")
+        document.add_chapter(chapter)
+        inserter.insert_page_breaks(
+            document, page_notes=[(PAGE_IV, self.HEADER), (PAGE_IV, self.HEADER)]
+        )
+        assert inserter.violations == []
+
+    def test_a_note_after_the_last_element_is_reported(self, caplog):
+        caplog.set_level(logging.WARNING, logger="pdf_to_markdown")
+        self._lines_with_page_notes(
+            [_paragraph(("First.", PAGE_IV))], [(PAGE_SIX, self.HEADER)]
+        )
+        assert "follows the last element" in caplog.text
+
+
+class TestCommentsInARow:
+    """Comments that follow each other between two blocks stand on consecutive
+    lines, as they do within a paragraph: an empty line between them is of no
+    use."""
+
+    def test_the_note_of_a_page_left_out_and_the_next_marker_are_joined(self):
+        lines = _lines(
+            [_paragraph(("First.", PAGE_IV)), _paragraph(("Third.", PAGE_SIX))],
+            [(PAGE_V, NOTE)],
+        )
+        note = next(i for i, line in enumerate(lines) if "Converter note" in line)
+        assert lines[note + 1] == "<!-- page reader=6 pdf=6 -->"
+        assert lines[note - 1] == ""
+        assert lines[note + 2] == ""
+
+    def test_the_marker_and_the_notes_of_its_page_are_joined(self):
+        lines = TestPageNotes._lines_with_page_notes(
+            [_paragraph(("First.", PAGE_IV)), _paragraph(("Third.", PAGE_SIX))],
+            [
+                (PAGE_SIX, TestPageNotes.HEADER),
+                (PAGE_SIX, "rotated text dropped: 'Axis'"),
+            ],
+        )
+        marker = lines.index("<!-- page reader=6 pdf=6 -->")
+        assert "running header" in lines[marker + 1]
+        assert "rotated text" in lines[marker + 2]
+        assert lines[marker - 1] == "" and lines[marker + 3] == ""
+        assert lines[marker + 4] == "Third."
+
+    def test_the_comments_in_a_row_are_not_indented_outside_a_list(self):
+        lines = _lines(
+            [_paragraph(("First.", PAGE_IV)), _paragraph(("Third.", PAGE_SIX))],
+            [(PAGE_V, NOTE)],
+        )
+        assert not any(line.startswith(" ") for line in lines)

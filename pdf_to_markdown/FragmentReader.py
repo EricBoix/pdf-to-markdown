@@ -27,6 +27,10 @@ class FragmentReader:
 
     def __init__(self, fold: Callable[[str], str] | None = None) -> None:
         self._fold = fold
+        # The text of the rotated fragments of the page read last (and of those
+        # that stand left of the page): the text that is dropped, so that the
+        # converter can tell it
+        self.rotated_texts: list[str] = []
 
     def _is_a_space(self, text: str) -> bool:
         return "\n" not in text and any(space in text for space in self.SPACES)
@@ -36,6 +40,7 @@ class FragmentReader:
         NotImplementedError for a page that it cannot read: it is left to the
         caller."""
         spans: list[Span] = []
+        self.rotated_texts = []
 
         def collect_fragment(text, cm_matrix, tm_matrix, font_dict, font_size):
             # A fragment that holds only a space (plain or non-breaking) is kept:
@@ -45,6 +50,9 @@ class FragmentReader:
                 return
             product = MatrixProduct.of(tm_matrix, cm_matrix)
             if product.is_rotated or product.e < 0:
+                self.rotated_texts.append(
+                    (text if self._fold is None else self._fold(text)).strip()
+                )
                 return
             spans.append(
                 Span(

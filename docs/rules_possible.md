@@ -248,8 +248,10 @@ indent of the first line of a page, to recognize them at the very top of it.
 
 Not beliefs, so not rules: `typo_and_fix` (a regular expression and its fix, per
 page), `dropped_sections` (titles), `table_declarations`, `table_row_continues`
-(per page), `drop_page` (a page dropped without a test; see
-`IllustrationRepeatingBodyIsDropped` for the pages that repeat the body),
+(per page), `drop_page` (a page dropped without a test, which leaves the note
+`<!-- Converter note: page dropped, page reader=... pdf=... -->` where it was
+when the debug comments are on; see `IllustrationRepeatingBodyIsDropped` for the
+pages that repeat the body),
 `convert_to_logical_page_number` (the number printed on a page).
 
 ## Rejected as universal

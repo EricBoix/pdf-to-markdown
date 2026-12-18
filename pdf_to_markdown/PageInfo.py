@@ -41,6 +41,10 @@ class PageInfo:
 
     TYPE_CHAPTER = "chapter"
 
+    # What the converter notes in the markdown where a page that the book flags
+    # with drop_page was (when the debug comments are on, see PageBreak)
+    DROPPED_PAGE_NOTE = "page dropped"
+
     KNOWN_KEYS = frozenset(
         {
             KEY_TYPE,

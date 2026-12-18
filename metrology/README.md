@@ -45,8 +45,8 @@ come before or after the positional arguments.
 The manifest is read for its `pdf_file` line only (the package has no yaml
 dependency): keep that entry on one line of its own, at the start of the line.
 
-`line_order.py`, which reads the converter of the book, accepts a repository
-only.
+`line_order.py` and `geometry_overrides.py`, which read the converter of the
+book, accept one repository only.
 
 ## The tools
 
@@ -123,6 +123,18 @@ uv run python metrology/make_measures_result.py report.json \
 The other arguments and the way to write the observations are described in
 `docs/Layout_vs_position/README.md`, section "Writing measures_result.md".
 
+### `geometry_overrides.py`: what a book declares for its geometry
+
+Lists the geometry that a book declares (the fields that differ from the
+defaults), its `geometry_overrides` and the `geometry_override` of its pages in
+`pages_info`: which books depend on a geometry of their own on some pages, and
+for which values. Reads the converter of the book, not the pdf, so it takes one
+book repository (see `line_order.py`).
+
+```bash
+uv run python metrology/geometry_overrides.py ../jejune_doc_The_Mind_Illuminated
+```
+
 ### `font_pairs.py`: what a font is used for
 
 The (font, size) pairs of a pdf that set a few spans, with their number of spans
@@ -157,12 +169,13 @@ tools that read the converter: the import fails with
 
 ## A book that needs a dependency: `roman`
 
-`line_order.py` imports `Convert/StructuralInfo.py` of the book, so it needs
-what that file imports. Collecting Gold Dust and Mastering the Core Teachings of
-the Buddha import `roman` (declared in their own `Convert/pyproject.toml`, and
-installed in their Docker image), which the environment of this package does
-not hold, and the import fails with `No module named 'roman'`. The package does
-not depend on `roman`: add it for the run only.
+`line_order.py` and `geometry_overrides.py` import `Convert/StructuralInfo.py` of
+the book, so they need what that file imports. Collecting Gold Dust and
+Mastering the Core Teachings of the Buddha import `roman` (declared in their own
+`Convert/pyproject.toml`, and installed in their Docker image), which the
+environment of this package does not hold, and the import fails with
+`No module named 'roman'`. The package does not depend on `roman`: add it for
+the run only.
 
 ```bash
 uv run --with roman python metrology/line_order.py \

@@ -78,3 +78,24 @@ class TestFragmentReader:
             ("a", IDENTITY, [10, 0, 0, 10, 100, 100], None, 1.0),
         )
         assert [span.text for span in spans] == ["b", "a"]
+
+
+class TestRotatedTexts:
+    def test_the_text_that_is_dropped_as_rotated_is_kept_apart(self):
+        reader = FragmentReader()
+        reader.read(
+            _Page(
+                (
+                    ("Sleep Need ", IDENTITY, [0, 10, -10, 0, 100, 100], None, 1.0),
+                    ("outside", IDENTITY, [10, 0, 0, 10, -5076, 100], None, 1.0),
+                    ("kept", IDENTITY, [10, 0, 0, 10, 100, 100], None, 1.0),
+                )
+            )
+        )
+        assert reader.rotated_texts == ["Sleep Need", "outside"]
+
+    def test_each_page_read_starts_the_list_again(self):
+        reader = FragmentReader()
+        reader.read(_Page((("axis", IDENTITY, [0, 10, -10, 0, 100, 100], None, 1.0),)))
+        reader.read(_Page((("kept", IDENTITY, [10, 0, 0, 10, 100, 100], None, 1.0),)))
+        assert reader.rotated_texts == []

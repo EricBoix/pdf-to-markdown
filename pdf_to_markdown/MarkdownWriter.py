@@ -61,13 +61,19 @@ class MarkdownWriter:
         """Add the sublevels (levels, leaves and page breaks) to the MdUtils
         object, in order. A page break is written in the way the element that
         follows it needs (see PageBreak)."""
+        # Whether the comment written last is the one of a page break: the
+        # comments in a row stand on consecutive lines, as within a paragraph
+        previous_is_a_comment = False
         for index, sublevel in enumerate(sublevels):
             if sublevel is None:
                 continue
             if isinstance(sublevel, PageBreak):
                 following = sublevels[index + 1] if index + 1 < len(sublevels) else None
-                self.write_page_break(sublevel, following)
-            elif isinstance(sublevel, ChapterLevel):
+                self.write_page_break(sublevel, following, previous_is_a_comment)
+                previous_is_a_comment = self._page_markers
+                continue
+            previous_is_a_comment = False
+            if isinstance(sublevel, ChapterLevel):
                 self.write_level(sublevel, level)
             elif isinstance(sublevel, BlockQuoteParagraph):
                 self.write_blockquote(sublevel)
@@ -346,9 +352,19 @@ class MarkdownWriter:
         ]
         return "|" + "|".join(formatted_cells) + "|"
 
-    def write_page_break(self, page_break: PageBreak, following=None) -> None:
+    def write_page_break(
+        self,
+        page_break: PageBreak,
+        following=None,
+        after_a_comment: bool = False,
+    ) -> None:
         """Add the page marker, written the way what follows it needs, when the
         page markers are asked for.
+
+        Comments in a row (the note of a page left out of the text, then the
+        marker of the next page, then the note of what was dropped from it) stand
+        on consecutive lines, as they do within a paragraph: an empty line
+        between them would be of no use (*after_a_comment*).
 
         A page break within a paragraph is written by the paragraph itself (a
         line of its own, see paragraph_lines). This one stands before the
@@ -362,19 +378,25 @@ class MarkdownWriter:
         """
         if not self._page_markers:
             return
-        if isinstance(following, Paragraph) and following.implicit_list_placement.tight:
+        tight = (
+            isinstance(following, Paragraph) and following.implicit_list_placement.tight
+        )
+        if tight:
             # Between two items of a list: on the next line, at the column of
             # the content of the item above, to which it belongs (a blank line
             # or a comment at the column of the items would end the list)
             indentation = " " * following.implicit_list_placement.comment_indentation
-            self._md_file.write("\n" + indentation + page_break.comment)
         elif isinstance(following, Paragraph):
-            indentation = NumberedListAnnotator.indentation_of_comment_before(
+            indentation = " " * NumberedListAnnotator.indentation_of_comment_before(
                 following.get_markdown_text(), following.numbered_list_placement
             )
-            self._md_file.new_paragraph(" " * indentation + page_break.comment)
         elif isinstance(following, Table):
             indentation = " " * following.numbered_list_placement.indentation
+        else:
+            indentation = ""
+        if tight or after_a_comment:
+            self._md_file.write("\n" + indentation + page_break.comment)
+        elif isinstance(following, (Paragraph, Table)):
             self._md_file.new_paragraph(indentation + page_break.comment)
         else:
             self._write_after_blank_line(page_break.comment)

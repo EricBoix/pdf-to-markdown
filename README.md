@@ -67,7 +67,12 @@ default, for a clean markdown): the page markers `<!-- page reader=iv pdf=4 -->`
 markdownlint guards (`<!-- markdownlint-disable-line MD026 -->`) and the
 converter notes (`<!-- Converter note: ... -->`), among them the one standing where
 the rule `FootnoteMarkIsDropped` dropped a footnote mark
-(`<!-- Converter note: footnote 3 dropped -->`). Setting
+(`<!-- Converter note: footnote 3 dropped -->`) and the one standing in the place
+of each page that the book drops with `drop_page`
+(`<!-- Converter note: page dropped, page reader=iv pdf=4 -->`). Every note
+reads the same way (see `ConverterNote`): what the converter dropped from a page
+(a running header, rotated text such as the title of an axis), a section
+(`dropped_sections`), a blockquote that repeated a paragraph, a page. Setting
 `PDF_TO_MARKDOWN_DEBUG_COMMENTS=1` switches them all on without changing the
 converter (`jejune convert run --with-debug-comments` sets it).
 

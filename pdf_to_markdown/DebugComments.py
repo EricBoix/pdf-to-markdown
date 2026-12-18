@@ -9,7 +9,8 @@ class DebugComments:
 
     - the page markers (see PageMarker): where each page starts;
     - the markdownlint guards, e.g. <!-- markdownlint-disable-line MD026 -->;
-    - the converter notes, e.g. <!-- Converter note: picture removed -->.
+    - the converter notes, e.g. <!-- Converter note: picture removed --> (see
+      ConverterNote, the one place where they are written).
 
     They are off by default. The environment variable ENV_VAR set to "1" switches
     them all on, so that a converter (its entrypoint, its tests) can be asked for

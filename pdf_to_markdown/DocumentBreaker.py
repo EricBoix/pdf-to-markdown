@@ -1,8 +1,10 @@
 from pypdf import PdfReader
 
+from .ConverterNote import ConverterNote
 from .ExtractedPage import ExtractedPage
 from .Model import TopLevelChapter
 from .PageLayout import PageLayout
+from .PageNote import PageNote
 from .TableExtractor import TableExtractor
 from .PageGeometryRegistry import PageGeometryRegistry
 from .TableRegistry import TableRegistry
@@ -69,6 +71,8 @@ class DocumentBreaker:
             text_extractor.removed_first_line_indentations
         )
         self.dropped_footnote_marks = text_extractor.dropped_footnote_marks
+        self._extracted_page_notes = text_extractor.page_notes
+        self._header_notes: list[PageNote] = []
         self.table_extractor = TableExtractor(
             structural_info, table_registry, diagnostics=self._diagnostics
         )
@@ -99,6 +103,12 @@ class DocumentBreaker:
                 f"   - Python page number:  {page_number}\n"
                 f"   - pypdf::reader page number: {original_reader_page_number}"
             )
+
+    @property
+    def page_notes(self) -> list[PageNote]:
+        """What was dropped from the pages, as notes of the markdown: the running
+        headers, then the rotated text (the header stands first on its page)."""
+        return self._header_notes + self._extracted_page_notes
 
     def _validate_page_structure(self, page_number) -> None:
         """Validate page has required structural info.
@@ -259,11 +269,22 @@ class DocumentBreaker:
         # Rule RunningHeaderIsRemovedByPattern, see docs/rules_configurable.md
         # (a page that opens a chapter has no header)
         if self._header_rule is not None and not page_opens_a_chapter:
+            header_pattern = self.structural_info.get_page_header(new_extracted_page)
+            header = self._header_rule.header_of(
+                new_extracted_page.text, header_pattern
+            )
             new_extracted_page.text = self._header_rule.remove(
                 new_extracted_page.text,
-                self.structural_info.get_page_header(new_extracted_page),
+                header_pattern,
                 new_extracted_page.page_number,
             )
+            if header:
+                self._header_notes.append(
+                    PageNote(
+                        new_extracted_page.page_number,
+                        f"running header dropped: {ConverterNote.quoted(header)}",
+                    )
+                )
         # Rule KeyPointIsAPullQuote, see docs/rules_configurable.md
         if self._key_point_rule is not None:
             self._write_key_points_as_pull_quotes(new_extracted_page)

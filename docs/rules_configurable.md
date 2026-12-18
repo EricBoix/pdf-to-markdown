@@ -473,6 +473,10 @@ that opens a chapter has no header: the chapter name was taken out of its text.
   `DocumentBreaker.break_document_into_chapters`, which asks the rule for each
   page that does not open a chapter, right before the sanitizer of the book.
   Without the rule no header is removed.
+- **Record:** each header removed leaves a note on its page when the debug
+  comments are on, right after the page marker:
+  `<!-- Converter note: running header dropped: '287 THE VIPASSANA JHANAS', page
+  reader=287 pdf=288 -->` (see `PageNote`, `ConverterNote`).
 - **Trap:** a header that is not found at the beginning of the page text stops
   the conversion (`ConverterError`), naming the page, the pattern and the
   beginning of the text.

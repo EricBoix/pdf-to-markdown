@@ -48,6 +48,8 @@ class PageBreakInserter:
         self._page_breaks: list[tuple[PageBreak, str]] = []
         # The pages left out of the text whose note is not written yet
         self._pending_notes: list[tuple[PageLayout, str]] = []
+        # The notes of what was dropped from the pages, not written yet
+        self._page_notes: list[tuple[PageLayout, str]] = []
         # What is wrong with the order of the pages, as messages
         self.violations: list[str] = []
 
@@ -56,6 +58,7 @@ class PageBreakInserter:
         document: DocumentHierarchicalLevel,
         left_out_pages: Sequence[tuple[PageLayout, str]] = (),
         dropped_element_notes: Sequence[DroppedElementNote] = (),
+        page_notes: Sequence[tuple[PageLayout, str]] = (),
     ) -> None:
         """Put the page breaks in the document (those that it already has are
         replaced), then check the order of the pages.
@@ -70,12 +73,20 @@ class PageBreakInserter:
             the element stood, just before the element that followed it (or just
             after the one that preceded it). Unlike a left out page it does not
             take the place of a page marker.
+        :param page_notes: the notes of what was dropped from the pages that
+            stay in the document (page layout, note telling what it did: a
+            running header, rotated text): each is written right after the page
+            marker of its page, or, when no element starts on that page, before
+            the marker of the next one.
         """
         self._current_page_number = None
         self._page_breaks = []
         self.violations = []
         self._pending_notes = sorted(
             left_out_pages, key=lambda left_out: left_out[0].page_number
+        )
+        self._page_notes = sorted(
+            page_notes, key=lambda page_note: page_note[0].page_number
         )
         self._notes_before: dict[int, list[DroppedElementNote]] = {}
         self._notes_after: dict[int, list[DroppedElementNote]] = {}
@@ -110,6 +121,12 @@ class PageBreakInserter:
                 f"The page {layout.page_number} that the converter left out of "
                 f"the text follows the last element of the document: its note is "
                 f"not written."
+            )
+        for layout, _note in self._page_notes:
+            self._diagnostics.warn(
+                f"The note of what was dropped from the page "
+                f"{layout.page_number + 1} follows the last element of the "
+                f"document: it is not written."
             )
         self._check_the_order_of_the_pages()
 
@@ -147,12 +164,27 @@ class PageBreakInserter:
             note_break = PageBreak(note_layout, note=note)
             self._page_breaks.append((note_break, "the page left out: " + note))
             page_breaks.append(note_break)
+        # The pages that no element starts on: their notes stand before the
+        # marker of this page (they are no marker, the order of the pages does
+        # not count them)
+        while (
+            self._page_notes and self._page_notes[0][0].page_number < layout.page_number
+        ):
+            note_layout, note = self._page_notes.pop(0)
+            page_breaks.append(PageBreak(note_layout, note=note))
         page_breaks.sort(key=lambda page_break: page_break.page_layout.page_number)
         if layout.page_number != self._current_page_number:
             self._current_page_number = layout.page_number
             page_break = PageBreak(layout)
             self._page_breaks.append((page_break, before))
             page_breaks.append(page_break)
+        # What was dropped from this page stands right after its marker
+        while (
+            self._page_notes
+            and self._page_notes[0][0].page_number == layout.page_number
+        ):
+            note_layout, note = self._page_notes.pop(0)
+            page_breaks.append(PageBreak(note_layout, note=note))
         page_breaks += [
             PageBreak(note.page_layout, note=note.note) for note in later_notes
         ]

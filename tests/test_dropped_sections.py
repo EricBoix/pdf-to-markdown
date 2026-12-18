@@ -7,6 +7,7 @@ from pdf_to_markdown import (
     Document,
     SectionDropper,
     MesoChapter,
+    PageLayout,
     TopLevelChapter,
 )
 
@@ -75,3 +76,34 @@ def test_every_level_with_the_title_is_dropped_at_any_depth():
     assert [chapter.name for chapter in document.get_chapters()] == ["Kept"]
     assert [chapter.name for chapter in kept.get_chapters()] == ["Other"]
     assert kept.get_chapters()[0].number == 1
+
+
+def test_a_dropped_section_leaves_a_note_where_it_stood():
+    document = Document("Notes")
+    first = TopLevelChapter("First")
+    dropped = TopLevelChapter("Shared title")
+    last = TopLevelChapter("Last")
+    for chapter, page_number in ((first, 1), (dropped, 2), (last, 3)):
+        chapter.page_layout = PageLayout(page_number, page_number - 1)
+        document.add_chapter(chapter)
+
+    dropper = SectionDropper(_DroppingNestedStructuralInfo())
+    dropper.drop_sections(document)
+
+    (note,) = dropper.notes
+    assert note.note == "section dropped: 'Shared title'"
+    assert note.page_layout.page_number == 1
+    assert note.before is last and note.after is first
+
+
+def test_a_section_that_was_all_its_level_held_cannot_be_noted(caplog):
+    document = Document("Alone")
+    alone = TopLevelChapter("Shared title")
+    alone.page_layout = PageLayout(1, 0)
+    document.add_chapter(alone)
+
+    dropper = SectionDropper(_DroppingNestedStructuralInfo())
+    dropper.drop_sections(document)
+
+    assert dropper.notes == []
+    assert "cannot be placed" in caplog.text

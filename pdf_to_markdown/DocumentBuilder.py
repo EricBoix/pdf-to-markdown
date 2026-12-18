@@ -10,7 +10,9 @@ from .Model import (
     Sentence,
     Table,
 )
+from .PageInfo import PageInfo
 from .PageLayout import PageLayout
+from .PageNote import PageNote
 from .StructuralInfoBase import StructuralInfoBase
 from .DiagnosticsReporter import DiagnosticsReporter
 from .DroppedFootnoteMark import DroppedFootnoteMark
@@ -96,6 +98,8 @@ class DocumentBuilder:
         # The footnote marks dropped from the text of the pages (see
         # DroppedFootnoteMarkPlacer)
         self._dropped_footnote_marks: list[DroppedFootnoteMark] = []
+        # What was dropped from the pages, as notes of the markdown (see PageNote)
+        self._page_notes: list[PageNote] = []
         self._page_break_inserter = PageBreakInserter(
             reading_order_rule=structural_info.rule_if_holds(
                 ReadingOrderIsLineOrder.name
@@ -145,7 +149,8 @@ class DocumentBuilder:
         self._page_break_inserter.insert_page_breaks(
             self.document,
             left_out_pages,
-            self._blockquote_deduplicator.notes,
+            self._blockquote_deduplicator.notes + self._section_dropper.notes,
+            self._page_notes_of_the_pages_kept(),
         )
         # The document is final: tell each paragraph its place in the lists, for
         # the writing of the markdown.
@@ -162,28 +167,29 @@ class DocumentBuilder:
         )
 
     def _left_out_pages(self) -> list:
-        """The pages that the rule IllustrationRepeatingBodyIsDropped dropped have
-        no element: each leaves a note in the place of its marker. The (layout,
-        note) of each of them."""
+        """The pages that the converter dropped have no element: each, whether the
+        book flags it with drop_page or the rule IllustrationRepeatingBodyIsDropped
+        dropped it, leaves a note in the place of its marker. The (layout, note) of
+        each of them, in the order of the pages."""
         illustration_rule = self.structural_info.rule_if_holds(
             IllustrationRepeatingBodyIsDropped.name
         )
-        return (
-            [
+        pages_dropped_by_rules = self.structural_info.pages_dropped_by_rules()
+        return [
+            (
+                PageLayout(
+                    self.structural_info.convert_to_logical_page_number(page_number),
+                    page_number,
+                ),
                 (
-                    PageLayout(
-                        self.structural_info.convert_to_logical_page_number(
-                            page_number
-                        ),
-                        page_number,
-                    ),
-                    illustration_rule.NOTE,
-                )
-                for page_number in self.structural_info.pages_dropped_by_rules()
-            ]
-            if illustration_rule is not None
-            else []
-        )
+                    illustration_rule.NOTE
+                    if page_number in pages_dropped_by_rules
+                    else PageInfo.DROPPED_PAGE_NOTE
+                ),
+            )
+            for page_number in range(self.structural_info.total_page_number)
+            if self.structural_info.page_is_dropped(page_number)
+        ]
 
     def break_document_into_chapters(self) -> None:
         """Break the pages of the pdf document into top level chapters."""
@@ -197,6 +203,27 @@ class DocumentBuilder:
         )
         document_breaker.break_document_into_chapters()
         self._dropped_footnote_marks = document_breaker.dropped_footnote_marks
+        self._page_notes = document_breaker.page_notes
+
+    def _page_notes_of_the_pages_kept(self) -> list:
+        """The (layout, note) of what was dropped from the pages that stay in the
+        document, in the order of the pages (the note of a page that was dropped
+        is the one of the page)."""
+        return [
+            (
+                PageLayout(
+                    self.structural_info.convert_to_logical_page_number(
+                        page_note.page_number
+                    ),
+                    page_note.page_number,
+                ),
+                page_note.what,
+            )
+            for page_note in sorted(
+                self._page_notes, key=lambda page_note: page_note.page_number
+            )
+            if not self.structural_info.page_is_dropped(page_note.page_number)
+        ]
 
     def break_paragraph_into_sentences(self, paragraph: Paragraph) -> None:
         paragraph_layout = paragraph.page_layout

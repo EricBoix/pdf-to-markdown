@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import quote, unquote
 
+from .ConverterNote import ConverterNote
 from .PageLayout import PageLayout
 
 
@@ -48,16 +49,17 @@ class PageMarker:
         match = cls.PATTERN.fullmatch(text.strip())
         return cls.from_match(match) if match else None
 
-    def to_comment(self) -> str:
+    @property
+    def place(self) -> str:
+        """Where the page is, as the markers and the notes of the page tell it."""
         reader = quote(str(self.reader_page_number), safe="")
-        return f"<!-- page reader={reader} pdf={self.pdf_page_number} -->"
+        return f"page reader={reader} pdf={self.pdf_page_number}"
+
+    def to_comment(self) -> str:
+        return f"<!-- {self.place} -->"
 
     def to_note_comment(self, note: str) -> str:
         """The comment that stands for the marker of a page that the converter
         left out of the text, telling why (e.g. "redundant quote removed"). It is
         not a page marker: nothing of the page follows it."""
-        reader = quote(str(self.reader_page_number), safe="")
-        return (
-            f"<!-- Converter note: {note}, page reader={reader} "
-            f"pdf={self.pdf_page_number} -->"
-        )
+        return ConverterNote.comment(note, self.place)

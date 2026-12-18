@@ -23,6 +23,13 @@ class RunningHeaderIsRemovedByPattern(TypoRule):
     conversion, naming the page, the pattern and what the text starts with.
     """
 
+    @staticmethod
+    def header_of(page_text: str, header_pattern: str) -> str:
+        """The header that `remove` takes from the page, empty when the page has
+        none."""
+        match = re.match("^" + header_pattern, page_text)
+        return match.group(0) if match else ""
+
     def remove(self, page_text: str, header_pattern: str, page_number: int) -> str:
         """The text of the page without its header, and without the whitespace
         before what follows."""

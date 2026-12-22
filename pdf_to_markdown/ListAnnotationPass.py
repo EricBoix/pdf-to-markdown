@@ -1,3 +1,4 @@
+from .ConversionSettings import ConversionSettings
 from .ImplicitListAnnotator import ImplicitListAnnotator
 from .Model import (
     DocumentHierarchicalLevel,
@@ -24,50 +25,49 @@ class ListAnnotationPass:
     DocumentBuilder and by MarkdownToDocument.
     """
 
-    def annotate(self, document) -> None:
-        """Annotate every chapter of the document (see ConversionSettings, held
-        by the document, for what is annotated)."""
-        for chapter in document.get_chapters():
-            self._annotate_chapter(document.settings, chapter)
+    def __init__(self, settings: ConversionSettings) -> None:
+        """:param settings: what is annotated (see ConversionSettings)."""
+        self._settings = settings
 
-    def _annotate_chapter(self, settings, chapter) -> None:
+    def annotate(self, document) -> None:
+        """Annotate every chapter of the document."""
+        for chapter in document.get_chapters():
+            self._annotate_chapter(chapter)
+
+    def _annotate_chapter(self, chapter) -> None:
         if not chapter.sublevels:
             return
         sublevels = chapter.get_sublevels()
-        implicit_placements = self._annotate_implicit_lists(
-            settings, chapter, sublevels
-        )
-        self._annotate_numbered_lists(settings, sublevels, implicit_placements)
+        implicit_placements = self._annotate_implicit_lists(chapter, sublevels)
+        self._annotate_numbered_lists(sublevels, implicit_placements)
         for sublevel in sublevels:
             if isinstance(sublevel, (TopLevelChapter, MesoChapter)):
-                self._annotate_chapter(settings, sublevel)
+                self._annotate_chapter(sublevel)
 
-    @staticmethod
     def _annotate_implicit_lists(
-        settings, chapter: DocumentHierarchicalLevel, sublevels: list
+        self, chapter: DocumentHierarchicalLevel, sublevels: list
     ) -> list:
         """Tell each paragraph its place in the lists of this chapter that the
         original document sets without the markers of markdown, to write them
         as tight lists. Return the placement of each sublevel (None when
         the document declares no list)."""
-        if not settings.implicit_list_declarations:
+        if not self._settings.implicit_list_declarations:
             return [None] * len(sublevels)
         placements = ImplicitListAnnotator(
-            settings.implicit_list_declarations, settings.page_geometries
+            self._settings.implicit_list_declarations, self._settings.page_geometries
         ).heuristic_annotate(chapter.implicit_list_entries())
         for sublevel, placement in zip(sublevels, placements):
             if isinstance(sublevel, Paragraph):
                 sublevel.implicit_list_placement = placement
         return placements
 
-    @staticmethod
     def _annotate_numbered_lists(
-        settings, sublevels: list, implicit_placements: list
+        self, sublevels: list, implicit_placements: list
     ) -> None:
         """Tell each paragraph its place in the numbered lists of this chapter.
         Nothing is done when the document has the numbered list heuristics
         disabled."""
-        if not settings.numbered_list_heuristics_enabled:
+        if not self._settings.numbered_list_heuristics_enabled:
             return
         # (A page break is transparent: a numbered list goes on across it.)
         paragraph_texts = [

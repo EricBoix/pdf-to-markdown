@@ -12,6 +12,7 @@ from pdf_to_markdown import (
     PageLayout,
     Paragraph,
     BlockQuoteParagraph,
+    ConversionSettings,
     Sentence,
     TokenizerData,
 )
@@ -182,7 +183,7 @@ class MarkdownToDocument:
 
         if reading.document is not None:
             reading.document.renumber_sublevels()
-            ListAnnotationPass().annotate(reading.document)
+            ListAnnotationPass(ConversionSettings()).annotate(reading.document)
 
     @staticmethod
     def _footnote_reference_order(filepath: str) -> list[str]:

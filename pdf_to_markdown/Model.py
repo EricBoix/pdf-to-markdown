@@ -5,11 +5,11 @@ import logging
 from .Errors import ConverterError
 from .NumberedListAnnotator import NumberedListPlacement
 from .ImplicitListAnnotator import ImplicitListPlacement
-from .ConversionSettings import ConversionSettings
 from .DroppedFootnoteMark import DroppedFootnoteMark
 from .LineWrapper import LineWrapper
 from .PageLayout import PageLayout
 from .PageMarker import PageMarker
+from .WritingSettings import WritingSettings
 
 # Type variable for sublevel types in DocumentHierarchicalLevel
 T = TypeVar("T", bound="DocumentHierarchicalLevel | None")
@@ -52,15 +52,6 @@ class Parent:
         while level.owning_hierarchical_level:
             level = level.owning_hierarchical_level
         return level
-
-    @property
-    def conversion_settings(self) -> ConversionSettings:
-        """The settings of the document that this element belongs to; the
-        defaults when it is not part of a document (a level built alone)."""
-        toplevel = self.hierarchical_toplevel
-        if isinstance(toplevel, DocumentHierarchicalRoot):
-            return toplevel.settings
-        return ConversionSettings()
 
 
 class Sentence(Numbered, Parent):
@@ -612,8 +603,8 @@ class DocumentHierarchicalRoot:
     ) -> None:
         self.title = title
         self.publication_info = publication_info
-        # What the conversion tells the model (set by ConverterBase)
-        self.settings = ConversionSettings()
+        # What the writing of the markdown needs (set by ConverterBase)
+        self.settings = WritingSettings()
         # Whether the layouts of the levels hold real pages (False for a
         # document read from a markdown, see MarkdownToDocument): the page
         # markers are then not written unless explicitly asked for.

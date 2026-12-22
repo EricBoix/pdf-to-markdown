@@ -1,5 +1,7 @@
+from .ConversionSettings import ConversionSettings
 from .DiagnosticsReporter import DiagnosticsReporter
 from .DocumentBuilder import DocumentBuilder
+from .PageGeometryRegistry import PageGeometryRegistry
 from .typo_rules import (
     NumberedItemStartingAPageIsNotAContinuation,
 )
@@ -18,25 +20,27 @@ class ConverterBase(DocumentBuilder):
         self, pdf_filename, document, structural_info, maximum_line_length=None
     ) -> None:
         diagnostics = DiagnosticsReporter()
-        # Rule NumberedItemStartingAPageIsNotAContinuation, see
-        # docs/rules_configurable.md
-        document.settings.numbered_list_heuristics_enabled = (
-            structural_info.rule_if_holds(
-                NumberedItemStartingAPageIsNotAContinuation.name
-            )
-            is not None
-        )
-        # See ImplicitListAnnotator
-        document.settings.implicit_list_declarations = (
-            structural_info.implicit_list_declarations
+        settings = ConversionSettings(
+            # Rule NumberedItemStartingAPageIsNotAContinuation, see
+            # docs/rules_configurable.md
+            numbered_list_heuristics_enabled=(
+                structural_info.rule_if_holds(
+                    NumberedItemStartingAPageIsNotAContinuation.name
+                )
+                is not None
+            ),
+            # See ImplicitListAnnotator
+            implicit_list_declarations=structural_info.implicit_list_declarations,
+            # See ImplicitListAnnotator (the fonts of the lead words of the
+            # items): the geometry of the pages is kept here while the document
+            # is built
+            page_geometries=PageGeometryRegistry(),
         )
         # See LineWrapper (None: the lines of the paragraphs are never broken)
         document.settings.maximum_line_length = maximum_line_length
         DocumentBuilder.__init__(
-            self, pdf_filename, document, structural_info, diagnostics
+            self, pdf_filename, document, structural_info, settings, diagnostics
         )
-        # See ImplicitListAnnotator (the fonts of the lead words of the items)
-        document.settings.page_geometries = self._page_geometries
         self.build_document()
 
     def get_document(self):

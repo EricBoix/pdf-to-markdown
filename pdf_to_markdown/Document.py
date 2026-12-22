@@ -51,9 +51,9 @@ class Document(
         )
         if page_markers is None:
             page_markers = DebugComments.enabled() and self.knows_pages
-        MarkdownWriter(md_file, page_markers).write_sublevels(
-            self.get_chapters_with_page_breaks() or [], 2
-        )
+        MarkdownWriter(
+            md_file, page_markers, self.settings.maximum_line_length
+        ).write_sublevels(self.get_chapters_with_page_breaks() or [], 2)
         # Appending a "table a content" makes the Markdown to Pdf conversion
         # fail. This is because (well inquire on that) converting the table of
         # contents requires converting markdown links (things of the form

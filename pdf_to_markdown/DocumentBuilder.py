@@ -10,6 +10,7 @@ from .Model import (
     Sentence,
     Table,
 )
+from .ConversionSettings import ConversionSettings
 from .PageInfo import PageInfo
 from .PageLayout import PageLayout
 from .PageNote import PageNote
@@ -36,7 +37,6 @@ from .PageBreakInserter import PageBreakInserter
 from .PageBreakSeen import PageBreakSeen
 from .SectionDropper import SectionDropper
 from .FontBlockMarker import FontBlockMarker
-from .PageGeometryRegistry import PageGeometryRegistry
 from .TableRegistry import SpanningCellText, TableRegistry
 from .typo_rules import (
     BlockquoteRepeatingParagraphIsDropped,
@@ -57,11 +57,22 @@ class DocumentBuilder:
         pdf_filename,
         document: DocumentHierarchicalRoot,
         structural_info: StructuralInfoBase,
+        settings: ConversionSettings,
         diagnostics: DiagnosticsReporter | None = None,
     ) -> None:
+        """:param settings: what the construction is given, complete (see
+        ConversionSettings): the registry that keeps the geometry of the pages
+        is the one of the settings, the passes and the list annotation read it
+        from there."""
+        if settings.page_geometries is None:
+            raise ConverterError(
+                "The settings of a DocumentBuilder hold the registry that keeps "
+                "the geometry of the pages (page_geometries)."
+            )
         self.pdf_filename = pdf_filename
         self.document = document
         self.structural_info = structural_info
+        self.settings = settings
         structural_info.check_level_declarations()
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         # The tables cut out of the pages while this document is built: they
@@ -70,7 +81,7 @@ class DocumentBuilder:
         # The geometry of the pages, aligned with the lines of their text: the
         # rules that look at fonts and sizes read it (the blocks set in a caption
         # font are marked when the text reaches the paragraphs)
-        self._page_geometries = PageGeometryRegistry()
+        self._page_geometries = settings.page_geometries
         self._font_block_marker = FontBlockMarker(
             structural_info,
             self._page_geometries,
@@ -157,7 +168,7 @@ class DocumentBuilder:
         )
         # The document is final: tell each paragraph its place in the lists, for
         # the writing of the markdown.
-        ListAnnotationPass().annotate(self.document)
+        ListAnnotationPass(self.settings).annotate(self.document)
         # Last, the rules that act on the whole document (e.g. the repair of the
         # words that the typesetter cut with a hyphen: the vocabulary of the
         # whole book is the evidence).

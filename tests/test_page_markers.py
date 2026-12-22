@@ -19,6 +19,7 @@ from pdf_to_markdown import (
     Sentence,
     Table,
     TopLevelChapter,
+    ConversionSettings,
 )
 from pdf_to_markdown.typo_rules import ReadingOrderIsLineOrder
 from pdf_to_markdown.NumberedListAnnotator import (
@@ -66,11 +67,11 @@ def _document(chapter, maximum_line_length=None):
 def _lines(chapter, page_markers=True, maximum_line_length=None):
     """The markdown of a chapter, as lines (the blank lines kept)."""
     document = _document(chapter, maximum_line_length)
-    ListAnnotationPass().annotate(document)
+    ListAnnotationPass(ConversionSettings()).annotate(document)
     md_file = MdUtils(file_name="unused")
-    MarkdownWriter(md_file, page_markers).write_sublevels(
-        document.get_chapters_with_page_breaks(), 2
-    )
+    MarkdownWriter(
+        md_file, page_markers, document.settings.maximum_line_length
+    ).write_sublevels(document.get_chapters_with_page_breaks(), 2)
     return md_file.file_data_text.strip("\n").split("\n")
 
 

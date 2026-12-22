@@ -4,10 +4,11 @@ from .ImplicitListDeclarationBase import ImplicitListDeclarationBase
 from .PageGeometryRegistry import PageGeometryRegistry
 
 
-@dataclass
+@dataclass(frozen=True)
 class ConversionSettings:
-    """What the conversion of a document tells its model, held by the document
-    (see DocumentHierarchicalRoot.settings, set by ConverterBase). The defaults
+    """What the construction of a document is given, complete before it starts
+    (see DocumentBuilder, built by ConverterBase) and handed to the passes that
+    need it (see ListAnnotationPass). The model does not hold it. The defaults
     are those of a document that was not converted from a pdf."""
 
     # See NumberedListAnnotator (the rule
@@ -19,5 +20,3 @@ class ConversionSettings:
     )
     # The geometry of the pages (see PageGeometryRegistry), None when not kept
     page_geometries: PageGeometryRegistry | None = None
-    # See LineWrapper (None: the lines of the paragraphs are never broken)
-    maximum_line_length: int | None = None

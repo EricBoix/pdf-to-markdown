@@ -19,6 +19,7 @@ from .Model import (
 from .Document import Document
 from .MarkdownWriter import MarkdownWriter
 from .ConversionSettings import ConversionSettings
+from .WritingSettings import WritingSettings
 from .NumberedListAnnotator import (
     NumberedListAnnotator,
     NumberedListPlacement,

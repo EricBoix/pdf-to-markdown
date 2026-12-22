@@ -43,9 +43,16 @@ class MarkdownWriter:
 
     _logger = logging.getLogger("pdf_to_markdown")
 
-    def __init__(self, md_file: MdUtils, page_markers: bool = False) -> None:
+    def __init__(
+        self,
+        md_file: MdUtils,
+        page_markers: bool = False,
+        maximum_line_length: int | None = None,
+    ) -> None:
         self._md_file = md_file
         self._page_markers = page_markers
+        # See LineWrapper (None: the lines of the paragraphs are never broken)
+        self._maximum_line_length = maximum_line_length
 
     @classmethod
     def get_header_line(cls, name: str, level: int) -> str:
@@ -208,7 +215,7 @@ class MarkdownWriter:
             segments[0][0] = f"{placement.letter_number}." + (
                 " " + rest if rest else ""
             )
-        maximum_line_length = paragraph.conversion_settings.maximum_line_length
+        maximum_line_length = self._maximum_line_length
         suffix = NumberedListAnnotator.failure_suffix() if failed else ""
         wrapped_parts: list[str] = []
         for position, segment in enumerate(segments):

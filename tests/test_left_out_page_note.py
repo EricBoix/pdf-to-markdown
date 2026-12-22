@@ -18,6 +18,8 @@ from pdf_to_markdown import (
     Sentence,
     StructuralInfoBase,
     TopLevelChapter,
+    ConversionSettings,
+    PageGeometryRegistry,
 )
 from pdf_to_markdown import MarkdownWriter
 
@@ -142,7 +144,12 @@ class _Declaring(StructuralInfoBase):
 
 class TestPagesDroppedByTheBook:
     def test_each_page_flagged_with_drop_page_leaves_a_note(self):
-        builder = DocumentBuilder("unused.pdf", Document("Test"), _Declaring())
+        builder = DocumentBuilder(
+            "unused.pdf",
+            Document("Test"),
+            _Declaring(),
+            ConversionSettings(page_geometries=PageGeometryRegistry()),
+        )
         assert [
             (record.page_layout.page_number, record.note)
             for record in builder._left_out_page_records()

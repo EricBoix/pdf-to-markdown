@@ -5,11 +5,13 @@ import pytest
 from pdf_to_markdown import (
     ConverterError,
     Document,
+    FlowReader,
     SectionDropper,
     MesoChapter,
     PageLayout,
     TopLevelChapter,
     Numbering,
+    TreeBuilder,
 )
 
 from .fixtures.fixture_structural_info import (
@@ -29,6 +31,13 @@ class _DroppingUnknownStructuralInfo(FixtureStructuralInfo):
 
 class _DroppingNestedStructuralInfo(FixtureStructuralInfo):
     dropped_sections = ["Shared title"]
+
+
+def _drop(document, structural_info):
+    """The sections dropped from the document, on the flow; the records of the
+    dropped sections."""
+    flow = SectionDropper(structural_info).drop(FlowReader.read(document))
+    return TreeBuilder.fill(document, flow)
 
 
 def _build_document(pdf_path, structural_info) -> Document:
@@ -72,9 +81,10 @@ def test_every_level_with_the_title_is_dropped_at_any_depth():
     document.add_chapter(kept)
     document.add_chapter(TopLevelChapter("Shared title"))
 
-    SectionDropper(_DroppingNestedStructuralInfo()).drop_sections(document)
+    _drop(document, _DroppingNestedStructuralInfo())
 
     assert [chapter.name for chapter in document.get_chapters()] == ["Kept"]
+    kept = document.get_chapters()[0]
     assert [chapter.name for chapter in kept.get_chapters()] == ["Other"]
     Numbering.apply(document)
     assert kept.get_chapters()[0].number == 1
@@ -89,10 +99,9 @@ def test_a_dropped_section_leaves_a_note_where_it_stood():
         chapter.page_layout = PageLayout(page_number, page_number - 1)
         document.add_chapter(chapter)
 
-    dropper = SectionDropper(_DroppingNestedStructuralInfo())
-    dropper.drop_sections(document)
+    (note,) = _drop(document, _DroppingNestedStructuralInfo())
 
-    (note,) = dropper.notes
+    first, last = document.get_chapters()
     assert note.note == "section dropped: 'Shared title'"
     assert note.page_layout.page_number == 1
     assert note.before is last and note.after is first
@@ -104,8 +113,5 @@ def test_a_section_that_was_all_its_level_held_cannot_be_noted(caplog):
     alone.page_layout = PageLayout(1, 0)
     document.add_chapter(alone)
 
-    dropper = SectionDropper(_DroppingNestedStructuralInfo())
-    dropper.drop_sections(document)
-
-    assert dropper.notes == []
+    assert _drop(document, _DroppingNestedStructuralInfo()) == []
     assert "cannot be placed" in caplog.text

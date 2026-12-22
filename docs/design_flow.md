@@ -151,7 +151,11 @@ flow.
    gave the six books unchanged.
 2. **`SectionDropper`** on the flow, through the two ends. The old tree version
    stays until the validation passes and the equivalence test (same markdown on
-   every fixture, old and new) is green, then is deleted.
+   every fixture, old and new) is green, then is deleted. DONE (2026-12-22):
+   `SectionDropper.drop(flow)`, equivalent to the old method on eight scenarios
+   (tree, records and warnings) before it was deleted; the six books unchanged.
+   Only two of the books drop a section (one note each in their references): the
+   edge cases rest on the unit tests, `tests/test_section_dropper_flow.py`.
 3. **`BlockquoteDeduplicator`**, the same way.
 4. **`ImplicitListItemArranger`**, the same way. The anchors on a cut paragraph
    are checked here.

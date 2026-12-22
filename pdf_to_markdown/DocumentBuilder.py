@@ -36,7 +36,9 @@ from .ListAnnotationPass import ListAnnotationPass
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
 from .PagePlacer import PagePlacer
 from .PageBreakSeen import PageBreakSeen
+from .FlowReader import FlowReader
 from .SectionDropper import SectionDropper
+from .TreeBuilder import TreeBuilder
 from .FontBlockMarker import FontBlockMarker
 from .TableRegistry import SpanningCellText, TableRegistry
 from .typo_rules import (
@@ -96,6 +98,8 @@ class DocumentBuilder:
         self._section_dropper = SectionDropper(
             structural_info, diagnostics=self._diagnostics
         )
+        # The records of the sections dropped (the markdown tells where)
+        self._section_records: list[PageRecord] = []
         self._blockquote_deduplicator = BlockquoteDeduplicator(
             rule=structural_info.rule_if_holds(
                 BlockquoteRepeatingParagraphIsDropped.name
@@ -138,7 +142,11 @@ class DocumentBuilder:
         self._font_block_marker.report_runs_never_read()
         # Dropping the sections first prevents a paragraph from being glued to
         # the text of a dropped section.
-        self._section_dropper.drop_sections(self.document)
+        # (On the flow of blocks, see SectionDropper.drop: the document is read as
+        # a flow, and built again from what is left.)
+        self._section_records = TreeBuilder.fill(
+            self.document, self._section_dropper.drop(FlowReader.read(self.document))
+        )
         # The blockquotes first: when a paragraph is merged the blockquotes
         # between its halves are moved, they must then be whole.
         self._for_each_top_level_chapter(
@@ -163,7 +171,7 @@ class DocumentBuilder:
             [
                 *self._left_out_page_records(),
                 *self._blockquote_deduplicator.notes,
-                *self._section_dropper.notes,
+                *self._section_records,
                 *self._page_notes_of_the_pages_kept(),
             ],
         )

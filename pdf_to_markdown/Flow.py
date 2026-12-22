@@ -25,3 +25,22 @@ class Flow:
 
     blocks: tuple[Block, ...] = ()
     page_records: tuple[PageRecord, ...] = ()
+
+    def holder_indexes(self) -> tuple[int | None, ...]:
+        """For each block, the index of the block that holds it: the nearest
+        heading before it that is shallower (for a heading) or as deep as the
+        level it stands in (for a paragraph or a table). None for what the
+        document itself holds."""
+        holders: list[int | None] = []
+        # The open headings, as (depth, index), the deepest last
+        open_headings: list[tuple[int, int]] = []
+        for index, block in enumerate(self.blocks):
+            holder_depth = (
+                block.depth - 1 if isinstance(block, HeadingBlock) else block.depth
+            )
+            while open_headings and open_headings[-1][0] > holder_depth:
+                open_headings.pop()
+            holders.append(open_headings[-1][1] if open_headings else None)
+            if isinstance(block, HeadingBlock):
+                open_headings.append((block.depth, index))
+        return tuple(holders)

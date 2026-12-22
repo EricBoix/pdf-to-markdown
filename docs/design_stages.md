@@ -51,7 +51,8 @@ construction thus runs inside the constructor.
 
 4. **Report** (`FontBlockMarker.report_runs_never_read`): warnings only.
 
-5. **Dropped sections** (`SectionDropper.drop_sections`).
+5. **Dropped sections** (`SectionDropper.drop`, on the flow of blocks since
+   step 7, move 2 of the plan; it was `drop_sections` on the tree).
    - Removes the sections that the book designates by title, with all their
      sublevels. Keeps a note (a `PageRecord`) of each.
    - After step 3: the pages of a dropped section must be attributed to their

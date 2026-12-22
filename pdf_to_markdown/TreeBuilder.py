@@ -38,21 +38,13 @@ class TreeBuilder:
         the page records of the flow, anchored to the elements that were built
         (an anchor that is not the id of a block is returned as it is)."""
         document.sublevels = None
-        # The open levels, from the document down: the depth of each, and it
-        open_levels: list[tuple[int, DocumentHierarchicalLevel]] = [(0, document)]
+        built: list[object] = []
         elements: dict[int, object] = {}
-        for block in flow.blocks:
-            if isinstance(block, HeadingBlock):
-                holder_depth = block.depth - 1
-            else:
-                holder_depth = block.depth
-            while len(open_levels) > 1 and open_levels[-1][0] > holder_depth:
-                open_levels.pop()
+        for block, holder in zip(flow.blocks, flow.holder_indexes()):
             element = cls._element_of(block)
-            open_levels[-1][1].add_sublevel(element)
+            (document if holder is None else built[holder]).add_sublevel(element)
+            built.append(element)
             elements[block.id] = element
-            if isinstance(block, HeadingBlock):
-                open_levels.append((block.depth, element))
         return [
             PageRecord(
                 record.kind,

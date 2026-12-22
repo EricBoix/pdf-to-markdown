@@ -38,7 +38,7 @@ def _markdown_lines(*paragraphs, page_markers=True):
     document.add_chapter(chapter)
     deduplicator = BlockquoteDeduplicator(BlockquoteRepeatingParagraphIsDropped())
     deduplicator.remove_duplicated_blockquotes(document)
-    PageBreakInserter().insert_page_breaks(document, (), deduplicator.notes)
+    PageBreakInserter().insert_page_breaks(document, deduplicator.notes)
     md_file = MdUtils(file_name="unused")
     MarkdownWriter(md_file, page_markers).write_sublevels(
         document.get_chapters_with_page_breaks(), 2

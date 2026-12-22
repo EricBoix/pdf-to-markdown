@@ -1,5 +1,5 @@
 from .ConverterNote import ConverterNote
-from .DroppedElementNote import DroppedElementNote
+from .PageRecord import PageRecord
 from .Model import DocumentHierarchicalLevel, Paragraph, Table
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
@@ -34,14 +34,14 @@ class SectionDropper:
         # The (casefolded) dropped titles that were met in the document
         self._matched_titles: set[str] = set()
         # The notes of the sections dropped (the markdown tells where)
-        self.notes: list[DroppedElementNote] = []
+        self.notes: list[PageRecord] = []
 
     def _note_of_dropped(
         self,
         level: DocumentHierarchicalLevel,
         section: DocumentHierarchicalLevel,
         dropped_ids: set[int],
-    ) -> DroppedElementNote | None:
+    ) -> PageRecord | None:
         """The note that takes the place of a section that is dropped, None when
         the markdown cannot tell where it stood (the section knows no page, or
         it was all that its level held)."""
@@ -61,7 +61,7 @@ class SectionDropper:
                 f"cannot be placed: the markdown does not tell where it stood."
             )
             return None
-        return DroppedElementNote(
+        return PageRecord.dropped_element(
             page_layout=section.page_layout,
             note=f"section dropped: {ConverterNote.quoted(section.name)}",
             before=staying_after[0] if staying_after else None,

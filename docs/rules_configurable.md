@@ -145,8 +145,9 @@ from the document.
 - **Note:** a dropped blockquote leaves a converter note in the markdown, where
   it stood: `<!-- Converter note: redundant quote removed, page reader=123
   pdf=124 -->`, written with the page markers (debug comments), nothing
-  otherwise. The deduplicator keeps the notes (`DroppedElementNote`: the page,
-  and the elements that stayed before and after it); `PageBreakInserter` writes
+  otherwise. The deduplicator keeps the notes (`PageRecord` of kind
+  `DROPPED_ELEMENT`: the page, and the elements that stayed before and after
+  it); `PageBreakInserter` writes
   each as a page break with a note, just before the element that followed the
   quote (after the one that preceded it when the quote ended its level). A quote
   on an earlier page than that element is noted before its page marker.

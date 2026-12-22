@@ -1,7 +1,6 @@
 from typing import Sequence
 
 from .DiagnosticsReporter import DiagnosticsReporter
-from .DroppedElementNote import DroppedElementNote
 from .Errors import ConverterError
 from .Model import (
     DocumentHierarchicalLevel,
@@ -10,6 +9,7 @@ from .Model import (
     Table,
 )
 from .PageLayout import PageLayout
+from .PageRecord import PageRecord, PageRecordKind
 from .typo_rules import ReadingOrderIsLineOrder
 
 
@@ -56,29 +56,32 @@ class PageBreakInserter:
     def insert_page_breaks(
         self,
         document: DocumentHierarchicalLevel,
-        left_out_pages: Sequence[tuple[PageLayout, str]] = (),
-        dropped_element_notes: Sequence[DroppedElementNote] = (),
-        page_notes: Sequence[tuple[PageLayout, str]] = (),
+        page_records: Sequence[PageRecord] = (),
     ) -> None:
         """Put the page breaks in the document (those that it already has are
         replaced), then check the order of the pages.
 
-        :param left_out_pages: the pages that the converter left out of the text
-            (page layout, note telling what it did). They have no element in the
-            document: each stands, as a page break that is a note, before the
-            first element that is on a later page.
-        :param dropped_element_notes: the notes of the elements that were dropped
-            from the document, which stood on a page that still has elements
-            (e.g. a blockquote that repeated a paragraph): each is written where
-            the element stood, just before the element that followed it (or just
-            after the one that preceded it). Unlike a left out page it does not
-            take the place of a page marker.
-        :param page_notes: the notes of what was dropped from the pages that
-            stay in the document (page layout, note telling what it did: a
-            running header, rotated text): each is written right after the page
-            marker of its page, or, when no element starts on that page, before
-            the marker of the next one.
+        :param page_records: what the converter has to say about pages that have
+            no sentence to say it with, each as a note that is a page break (see
+            PageRecordKind for where each kind stands): the pages that it left out
+            of the text, what it dropped from the pages that stay, and the
+            elements that it dropped from the document.
         """
+        left_out_pages = [
+            (record.page_layout, record.note)
+            for record in page_records
+            if record.kind is PageRecordKind.LEFT_OUT_PAGE
+        ]
+        page_notes = [
+            (record.page_layout, record.note)
+            for record in page_records
+            if record.kind is PageRecordKind.PAGE_NOTE
+        ]
+        dropped_element_notes = [
+            record
+            for record in page_records
+            if record.kind is PageRecordKind.DROPPED_ELEMENT
+        ]
         self._current_page_number = None
         self._page_breaks = []
         self.violations = []
@@ -88,8 +91,8 @@ class PageBreakInserter:
         self._page_notes = sorted(
             page_notes, key=lambda page_note: page_note[0].page_number
         )
-        self._notes_before: dict[int, list[DroppedElementNote]] = {}
-        self._notes_after: dict[int, list[DroppedElementNote]] = {}
+        self._notes_before: dict[int, list[PageRecord]] = {}
+        self._notes_after: dict[int, list[PageRecord]] = {}
         for dropped_note in dropped_element_notes:
             if dropped_note.before is not None:
                 self._notes_before.setdefault(id(dropped_note.before), []).append(
@@ -134,7 +137,7 @@ class PageBreakInserter:
         self,
         layout: PageLayout | None,
         before: str,
-        dropped_notes: Sequence[DroppedElementNote] = (),
+        dropped_notes: Sequence[PageRecord] = (),
     ) -> list[PageBreak]:
         """The page breaks to put before a text of the given layout: the notes of
         the pages left out and of the elements dropped that are before the page of

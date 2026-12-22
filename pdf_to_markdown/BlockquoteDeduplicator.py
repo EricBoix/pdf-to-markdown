@@ -4,7 +4,7 @@ from .Model import (
     Paragraph,
 )
 from .DiagnosticsReporter import DiagnosticsReporter
-from .DroppedElementNote import DroppedElementNote
+from .PageRecord import PageRecord
 from .typo_rules import BlockquoteRepeatingParagraphIsDropped
 
 
@@ -44,7 +44,7 @@ class BlockquoteDeduplicator:
         self._rule = rule
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         # The notes of the blockquotes dropped (the markdown tells where)
-        self.notes: list[DroppedElementNote] = []
+        self.notes: list[PageRecord] = []
 
     def _collect_paragraphs(self, level: DocumentHierarchicalLevel) -> list[Paragraph]:
         return [
@@ -131,7 +131,7 @@ class BlockquoteDeduplicator:
 
     def _note_of_dropped(
         self, blockquote: BlockQuoteParagraph, dropped_ids: set[int]
-    ) -> DroppedElementNote:
+    ) -> PageRecord:
         """The note that takes the place of a blockquote that is dropped."""
         # Rule BlockquoteRepeatingParagraphIsDropped (its trap: what is
         # dropped is reported with its page, and by a note in the markdown)
@@ -153,7 +153,7 @@ class BlockquoteDeduplicator:
         staying_before = [
             sibling for sibling in siblings[:position] if id(sibling) not in dropped_ids
         ]
-        return DroppedElementNote(
+        return PageRecord.dropped_element(
             page_layout=blockquote.page_layout,
             note=self._rule.NOTE,
             before=staying_after[0] if staying_after else None,

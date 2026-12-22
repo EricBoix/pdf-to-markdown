@@ -13,6 +13,7 @@ from pdf_to_markdown import (
     PageInfo,
     PageLayout,
     PageMarker,
+    PageRecord,
     Paragraph,
     Sentence,
     StructuralInfoBase,
@@ -43,7 +44,8 @@ def _lines(leaves, left_out_pages, page_markers=True, diagnostics=None):
     document = Document("Test")
     document.add_chapter(chapter)
     PageBreakInserter(diagnostics=diagnostics).insert_page_breaks(
-        document, left_out_pages
+        document,
+        [PageRecord.left_out_page(layout, note) for layout, note in left_out_pages],
     )
     md_file = MdUtils(file_name="unused")
     MarkdownWriter(md_file, page_markers).write_sublevels(
@@ -109,7 +111,11 @@ class TestInserter:
         document.add_chapter(chapter)
         inserter = PageBreakInserter()
         inserter.insert_page_breaks(
-            document, [(PageLayout(7, 6), NOTE), (PAGE_V, NOTE)]
+            document,
+            [
+                PageRecord.left_out_page(PageLayout(7, 6), NOTE),
+                PageRecord.left_out_page(PAGE_V, NOTE),
+            ],
         )
         pages = [
             page_break.page_layout.page_number
@@ -138,7 +144,8 @@ class TestPagesDroppedByTheBook:
     def test_each_page_flagged_with_drop_page_leaves_a_note(self):
         builder = DocumentBuilder("unused.pdf", Document("Test"), _Declaring())
         assert [
-            (layout.page_number, note) for layout, note in builder._left_out_pages()
+            (record.page_layout.page_number, record.note)
+            for record in builder._left_out_page_records()
         ] == [(2, PageInfo.DROPPED_PAGE_NOTE), (5, PageInfo.DROPPED_PAGE_NOTE)]
 
     def test_the_note_tells_the_page_in_the_markdown(self):
@@ -164,7 +171,8 @@ class TestPageNotes:
         document = Document("Test")
         document.add_chapter(chapter)
         PageBreakInserter(diagnostics=diagnostics).insert_page_breaks(
-            document, page_notes=page_notes
+            document,
+            [PageRecord.page_note(layout, note) for layout, note in page_notes],
         )
         md_file = MdUtils(file_name="unused")
         MarkdownWriter(md_file, True).write_sublevels(
@@ -213,7 +221,11 @@ class TestPageNotes:
         document = Document("Test")
         document.add_chapter(chapter)
         inserter.insert_page_breaks(
-            document, page_notes=[(PAGE_IV, self.HEADER), (PAGE_IV, self.HEADER)]
+            document,
+            [
+                PageRecord.page_note(PAGE_IV, self.HEADER),
+                PageRecord.page_note(PAGE_IV, self.HEADER),
+            ],
         )
         assert inserter.violations == []
 

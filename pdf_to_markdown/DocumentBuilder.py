@@ -13,6 +13,7 @@ from .Model import (
 from .PageInfo import PageInfo
 from .PageLayout import PageLayout
 from .PageNote import PageNote
+from .PageRecord import PageRecord
 from .StructuralInfoBase import StructuralInfoBase
 from .DiagnosticsReporter import DiagnosticsReporter
 from .DroppedFootnoteMark import DroppedFootnoteMark
@@ -145,12 +146,14 @@ class DocumentBuilder:
         self._for_each_top_level_chapter(self._implicit_list_item_arranger.arrange)
         # Last, once the order of the text is final: the page breaks stand
         # between what is on different pages.
-        left_out_pages = self._left_out_pages()
         self._page_break_inserter.insert_page_breaks(
             self.document,
-            left_out_pages,
-            self._blockquote_deduplicator.notes + self._section_dropper.notes,
-            self._page_notes_of_the_pages_kept(),
+            [
+                *self._left_out_page_records(),
+                *self._blockquote_deduplicator.notes,
+                *self._section_dropper.notes,
+                *self._page_notes_of_the_pages_kept(),
+            ],
         )
         # The document is final: tell each paragraph its place in the lists, for
         # the writing of the markdown.
@@ -166,17 +169,17 @@ class DocumentBuilder:
             self.document, self._dropped_footnote_marks
         )
 
-    def _left_out_pages(self) -> list:
+    def _left_out_page_records(self) -> list[PageRecord]:
         """The pages that the converter dropped have no element: each, whether the
         book flags it with drop_page or the rule IllustrationRepeatingBodyIsDropped
-        dropped it, leaves a note in the place of its marker. The (layout, note) of
-        each of them, in the order of the pages."""
+        dropped it, leaves a note in the place of its marker. The record of each of
+        them, in the order of the pages."""
         illustration_rule = self.structural_info.rule_if_holds(
             IllustrationRepeatingBodyIsDropped.name
         )
         pages_dropped_by_rules = self.structural_info.pages_dropped_by_rules()
         return [
-            (
+            PageRecord.left_out_page(
                 PageLayout(
                     self.structural_info.convert_to_logical_page_number(page_number),
                     page_number,
@@ -205,12 +208,12 @@ class DocumentBuilder:
         self._dropped_footnote_marks = document_breaker.dropped_footnote_marks
         self._page_notes = document_breaker.page_notes
 
-    def _page_notes_of_the_pages_kept(self) -> list:
-        """The (layout, note) of what was dropped from the pages that stay in the
+    def _page_notes_of_the_pages_kept(self) -> list[PageRecord]:
+        """The record of what was dropped from the pages that stay in the
         document, in the order of the pages (the note of a page that was dropped
         is the one of the page)."""
         return [
-            (
+            PageRecord.page_note(
                 PageLayout(
                     self.structural_info.convert_to_logical_page_number(
                         page_note.page_number

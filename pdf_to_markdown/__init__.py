@@ -107,7 +107,7 @@ from .PageFirstLineIndentation import (
 from .FirstLineIndentationReader import FirstLineIndentationReader
 from .TablePlaceholder import TablePlaceholder
 from .TableRegistry import SpanningCellText, TableContent, TableRegistry
-from .DroppedElementNote import DroppedElementNote
+from .PageRecord import PageRecord, PageRecordKind
 from .DroppedFootnoteMark import DroppedFootnoteMark
 from .DroppedFootnoteMarkPlacer import DroppedFootnoteMarkPlacer
 from .BlockquoteDeduplicator import BlockquoteDeduplicator

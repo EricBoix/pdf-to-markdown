@@ -7,7 +7,7 @@ from pdf_to_markdown import (
     BlockQuoteParagraph,
     BlockquoteDeduplicator,
     Document,
-    PageBreakInserter,
+    PagePlacer,
     PageLayout,
     Paragraph,
     Sentence,
@@ -38,10 +38,10 @@ def _markdown_lines(*paragraphs, page_markers=True):
     document.add_chapter(chapter)
     deduplicator = BlockquoteDeduplicator(BlockquoteRepeatingParagraphIsDropped())
     deduplicator.remove_duplicated_blockquotes(document)
-    PageBreakInserter().insert_page_breaks(document, deduplicator.notes)
+    document.page_plan = PagePlacer().place(document, deduplicator.notes)
     md_file = MdUtils(file_name="unused")
-    MarkdownWriter(md_file, page_markers).write_sublevels(
-        document.get_chapters_with_page_breaks(), 2
+    MarkdownWriter(md_file, page_markers, page_plan=document.page_plan).write_sublevels(
+        document.get_chapters(), 2, document
     )
     return md_file.file_data_text.strip("\n").split("\n")
 

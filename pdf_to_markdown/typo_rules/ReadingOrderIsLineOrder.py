@@ -1,5 +1,5 @@
 from ..AlignedPage import AlignedPage
-from ..Model import PageBreak
+from ..PagePlan import PageComment
 from .TypoRule import TypoRule
 
 
@@ -8,8 +8,8 @@ class ReadingOrderIsLineOrder(TypoRule):
     one text flow).
 
     The converter relies on it everywhere it reads the text of a page. Traps: the
-    pages of the page breaks of the document must strictly increase (see
-    PageBreakInserter), and, inside a page, the lines of the text must go down the
+    pages of the page comments of the document must strictly increase (see
+    PagePlacer), and, inside a page, the lines of the text must go down the
     page: the baseline of a line never stands higher than that of the line before
     it by more than the declared baseline tolerance (see order_violations_of_page,
     read from the geometry of the page, see docs/rules_configurable.md).
@@ -45,7 +45,7 @@ class ReadingOrderIsLineOrder(TypoRule):
         return violations
 
     def order_violations(
-        self, page_breaks_with_context: list[tuple[PageBreak, str]]
+        self, page_breaks_with_context: list[tuple[PageComment, str]]
     ) -> list[str]:
         """What contradicts the rule in the page breaks of a document, given in
         reading order each with a description of what it stands before: a page

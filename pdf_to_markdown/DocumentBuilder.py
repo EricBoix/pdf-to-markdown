@@ -34,7 +34,7 @@ from .ImplicitListAnnotator import ImplicitListAnnotator
 from .ImplicitListItemArranger import ImplicitListItemArranger
 from .ListAnnotationPass import ListAnnotationPass
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
-from .PageBreakInserter import PageBreakInserter
+from .PagePlacer import PagePlacer
 from .PageBreakSeen import PageBreakSeen
 from .SectionDropper import SectionDropper
 from .FontBlockMarker import FontBlockMarker
@@ -113,7 +113,7 @@ class DocumentBuilder:
         self._dropped_footnote_marks: list[DroppedFootnoteMark] = []
         # What was dropped from the pages, as notes of the markdown (see PageNote)
         self._page_notes: list[PageNote] = []
-        self._page_break_inserter = PageBreakInserter(
+        self._page_placer = PagePlacer(
             reading_order_rule=structural_info.rule_if_holds(
                 ReadingOrderIsLineOrder.name
             ),
@@ -158,7 +158,7 @@ class DocumentBuilder:
         self._for_each_top_level_chapter(self._implicit_list_item_arranger.arrange)
         # Last, once the order of the text is final: the page breaks stand
         # between what is on different pages.
-        self._page_break_inserter.insert_page_breaks(
+        self.document.page_plan = self._page_placer.place(
             self.document,
             [
                 *self._left_out_page_records(),

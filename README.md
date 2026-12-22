@@ -83,15 +83,14 @@ converter (`jejune convert run --with-debug-comments` sets it).
   paragraph of its own; within a paragraph it is on a line of its own (one
   newline before and after, no blank line: paragraph and sentence counts are
   unchanged).
-- The markers come from the page breaks of the document (`PageBreak`). They are
-  leaves of the tree, put by the `PageBreakInserter` as the last pass of the
-  construction of the document: a page break stands before each element, and
+- The markers come from the page plan of the document (`document.page_plan`,
+  a `PagePlan`). The document holds elements only: the `PagePlacer` makes the
+  plan as the last pass of the construction of the document, and the writer
+  reads it. A page comment (`PageComment`) stands before each element, and
   before each sentence of a paragraph, that is not on the page of what precedes
-  it. They are no element of the document: `get_sublevels()`, `get_chapters()`
-  and `get_sentences()` leave them aside (`get_sublevels_with_page_breaks()`
-  does not). The pages of the page breaks strictly increase in reading order;
-  the `PageBreakInserter` warns about the page that comes back or comes twice
-  (it raises when built with `strict=True`).
+  it. The pages of the page comments strictly increase in reading order; the
+  `PagePlacer` warns about the page that comes back or comes twice (it raises
+  when built with `strict=True`).
 - `document.to_markdown(path, page_markers=True/False)` overrides the switch. A
   document read from a markdown (`MarkdownToDocument`) has no pages, hence no
   page breaks and no markers.
@@ -132,7 +131,7 @@ declares. The `main.py` of a document typically prints it for an option such as
 The classes of `Model.py` (the semantic document) and of the conversion. The
 levels are generic (`DocumentHierarchicalLevel~T, L~`): `T` is the kind of level
 that a level holds (the relation labels tell it), `L` the leaves that it holds
-directly (the compositions to `Table`, `PageBreak` and `Sentence` tell them).
+directly (the compositions to `Table` and `Sentence` tell them).
 There are two kinds of chapters, whatever the depth of the book: the
 `TopLevelChapter` (the one under the `Document`, the only level that owns pages)
 and the `MesoChapter` (any level between it and the paragraphs: a sub-chapter, a
@@ -172,8 +171,6 @@ classDiagram
     }
     class Table {
     }
-    class PageBreak {
-    }
     class Sentence {
     }
   }
@@ -191,17 +188,13 @@ classDiagram
 
   Document *-- TopLevelChapter
   Document *-- Table
-  Document *-- PageBreak
   TopLevelChapter *-- MesoChapter
   MesoChapter *-- MesoChapter : deeper levels
   TopLevelChapter *-- Paragraph
   TopLevelChapter *-- Table
-  TopLevelChapter *-- PageBreak
   MesoChapter *-- Paragraph
   MesoChapter *-- Table
-  MesoChapter *-- PageBreak
   Paragraph *-- Sentence
-  Paragraph *-- PageBreak
 
   namespace pypdf {
     class Reader {
@@ -237,7 +230,6 @@ classDiagram
   DocumentHierarchicalLevel o-- PageLayout
   Sentence o-- PageLayout
   Table o-- PageLayout
-  PageBreak o-- PageLayout
   ExtractedPage o-- PageLayout
 ```
 

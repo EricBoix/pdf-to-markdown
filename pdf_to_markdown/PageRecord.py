@@ -30,9 +30,9 @@ class PageRecord:
 
     The page records are the page level information of a document, next to its
     sentences, which carry the page they stand on. They are written in the
-    markdown when the page markers are (see Document.to_markdown): the page break
-    leaves of the document (see PageBreakInserter, which puts them) hold the
-    marker of a page or the note of a record, in reading order. Each tells the page
+    markdown when the page markers are (see Document.to_markdown): the page plan of
+    the document (see PagePlacer, which makes it) holds the marker of a page or
+    the note of a record, in reading order. Each tells the page
     it is about (see ConverterNote for how a note reads).
     """
 

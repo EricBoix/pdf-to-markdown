@@ -91,12 +91,12 @@ construction thus runs inside the constructor.
       go on with the item above them.
     - After steps 8 and 9 (the paragraphs are final) and before the page breaks.
 
-11. **Page breaks** (`PageBreakInserter.insert_page_breaks`).
-    - Reads the page of each element and the `PageRecord`s. Inserts the
-      `PageBreak` leaves in the tree and checks the order of the pages (rule
-      `ReadingOrderIsLineOrder`).
-    - Last pass that shapes the tree. Its leaves are read by later passes (see
-      the couplings below).
+11. **Page comments** (`PagePlacer.place`, which was `PageBreakInserter`
+    inserting `PageBreak` leaves in the tree: removed by step 6 of the plan).
+    - Reads the page of each element and the `PageRecord`s. Makes the
+      `PagePlan` of the document, and checks the order of the pages (rule
+      `ReadingOrderIsLineOrder`). The tree is left untouched.
+    - Last pass that reads the structure.
 
 12. **List annotation** (`ListAnnotationPass.annotate`).
     - Writes on each paragraph its place in the implicit lists, then in the
@@ -150,10 +150,13 @@ markdown, reading the settings through the parents of each paragraph
   `PageGeometryRegistry`), attributes read after a pass (`page_notes`,
   `dropped_footnote_marks`, `page_breaks_seen`), lists of notes kept by the
   droppers (`notes`).
-- **The page break leaves are read by the list annotators** (the comment that
-  stands between two lines of an item, its indentation: `NumberedListAnnotator`,
-  `ImplicitListAnnotator`). The lists thus know about page markers. *To
-  confirm*: how much of the annotators depends on the leaves.
+- **The page break leaves** stood in the tree, among the elements. The list
+  annotators know the comment that stands between two lines of an item and its
+  indentation (`NumberedListAnnotator`, `ImplicitListAnnotator`), as the
+  writer needs them to place the comment. Removed by step 6 of the plan: the
+  tree holds elements only, the comments are in the `PagePlan` that the writer
+  reads. What the annotators know about the indentation of a comment is a
+  matter of writing, to move to the writer in the next steps.
 - **A document wide search at the end** (step 14) that depends on every earlier
   pass leaving the sentences as they will be written.
 

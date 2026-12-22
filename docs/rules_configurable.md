@@ -101,7 +101,7 @@ flow). The converter relies on it wherever it reads the text of a page.
 - **Exceptions inside it:** floats such as pull quotes and the text of an
   illustration, interleaved in line order inside a paragraph.
 - **Code:** `typo_rules/ReadingOrderIsLineOrder.py`; action sites
-  `PageBreakInserter` (order of the pages) and `TextExtractor` (order of the lines
+  `PagePlacer` (order of the pages) and `TextExtractor` (order of the lines
   of a page). They get the rule from the structural information only when the
   document declares it.
 - **Trap:** two checks.
@@ -147,8 +147,8 @@ from the document.
   pdf=124 -->`, written with the page markers (debug comments), nothing
   otherwise. The deduplicator keeps the notes (`PageRecord` of kind
   `DROPPED_ELEMENT`: the page, and the elements that stayed before and after
-  it); `PageBreakInserter` writes
-  each as a page break with a note, just before the element that followed the
+  it); `PagePlacer` places
+  each as a page comment with a note, just before the element that followed the
   quote (after the one that preceded it when the quote ended its level). A quote
   on an earlier page than that element is noted before its page marker.
 - **Trap:** each dropped blockquote is reported with its page (debug), and by its
@@ -458,7 +458,7 @@ rule removes text from the document.
   reader=122 pdf=139 -->`. It is written with the page markers (debug
   comments), nothing otherwise. The structural information keeps the pages dropped
   (`pages_dropped_by_rules`), `DocumentBuilder` hands them to the
-  `PageBreakInserter`, which puts a page break with a note (`PageBreak.note`)
+  `PagePlacer`, which puts a page comment with a note (`PageComment.note`)
   before the first element on a later page, inside a paragraph when the
   paragraph goes on after the page.
 - **Trap:** a page whose text is half repeated or more but not dropped is

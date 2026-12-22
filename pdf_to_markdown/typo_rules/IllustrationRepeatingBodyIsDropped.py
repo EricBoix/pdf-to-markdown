@@ -21,14 +21,14 @@ class IllustrationRepeatingBodyIsDropped(TypoRule):
     every page is extracted and has the structural information drop the pages
     found (StructuralInfoBase.drop_page_repeating_the_body).
     Each page dropped leaves a converter note in the markdown, where the page was
-    (see PageBreak and PageBreakInserter), in place of a page marker.
+    (see PageRecord and PagePlacer), in place of a page marker.
     Trap: a page whose text is half repeated or more, but not all, is kept and
     reported with its page, and so is a page that only repeats other pages that
     are dropped themselves.
     """
 
     # What the converter notes in the markdown where a page was dropped (when the
-    # debug comments are on, see PageBreak)
+    # debug comments are on, see PagePlan)
     NOTE = "redundant illustration removed"
 
     # A text shorter than that (a page number, a title) is no quote: whatever

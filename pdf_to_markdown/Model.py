@@ -8,7 +8,7 @@ from .ImplicitListAnnotator import ImplicitListPlacement
 from .DroppedFootnoteMark import DroppedFootnoteMark
 from .LineWrapper import LineWrapper
 from .PageLayout import PageLayout
-from .PageMarker import PageMarker
+from .PagePlan import PagePlan
 from .WritingSettings import WritingSettings
 
 # Type variable for sublevel types in DocumentHierarchicalLevel
@@ -174,40 +174,26 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
             raise ValueError("Sublevel not found.")
 
     def get_sublevels(self) -> list[T | L] | None:
-        """The elements of the document that this level holds (the page breaks,
-        that are no element, are left aside; see get_sublevels_with_page_breaks).
-        None when it has no sublevel at all."""
-        if self.sublevels is None or not any(
-            isinstance(sublevel, PageBreak) for sublevel in self.sublevels
-        ):
-            return self.sublevels
-        return [
-            sublevel
-            for sublevel in self.sublevels
-            if not isinstance(sublevel, PageBreak)
-        ]
-
-    def get_sublevels_with_page_breaks(self) -> list | None:
-        """The sublevels as they are written: the page breaks (see PageBreak) stand
-        between the elements that are on different pages."""
+        """The elements of the document that this level holds. None when it has
+        no sublevel at all."""
         return self.sublevels
 
     def leaves_in_reading_order(self):
-        """The paragraphs (the blockquotes among them), tables and page breaks
-        under this level, whatever their depth, in reading order.
+        """The paragraphs (the blockquotes among them) and tables under this
+        level, whatever their depth, in reading order.
 
         A level with no sublevel has no leaf.
         """
-        for sublevel in self.get_sublevels_with_page_breaks() or []:
-            if isinstance(sublevel, (Paragraph, Table, PageBreak)):
+        for sublevel in self.get_sublevels() or []:
+            if isinstance(sublevel, (Paragraph, Table)):
                 yield sublevel
             elif isinstance(sublevel, DocumentHierarchicalLevel):
                 yield from sublevel.leaves_in_reading_order()
             else:
                 raise ConverterError(
                     f"{type(sublevel).__name__} found among the sublevels of "
-                    f"{self.name!r}: expected a level or a leaf (a Paragraph, a "
-                    "Table or a PageBreak)."
+                    f"{self.name!r}: expected a level or a leaf (a Paragraph or a "
+                    "Table)."
                 )
 
     def set_name(self, name: str) -> None:
@@ -221,14 +207,7 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
 
     def renumber_sublevels(self) -> None:
         if self.sublevels:
-            # A page break is no element of the document: it takes no number
-            # (and does not shift the ones of the elements).
-            numbered_sublevels = [
-                sublevel
-                for sublevel in self.sublevels
-                if not isinstance(sublevel, PageBreak)
-            ]
-            for index, sublevel in enumerate(numbered_sublevels, start=1):
+            for index, sublevel in enumerate(self.sublevels, start=1):
                 sublevel.set_number(index)
 
     def has_page_number(self, page_number) -> bool:
@@ -258,8 +237,6 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
 
     def get_first_sublevel_of_given_page(self, page_number) -> T | L | None:
         for sublevel in self.sublevels:
-            if isinstance(sublevel, PageBreak):
-                continue
             if sublevel.page_layout.page_number == page_number:
                 return sublevel
         self._logger.warning(
@@ -343,7 +320,7 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
     A list of sentences. Lowest level in the document hierarchy.
     Sentence is a leaf and not a DocumentHierarchicalLevel.
     A paragraph holds no level (T is None) but leaves (see ParagraphLeaf, defined
-    once PageBreak is: hence the forward reference).
+    once Table is: hence the forward reference).
     """
 
     def __init__(self, layout: PageLayout) -> None:
@@ -361,7 +338,6 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
         self.is_one_printed_line = False
 
     remove_sentence = DocumentHierarchicalLevel.remove_sublevel
-    # (The page breaks among the sentences are left aside.)
     get_sentences = DocumentHierarchicalLevel.get_sublevels
 
     def get_document_reference_long(self) -> str:
@@ -463,52 +439,10 @@ class Table(Numbered, Parent):
         return f"Table {self.name!r} (page {page_reader})"
 
 
-class PageBreak(Parent):
-    """Where the document goes on to another page of the original document.
-
-    A page break is a leaf of the hierarchy, like a Table, but it is
-    no element of the document: it is not numbered and it holds no text. It is
-    put in the document by the PageBreakInserter, once the document is built:
-    - before a level, a paragraph or a table that is not on the page
-      of what precedes it;
-    - in the paragraph, before a sentence that is not on the page of the
-      previous one (a sentence that a page break cuts belongs to the page where
-      it starts).
-    Hence the pages of the page breaks, in reading order, are those of the pages
-    of the document, with no page twice and none going backwards.
-
-    It is written in the markdown as a page marker (see PageMarker), when the
-    page markers are asked for (see Document.to_markdown). A page
-    that the converter left out of the text has no element to stand before: its
-    page break is a note telling what the converter did, in place of the marker.
-    """
-
-    def __init__(self, layout: PageLayout, note: str | None = None) -> None:
-        Parent.__init__(self)
-        self.page_layout = layout
-        # For the page that the converter left out of the text (see the rule
-        # IllustrationRepeatingBodyIsDropped): what it did, in place of the
-        # marker of the page (see PageBreakInserter)
-        self.note = note
-
-    @property
-    def comment(self) -> str:
-        """The page marker, as an html comment (the converter note when the page
-        was left out of the text)."""
-        marker = PageMarker.from_layout(self.page_layout)
-        if self.note is not None:
-            return marker.to_note_comment(self.note)
-        return marker.to_comment()
-
-    def get_sentences(self) -> None:
-        """A page break has no sentences (this is for the callers walking paragraphs)."""
-        return None
-
-
 # The leaves that a paragraph holds directly, and those that a chapter (of any
 # depth) and the document hold directly.
-ParagraphLeaf = Sentence | PageBreak
-ChapterLeaf = Table | PageBreak
+ParagraphLeaf = Sentence
+ChapterLeaf = Table
 
 
 class ChapterLevel(DocumentHierarchicalLevel[T, ChapterLeaf]):
@@ -608,6 +542,10 @@ class DocumentHierarchicalRoot:
         # document read from a markdown, see MarkdownToDocument): the page
         # markers are then not written unless explicitly asked for.
         self.knows_pages = True
+        # Where the comments of the pages stand among the elements (set by the
+        # builder of the document, see PagePlacer): the document holds elements
+        # only. Empty for a document read from a markdown.
+        self.page_plan = PagePlan()
 
     def get_title(self) -> str:
         return self.title

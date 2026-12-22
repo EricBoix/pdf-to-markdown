@@ -4,7 +4,6 @@ from pdf_to_markdown import (
     Document,
     MesoChapter,
     Numbering,
-    PageBreak,
     PageLayout,
     Paragraph,
     Sentence,
@@ -12,7 +11,6 @@ from pdf_to_markdown import (
 )
 
 PAGE_ONE = PageLayout(1, 0)
-PAGE_TWO = PageLayout(2, 1)
 
 
 def _paragraph(*texts):
@@ -50,9 +48,3 @@ class TestNumbering:
             2,
             3,
         ]
-
-    def test_a_page_break_takes_no_number_and_shifts_none(self):
-        paragraph = _paragraph("One.", "Two.")
-        paragraph.sublevels.insert(1, PageBreak(PAGE_TWO))
-        Numbering.apply(paragraph)
-        assert [sentence.number for sentence in paragraph.get_sentences()] == [1, 2]

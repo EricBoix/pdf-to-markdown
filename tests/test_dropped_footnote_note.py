@@ -54,7 +54,7 @@ def _document(*sentence_texts_by_paragraph):
 def _markdown(document, page_markers):
     md_file = MdUtils(file_name="unused")
     MarkdownWriter(md_file, page_markers).write_sublevels(
-        document.get_chapters_with_page_breaks(), 2
+        document.get_chapters(), 2, document
     )
     return md_file.file_data_text.strip("\n")
 

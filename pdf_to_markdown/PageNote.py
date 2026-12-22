@@ -4,7 +4,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class PageNote:
     """What the converter dropped from a page, as the note that stands on that
-    page in the markdown, right after its page marker (see PageBreakInserter): the
+    page in the markdown, right after its page marker (see PagePlacer): the
     running header that the rule RunningHeaderIsRemovedByPattern removed, the
     rotated text that the extraction does not read.
 

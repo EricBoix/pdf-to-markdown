@@ -8,9 +8,8 @@ class Numbering:
     It is one pass, run once the document is final: the passes of the
     construction add, merge, move and drop elements, and nothing reads a number
     before the end (the references for human consumption of Traces, and the
-    tests, are the only readers). A page break is no element: it takes no number
-    and does not shift the ones of the elements (see
-    DocumentHierarchicalLevel.renumber_sublevels).
+    tests, are the only readers). The comments of the pages are no element of the
+    document (see PagePlan): they take no number.
     """
 
     @classmethod

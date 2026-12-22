@@ -10,7 +10,6 @@ from .Model import (
     BoxParagraph,
     CaptionParagraph,
     Table,
-    PageBreak,
     TopLevelChapter,
     MesoChapter,
     DocumentHierarchicalRoot,
@@ -112,7 +111,8 @@ from .PageRecord import PageRecord, PageRecordKind
 from .DroppedFootnoteMark import DroppedFootnoteMark
 from .DroppedFootnoteMarkPlacer import DroppedFootnoteMarkPlacer
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
-from .PageBreakInserter import PageBreakInserter
+from .PagePlacer import PagePlacer
+from .PagePlan import PageComment, PagePlan
 from .SectionDropper import SectionDropper
 from .Numbering import Numbering
 from .PageLayout import PageLayout

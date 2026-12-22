@@ -4,23 +4,24 @@ from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
 from .Model import (
     DocumentHierarchicalLevel,
-    PageBreak,
     Paragraph,
     Table,
 )
 from .PageLayout import PageLayout
+from .PagePlan import PageComment, PagePlan
 from .PageRecord import PageRecord, PageRecordKind
 from .typo_rules import ReadingOrderIsLineOrder
 
 
-class PageBreakInserter:
-    """Puts the page breaks (see PageBreak) in a document that is built.
+class PagePlacer:
+    """Places the comments of the pages (see PageComment) among the elements of a
+    document that is built, as a PagePlan: the document is left untouched.
 
-    It is the last pass of the construction of a document: once the paragraphs
-    spreading over two pages are reconstituted, the pages of the document are
-    read in reading order. A page break is put before each element that is not on
-    the page of what precedes it, and before each sentence of a paragraph that is
-    not on the page of the previous sentence. What an element is on is the page
+    It is the last pass that reads the structure of a document: once the
+    paragraphs spreading over two pages are reconstituted, the pages of the
+    document are read in reading order. A page comment is put before each element
+    that is not on the page of what precedes it, and before each sentence of a
+    paragraph that is not on the page of the previous sentence. What an element is on is the page
     of its layout (the one of its first sentence for a paragraph, a paragraph
     without sentences and a table without rows are not written, hence not
     counted); an element without layout leaves the page as it is.
@@ -44,8 +45,9 @@ class PageBreakInserter:
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         self._strict = strict
         self._current_page_number: int | None = None
-        # The page breaks in reading order, with what they stand before
-        self._page_breaks: list[tuple[PageBreak, str]] = []
+        # The page comments that make a page in reading order, with what they
+        # stand before
+        self._page_breaks: list[tuple[PageComment, str]] = []
         # The pages left out of the text whose note is not written yet
         self._pending_notes: list[tuple[PageLayout, str]] = []
         # The notes of what was dropped from the pages, not written yet
@@ -53,16 +55,16 @@ class PageBreakInserter:
         # What is wrong with the order of the pages, as messages
         self.violations: list[str] = []
 
-    def insert_page_breaks(
+    def place(
         self,
         document: DocumentHierarchicalLevel,
         page_records: Sequence[PageRecord] = (),
-    ) -> None:
-        """Put the page breaks in the document (those that it already has are
-        replaced), then check the order of the pages.
+    ) -> PagePlan:
+        """The plan of the page comments of the document, after the check of the
+        order of the pages.
 
         :param page_records: what the converter has to say about pages that have
-            no sentence to say it with, each as a note that is a page break (see
+            no sentence to say it with, each as a note that is a page comment (see
             PageRecordKind for where each kind stands): the pages that it left out
             of the text, what it dropped from the pages that stay, and the
             elements that it dropped from the document.
@@ -82,6 +84,7 @@ class PageBreakInserter:
             for record in page_records
             if record.kind is PageRecordKind.DROPPED_ELEMENT
         ]
+        self._plan = PagePlan()
         self._current_page_number = None
         self._page_breaks = []
         self.violations = []
@@ -132,14 +135,15 @@ class PageBreakInserter:
                 f"document: it is not written."
             )
         self._check_the_order_of_the_pages()
+        return self._plan
 
     def _page_breaks_for(
         self,
         layout: PageLayout | None,
         before: str,
         dropped_notes: Sequence[PageRecord] = (),
-    ) -> list[PageBreak]:
-        """The page breaks to put before a text of the given layout: the notes of
+    ) -> list[PageComment]:
+        """The page comments to put before a text of the given layout: the notes of
         the pages left out and of the elements dropped that are before the page of
         the text, then the page break of the text itself, none when that text is on
         the page of the text before it (or when its page is not known), then the
@@ -147,7 +151,7 @@ class PageBreakInserter:
         one before the next."""
         if layout is None:
             return [
-                PageBreak(note.page_layout, note=note.note) for note in dropped_notes
+                PageComment(note.page_layout, note=note.note) for note in dropped_notes
             ]
         earlier_notes = [
             note
@@ -156,7 +160,7 @@ class PageBreakInserter:
         ]
         later_notes = [note for note in dropped_notes if note not in earlier_notes]
         page_breaks = [
-            PageBreak(note.page_layout, note=note.note) for note in earlier_notes
+            PageComment(note.page_layout, note=note.note) for note in earlier_notes
         ]
         while (
             self._pending_notes
@@ -164,7 +168,7 @@ class PageBreakInserter:
         ):
             note_layout, note = self._pending_notes.pop(0)
             self._current_page_number = note_layout.page_number
-            note_break = PageBreak(note_layout, note=note)
+            note_break = PageComment(note_layout, note=note)
             self._page_breaks.append((note_break, "the page left out: " + note))
             page_breaks.append(note_break)
         # The pages that no element starts on: their notes stand before the
@@ -174,11 +178,11 @@ class PageBreakInserter:
             self._page_notes and self._page_notes[0][0].page_number < layout.page_number
         ):
             note_layout, note = self._page_notes.pop(0)
-            page_breaks.append(PageBreak(note_layout, note=note))
+            page_breaks.append(PageComment(note_layout, note=note))
         page_breaks.sort(key=lambda page_break: page_break.page_layout.page_number)
         if layout.page_number != self._current_page_number:
             self._current_page_number = layout.page_number
-            page_break = PageBreak(layout)
+            page_break = PageComment(layout)
             self._page_breaks.append((page_break, before))
             page_breaks.append(page_break)
         # What was dropped from this page stands right after its marker
@@ -187,9 +191,9 @@ class PageBreakInserter:
             and self._page_notes[0][0].page_number == layout.page_number
         ):
             note_layout, note = self._page_notes.pop(0)
-            page_breaks.append(PageBreak(note_layout, note=note))
+            page_breaks.append(PageComment(note_layout, note=note))
         page_breaks += [
-            PageBreak(note.page_layout, note=note.note) for note in later_notes
+            PageComment(note.page_layout, note=note.note) for note in later_notes
         ]
         return page_breaks
 
@@ -212,46 +216,40 @@ class PageBreakInserter:
         )
 
     def _insert_in_level(self, level: DocumentHierarchicalLevel) -> None:
-        # (The page breaks that the level already holds are not elements: they
-        # are left aside, and put again where they belong.)
         sublevels = level.get_sublevels()
         if not sublevels:
             return
-        with_page_breaks = []
-        for sublevel in sublevels:
-            for page_break in self._page_breaks_for(
+        for index, sublevel in enumerate(sublevels):
+            for page_comment in self._page_breaks_for(
                 self._layout_of(sublevel),
                 "before " + self._description_of(sublevel),
                 self._notes_before.pop(id(sublevel), []),
             ):
-                page_break.set_owning_hierarchical_level(level)
-                with_page_breaks.append(page_break)
-            with_page_breaks.append(sublevel)
+                self._plan.add(level, index, page_comment)
             if isinstance(sublevel, Paragraph):
                 self._insert_in_paragraph(sublevel)
             elif isinstance(sublevel, DocumentHierarchicalLevel):
                 self._insert_in_level(sublevel)
+            # The notes of what stood after the element stand before the next
+            # one (or after the last one)
             for dropped_note in self._notes_after.pop(id(sublevel), []):
-                note_break = PageBreak(dropped_note.page_layout, note=dropped_note.note)
-                note_break.set_owning_hierarchical_level(level)
-                with_page_breaks.append(note_break)
-        level.sublevels = with_page_breaks
+                self._plan.add(
+                    level,
+                    index + 1,
+                    PageComment(dropped_note.page_layout, note=dropped_note.note),
+                )
 
     def _insert_in_paragraph(self, paragraph: Paragraph) -> None:
         """The page of the first sentence was dealt with by the owner."""
         sentences = paragraph.get_sentences()
         if not sentences:
             return
-        with_page_breaks = [sentences[0]]
-        for sentence in sentences[1:]:
-            for page_break in self._page_breaks_for(
+        for index, sentence in enumerate(sentences[1:], start=1):
+            for page_comment in self._page_breaks_for(
                 sentence.page_layout,
                 f"inside a paragraph, before the sentence {sentence.text[:40]!r}",
             ):
-                page_break.set_owning_hierarchical_level(paragraph)
-                with_page_breaks.append(page_break)
-            with_page_breaks.append(sentence)
-        paragraph.sublevels = with_page_breaks
+                self._plan.add(paragraph, index, page_comment)
 
     def _check_the_order_of_the_pages(self) -> None:
         # Rule ReadingOrderIsLineOrder, see docs/rules_configurable.md

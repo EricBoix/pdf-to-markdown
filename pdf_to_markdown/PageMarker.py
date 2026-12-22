@@ -25,8 +25,8 @@ class PageMarker:
     paragraph the marker is written on a line of its own, the paragraph text
     resuming on the next line (a single newline before and after: no blank line,
     hence no new paragraph in the source markdown: the chapter / paragraph /
-    sentence numbering is unchanged). The markers come from the page breaks of
-    the document (see PageBreak).
+    sentence numbering is unchanged). The markers come from the page plan of
+    the document (see PagePlan).
     """
 
     reader_page_number: int | str

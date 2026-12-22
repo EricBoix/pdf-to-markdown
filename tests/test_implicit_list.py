@@ -24,7 +24,7 @@ from pdf_to_markdown import (
     ImplicitListRole,
     ListAnnotationPass,
     MarkdownWriter,
-    PageBreakInserter,
+    PagePlacer,
     PageGeometryRegistry,
     PageLayout,
     Paragraph,
@@ -638,12 +638,14 @@ def markdown(paragraphs, declarations=(), page_markers=True, maximum_line_length
     document.add_chapter(chapter)
     # (As the DocumentBuilder does: one paragraph per item, then the page breaks)
     ImplicitListItemArranger(ImplicitListAnnotator(declarations)).arrange(chapter)
-    PageBreakInserter().insert_page_breaks(document)
+    document.page_plan = PagePlacer().place(document)
     ListAnnotationPass(
         ConversionSettings(implicit_list_declarations=list(declarations))
     ).annotate(document)
     md_file = MdUtils(file_name="unused")
-    MarkdownWriter(md_file, page_markers, maximum_line_length).write_level(chapter, 2)
+    MarkdownWriter(
+        md_file, page_markers, maximum_line_length, document.page_plan
+    ).write_level(chapter, 2)
     return md_file.file_data_text
 
 
@@ -929,14 +931,16 @@ class TestItemArranger:
         self.split(chapter, item_start_texts)
         document = Document("Test")
         document.add_chapter(chapter)
-        PageBreakInserter().insert_page_breaks(document)
+        document.page_plan = PagePlacer().place(document)
         ListAnnotationPass(
             ConversionSettings(
                 implicit_list_declarations=[self.declaration(item_start_texts)]
             )
         ).annotate(document)
         md_file = MdUtils(file_name="unused")
-        MarkdownWriter(md_file, False).write_level(chapter, 2)
+        MarkdownWriter(md_file, False, page_plan=document.page_plan).write_level(
+            chapter, 2
+        )
         assert (
             "Intro.\n\n- Ann Smith is a teacher. She writes.\n"
             "- Bob Jones is a doctor. He runs.\n- Cy Brown is a cook.\n\nOutro."

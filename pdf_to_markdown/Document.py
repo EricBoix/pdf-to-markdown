@@ -27,9 +27,6 @@ class Document(
 
     add_chapter = DocumentHierarchicalLevel.add_sublevel
     get_chapters = DocumentHierarchicalLevel.get_sublevels
-    get_chapters_with_page_breaks = (
-        DocumentHierarchicalLevel.get_sublevels_with_page_breaks
-    )
 
     def to_markdown(
         self,
@@ -40,7 +37,7 @@ class Document(
         Generate a markdown file representing the document.
 
         :param page_markers: write the page markers (see PageMarker) of the page
-            breaks of the document (see PageBreak), where the page changes. None
+            plan of the document (see PagePlacer), where the page changes. None
             leaves the choice to the debug comments (see DebugComments), and to
             whether the document knows its pages. Meant for the documents
             extracted from a pdf: the pages of the other ones are not known (and
@@ -52,8 +49,8 @@ class Document(
         if page_markers is None:
             page_markers = DebugComments.enabled() and self.knows_pages
         MarkdownWriter(
-            md_file, page_markers, self.settings.maximum_line_length
-        ).write_sublevels(self.get_chapters_with_page_breaks() or [], 2)
+            md_file, page_markers, self.settings.maximum_line_length, self.page_plan
+        ).write_sublevels(self.get_chapters() or [], 2, self)
         # Appending a "table a content" makes the Markdown to Pdf conversion
         # fail. This is because (well inquire on that) converting the table of
         # contents requires converting markdown links (things of the form

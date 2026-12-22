@@ -9,24 +9,25 @@ from .LineWrapper import LineWrapper
 from .Model import (
     BlockQuoteParagraph,
     ChapterLevel,
-    PageBreak,
     Paragraph,
     Table,
 )
 from .NumberedListAnnotator import NumberedListAnnotator, NumberedListRole
+from .PagePlan import PageComment, PagePlan
 from .TableRegistry import SpanningCellText
 from .typo_rules import VerseLineEndsAreKept
 
 
 class MarkdownWriter:
-    """Add the elements of a document (levels, paragraphs, tables and page breaks)
-    to a MdUtils object, in the markdown form.
+    """Add the elements of a document (levels, paragraphs and tables, with the
+    comments of its pages) to a MdUtils object, in the markdown form.
 
     The model holds the document, this class writes it: the lists must have been
     annotated first (see ListAnnotationPass).
 
-    When page_markers is set, the page breaks (see PageBreak) are written as
-    page markers (see PageMarker): they are skipped otherwise. The same switch
+    When page_markers is set, the comments of the page plan (see PagePlan) are
+    written, as page markers (see PageMarker) and notes: they are skipped
+    otherwise. The same switch
     writes, where the rule FootnoteMarkIsDropped dropped a footnote mark, the
     comment that tells it (see DroppedFootnoteMark.comment_of).
     """
@@ -48,9 +49,12 @@ class MarkdownWriter:
         md_file: MdUtils,
         page_markers: bool = False,
         maximum_line_length: int | None = None,
+        page_plan: PagePlan | None = None,
     ) -> None:
         self._md_file = md_file
         self._page_markers = page_markers
+        # Where the comments of the pages stand (see PagePlacer)
+        self._page_plan = page_plan or PagePlan()
         # See LineWrapper (None: the lines of the paragraphs are never broken)
         self._maximum_line_length = maximum_line_length
 
@@ -64,20 +68,35 @@ class MarkdownWriter:
             header += DebugComments.only_if_enabled(cls.MARKDOWNLINT_DISABLE_MD026)
         return header
 
-    def write_sublevels(self, sublevels: list, level) -> None:
-        """Add the sublevels (levels, leaves and page breaks) to the MdUtils
-        object, in order. A page break is written in the way the element that
-        follows it needs (see PageBreak)."""
-        # Whether the comment written last is the one of a page break: the
-        # comments in a row stand on consecutive lines, as within a paragraph
+    def _page_comments_before(self, container, index: int) -> list[PageComment]:
+        """The comments of the page plan that stand before the element of the
+        container at the index (after its last element for the index of its
+        number of elements): none when the page markers are not asked for."""
+        if not self._page_markers:
+            return []
+        return self._page_plan.before(container, index)
+
+    def write_sublevels(self, sublevels: list, level, container=None) -> None:
+        """Add the sublevels (levels and leaves) to the MdUtils object, in order,
+        with the comments of the page plan that stand between them, those of the
+        container that holds the sublevels (None: no comment). A page comment is
+        written in the way the element that follows it needs (see
+        write_page_comment)."""
+        # Whether the comment written last is the one of a page: the comments in
+        # a row stand on consecutive lines, as within a paragraph
         previous_is_a_comment = False
-        for index, sublevel in enumerate(sublevels):
-            if sublevel is None:
-                continue
-            if isinstance(sublevel, PageBreak):
-                following = sublevels[index + 1] if index + 1 < len(sublevels) else None
-                self.write_page_break(sublevel, following, previous_is_a_comment)
+        for index in range(len(sublevels) + 1):
+            sublevel = sublevels[index] if index < len(sublevels) else None
+            page_comments = self._page_comments_before(container, index)
+            for position, page_comment in enumerate(page_comments):
+                following = (
+                    page_comments[position + 1]
+                    if position + 1 < len(page_comments)
+                    else sublevel
+                )
+                self.write_page_comment(page_comment, following, previous_is_a_comment)
                 previous_is_a_comment = self._page_markers
+            if sublevel is None:
                 continue
             previous_is_a_comment = False
             if isinstance(sublevel, ChapterLevel):
@@ -103,8 +122,6 @@ class MarkdownWriter:
         # ourselves, without its trailing newline.
         header = self.get_header_line(level_to_write.name, level)
         self._write_after_blank_line(header)
-        # (The page breaks are no sublevel of the document: get_sublevels leaves
-        # them aside.)
         if level_to_write.get_sublevels() and not isinstance(
             level_to_write.get_sublevels()[0], (Paragraph, Table)
         ):
@@ -113,7 +130,7 @@ class MarkdownWriter:
             self._md_file.write("\n")
         if level_to_write.sublevels:
             self.write_sublevels(
-                level_to_write.get_sublevels_with_page_breaks(), level + 1
+                level_to_write.get_sublevels(), level + 1, level_to_write
             )
         self._end_with_a_newline()
 
@@ -121,8 +138,9 @@ class MarkdownWriter:
         """Add the paragraph's content. The sentences are written, not the
         sublevels.
 
-        The page break that precedes the paragraph is written by the owning
-        level (see PageBreak), those within the paragraph by paragraph_lines.
+        The page comment that precedes the paragraph is written by the owning
+        level (see write_sublevels), those within the paragraph by
+        paragraph_lines.
         """
         sentences = paragraph.get_sentences()
         if not sentences:
@@ -155,7 +173,7 @@ class MarkdownWriter:
         at the end of sentences when possible (see LineWrapper). Lines are
         only separated by a single newline: no new paragraph is introduced.
 
-        A page break between two sentences (see PageBreak) is, when the page
+        A page comment between two sentences (see PagePlan) is, when the page
         markers are asked for, a line of its own, between the two sentences.
         """
         placement = paragraph.numbered_list_placement
@@ -194,13 +212,11 @@ class MarkdownWriter:
         # its own: segments[index + 1] follows the marker comments[index].
         segments: list[list[str]] = [[]]
         comments: list[str] = []
-        for sublevel in paragraph.get_sublevels_with_page_breaks():
-            if isinstance(sublevel, PageBreak):
-                if self._page_markers:
-                    comments.append(sublevel.comment)
-                    segments.append([])
-                continue
-            segments[-1].append(self._text_of(sublevel))
+        for index, sentence in enumerate(paragraph.get_sentences()):
+            for page_comment in self._page_comments_before(paragraph, index):
+                comments.append(page_comment.comment)
+                segments.append([])
+            segments[-1].append(self._text_of(sentence))
         if any(sentence.line_end_after_words for sentence in paragraph.get_sentences()):
             return self._verse_lines(
                 paragraph, line_prefix, inside_prefix, placement, failed
@@ -262,20 +278,18 @@ class MarkdownWriter:
         """
         stretches: list[list[list[str]]] = [[[]]]
         comments: list[str] = []
-        for sublevel in paragraph.get_sublevels_with_page_breaks():
-            if isinstance(sublevel, PageBreak):
-                if self._page_markers:
-                    comments.append(sublevel.comment)
-                    stretches.append([[]])
-                continue
+        for index, sentence in enumerate(paragraph.get_sentences()):
+            for page_comment in self._page_comments_before(paragraph, index):
+                comments.append(page_comment.comment)
+                stretches.append([[]])
             words = (
-                sublevel.words_with_notes()
+                sentence.words_with_notes()
                 if self._page_markers
-                else sublevel.text.split(" ")
+                else sentence.text.split(" ")
             )
             for word_index, word in enumerate(words):
                 stretches[-1][-1].append(word)
-                if word_index in sublevel.line_end_after_words:
+                if word_index in sentence.line_end_after_words:
                     stretches[-1].append([])
         written_stretches: list[list[str]] = [
             [" ".join(words) for words in stretch if words] for stretch in stretches
@@ -313,8 +327,8 @@ class MarkdownWriter:
     def write_table(self, table: Table) -> None:
         """Add the table.
 
-        The page break that precedes the table goes before it (never between its
-        rows), indented like the table, see PageBreak.
+        The page comment that precedes the table goes before it (never between its
+        rows), indented like the table, see write_page_comment.
         """
         if not table.rows:
             self._logger.warning(f"Useless table {table.name!r} with no rows.")
@@ -359,9 +373,9 @@ class MarkdownWriter:
         ]
         return "|" + "|".join(formatted_cells) + "|"
 
-    def write_page_break(
+    def write_page_comment(
         self,
-        page_break: PageBreak,
+        page_comment: PageComment,
         following=None,
         after_a_comment: bool = False,
     ) -> None:
@@ -373,7 +387,7 @@ class MarkdownWriter:
         on consecutive lines, as they do within a paragraph: an empty line
         between them would be of no use (*after_a_comment*).
 
-        A page break within a paragraph is written by the paragraph itself (a
+        A page comment within a paragraph is written by the paragraph itself (a
         line of its own, see paragraph_lines). This one stands before the
         element that follows it:
         - a paragraph: the marker is a paragraph of its own, indented so that it
@@ -402,11 +416,11 @@ class MarkdownWriter:
         else:
             indentation = ""
         if tight or after_a_comment:
-            self._md_file.write("\n" + indentation + page_break.comment)
+            self._md_file.write("\n" + indentation + page_comment.comment)
         elif isinstance(following, (Paragraph, Table)):
-            self._md_file.new_paragraph(indentation + page_break.comment)
+            self._md_file.new_paragraph(indentation + page_comment.comment)
         else:
-            self._write_after_blank_line(page_break.comment)
+            self._write_after_blank_line(page_comment.comment)
 
     def _end_with_a_newline(self) -> None:
         """A level ends with a newline, but the text never ends with more than a

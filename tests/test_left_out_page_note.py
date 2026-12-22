@@ -8,8 +8,8 @@ from mdutils.mdutils import MdUtils
 from pdf_to_markdown import (
     Document,
     DocumentBuilder,
-    PageBreak,
-    PageBreakInserter,
+    PageComment,
+    PagePlacer,
     PageInfo,
     PageLayout,
     PageMarker,
@@ -45,13 +45,13 @@ def _lines(leaves, left_out_pages, page_markers=True, diagnostics=None):
     chapter.renumber_sublevels()
     document = Document("Test")
     document.add_chapter(chapter)
-    PageBreakInserter(diagnostics=diagnostics).insert_page_breaks(
+    document.page_plan = PagePlacer(diagnostics=diagnostics).place(
         document,
         [PageRecord.left_out_page(layout, note) for layout, note in left_out_pages],
     )
     md_file = MdUtils(file_name="unused")
-    MarkdownWriter(md_file, page_markers).write_sublevels(
-        document.get_chapters_with_page_breaks(), 2
+    MarkdownWriter(md_file, page_markers, page_plan=document.page_plan).write_sublevels(
+        document.get_chapters(), 2, document
     )
     return md_file.file_data_text.strip("\n").split("\n")
 
@@ -62,13 +62,13 @@ class TestNoteComment:
             "<!-- Converter note: redundant quote removed, page reader=12 " "pdf=13 -->"
         )
 
-    def test_a_page_break_with_a_note_is_written_as_the_note(self):
-        assert PageBreak(PAGE_V, note=NOTE).comment == (
+    def test_a_page_comment_with_a_note_is_written_as_the_note(self):
+        assert PageComment(PAGE_V, note=NOTE).comment == (
             "<!-- Converter note: redundant quote removed, page reader=v " "pdf=5 -->"
         )
 
-    def test_a_page_break_without_note_is_a_page_marker(self):
-        assert PageBreak(PAGE_V).comment == "<!-- page reader=v pdf=5 -->"
+    def test_a_page_comment_without_note_is_a_page_marker(self):
+        assert PageComment(PAGE_V).comment == "<!-- page reader=v pdf=5 -->"
 
 
 class TestInserter:
@@ -111,8 +111,8 @@ class TestInserter:
         chapter.renumber_sublevels()
         document = Document("Test")
         document.add_chapter(chapter)
-        inserter = PageBreakInserter()
-        inserter.insert_page_breaks(
+        inserter = PagePlacer()
+        inserter.place(
             document,
             [
                 PageRecord.left_out_page(PageLayout(7, 6), NOTE),
@@ -120,8 +120,8 @@ class TestInserter:
             ],
         )
         pages = [
-            page_break.page_layout.page_number
-            for page_break, _ in inserter._page_breaks
+            page_comment.page_layout.page_number
+            for page_comment, _ in inserter._page_breaks
         ]
         assert pages == [3, 4, 6, 8]
         assert inserter.violations == []
@@ -177,13 +177,13 @@ class TestPageNotes:
         chapter.renumber_sublevels()
         document = Document("Test")
         document.add_chapter(chapter)
-        PageBreakInserter(diagnostics=diagnostics).insert_page_breaks(
+        document.page_plan = PagePlacer(diagnostics=diagnostics).place(
             document,
             [PageRecord.page_note(layout, note) for layout, note in page_notes],
         )
         md_file = MdUtils(file_name="unused")
-        MarkdownWriter(md_file, True).write_sublevels(
-            document.get_chapters_with_page_breaks(), 2
+        MarkdownWriter(md_file, True, page_plan=document.page_plan).write_sublevels(
+            document.get_chapters(), 2, document
         )
         return md_file.file_data_text.strip("\n").split("\n")
 
@@ -220,14 +220,14 @@ class TestPageNotes:
         assert note < lines.index("<!-- page reader=6 pdf=6 -->")
 
     def test_the_notes_are_no_page_marker_for_the_order_of_the_pages(self):
-        inserter = PageBreakInserter()
+        inserter = PagePlacer()
         chapter = TopLevelChapter("Chapter")
         chapter.page_layout = PAGE_IV
         chapter.add_sublevel(_paragraph(("First.", PAGE_IV)))
         chapter.renumber_sublevels()
         document = Document("Test")
         document.add_chapter(chapter)
-        inserter.insert_page_breaks(
+        inserter.place(
             document,
             [
                 PageRecord.page_note(PAGE_IV, self.HEADER),

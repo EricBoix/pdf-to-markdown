@@ -5,7 +5,7 @@ from pdf_to_markdown import (
     ConverterNote,
     DroppedFootnoteMark,
     NumberedListAnnotator,
-    PageBreak,
+    PageComment,
     PageLayout,
     PageMarker,
 )
@@ -36,8 +36,8 @@ class TestTheNotesOfTheConverter:
             "page dropped", marker.place
         )
 
-    def test_a_page_break_with_a_note_is_that_note(self):
-        assert PageBreak(PageLayout("iv", 3), note="page dropped").comment == (
+    def test_a_page_comment_with_a_note_is_that_note(self):
+        assert PageComment(PageLayout("iv", 3), note="page dropped").comment == (
             "<!-- Converter note: page dropped, page reader=iv pdf=4 -->"
         )
 

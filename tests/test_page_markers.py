@@ -1,4 +1,4 @@
-"""PageMarker and PageBreak: where the sentences come from, written in the markdown."""
+"""PageMarker and the page plan: where the sentences come from, written in the markdown."""
 
 import re
 
@@ -11,8 +11,8 @@ from pdf_to_markdown import (
     Document,
     ListAnnotationPass,
     MarkdownWriter,
-    PageBreak,
-    PageBreakInserter,
+    PageComment,
+    PagePlacer,
     PageLayout,
     PageMarker,
     Paragraph,
@@ -60,7 +60,7 @@ def _document(chapter, maximum_line_length=None):
     document = Document("Test")
     document.add_chapter(chapter)
     document.settings.maximum_line_length = maximum_line_length
-    PageBreakInserter().insert_page_breaks(document)
+    document.page_plan = PagePlacer().place(document)
     return document
 
 
@@ -70,14 +70,24 @@ def _lines(chapter, page_markers=True, maximum_line_length=None):
     ListAnnotationPass(ConversionSettings()).annotate(document)
     md_file = MdUtils(file_name="unused")
     MarkdownWriter(
-        md_file, page_markers, document.settings.maximum_line_length
-    ).write_sublevels(document.get_chapters_with_page_breaks(), 2)
+        md_file,
+        page_markers,
+        document.settings.maximum_line_length,
+        document.page_plan,
+    ).write_sublevels(document.get_chapters(), 2, document)
     return md_file.file_data_text.strip("\n").split("\n")
 
 
-def _kinds(level):
-    """The kinds of the sublevels of a level, the page breaks included."""
-    return [type(sublevel).__name__ for sublevel in level.sublevels]
+def _kinds(plan, container):
+    """The kinds of the elements of a container, the page comments of the plan
+    between them included."""
+    kinds = []
+    elements = container.get_sublevels() or []
+    for index in range(len(elements) + 1):
+        kinds += ["PageComment"] * len(plan.before(container, index))
+        if index < len(elements):
+            kinds.append(type(elements[index]).__name__)
+    return kinds
 
 
 class TestPageMarkerSyntax:
@@ -109,22 +119,19 @@ class TestPageMarkerSyntax:
         assert PageMarker.parse("<!-- omit from pdf-to-markdown: practical -->") is None
 
 
-class TestPageBreak:
+class TestPageComment:
     def test_comment_is_the_marker_of_the_page(self):
-        assert PageBreak(PAGE_IV).comment == "<!-- page reader=iv pdf=4 -->"
+        assert PageComment(PAGE_IV).comment == "<!-- page reader=iv pdf=4 -->"
 
-    def test_a_page_break_has_no_sentences(self):
-        assert PageBreak(PAGE_IV).get_sentences() is None
-
-    def test_a_page_break_holds_the_layout_it_is_given(self):
+    def test_a_page_comment_holds_the_layout_it_is_given(self):
         layout = PageLayout("iv", 3)
-        page_break = PageBreak(layout)
-        assert page_break.page_layout.page_number == layout.page_number
-        assert page_break.page_layout.reader_page_number == layout.reader_page_number
-        assert page_break.page_layout == layout
+        page_comment = PageComment(layout)
+        assert page_comment.page_layout.page_number == layout.page_number
+        assert page_comment.page_layout.reader_page_number == layout.reader_page_number
+        assert page_comment.page_layout == layout
 
 
-class TestPageBreakInserter:
+class TestPagePlacer:
     def test_first_text_gets_a_page_break_then_only_changes_of_page(self):
         chapter = _chapter(
             _paragraph(("First.", PAGE_IV)),
@@ -132,21 +139,35 @@ class TestPageBreakInserter:
             _paragraph(("Third.", PAGE_V)),
         )
         document = _document(chapter)
-        assert _kinds(document) == ["PageBreak", "TopLevelChapter"]
-        assert _kinds(chapter) == ["Paragraph", "PageBreak", "Paragraph", "Paragraph"]
+        plan = document.page_plan
+        assert _kinds(plan, document) == ["PageComment", "TopLevelChapter"]
+        assert _kinds(plan, chapter) == [
+            "Paragraph",
+            "PageComment",
+            "Paragraph",
+            "Paragraph",
+        ]
         assert [
-            page_break.page_layout.page_number
-            for page_break in (document.sublevels[0], chapter.sublevels[1])
+            page_comment.page_layout.page_number
+            for page_comment in (
+                plan.before(document, 0)[0],
+                plan.before(chapter, 1)[0],
+            )
         ] == [3, 4]
 
     def test_page_break_within_a_paragraph_stands_before_the_sentence(self):
         paragraph = _paragraph(
             ("First.", PAGE_IV), ("Second.", PAGE_IV), ("Third.", PAGE_V)
         )
-        _document(_chapter(paragraph))
-        assert _kinds(paragraph) == ["Sentence", "Sentence", "PageBreak", "Sentence"]
+        document = _document(_chapter(paragraph))
+        assert _kinds(document.page_plan, paragraph) == [
+            "Sentence",
+            "Sentence",
+            "PageComment",
+            "Sentence",
+        ]
 
-    def test_page_breaks_are_no_element_of_the_document(self):
+    def test_page_comments_are_no_element_of_the_document(self):
         paragraph = _paragraph(("First.", PAGE_IV), ("Second.", PAGE_V))
         chapter = _chapter(paragraph, _paragraph(("Third.", PAGE_V)))
         document = _document(chapter)
@@ -158,7 +179,7 @@ class TestPageBreakInserter:
         ]
         assert [sentence.number for sentence in paragraph.get_sentences()] == [1, 2]
 
-    def test_page_breaks_do_not_shift_the_numbers(self):
+    def test_page_comments_do_not_shift_the_numbers(self):
         chapter = _chapter(
             _paragraph(("First.", PAGE_IV)), _paragraph(("Second.", PAGE_V))
         )
@@ -166,24 +187,23 @@ class TestPageBreakInserter:
         chapter.renumber_sublevels()
         assert [leaf.number for leaf in chapter.get_sublevels()] == [1, 2]
 
-    def test_leaves_in_reading_order_yield_the_page_breaks_between_leaves(self):
+    def test_leaves_in_reading_order_are_the_paragraphs_and_tables_only(self):
         chapter = _chapter(
             _paragraph(("First.", PAGE_IV)), _paragraph(("Second.", PAGE_V))
         )
         _document(chapter)
         assert [type(leaf).__name__ for leaf in chapter.leaves_in_reading_order()] == [
             "Paragraph",
-            "PageBreak",
             "Paragraph",
         ]
 
-    def test_level_without_a_known_page_gets_no_page_break(self):
+    def test_level_without_a_known_page_gets_no_page_comment(self):
         chapter = _chapter(_paragraph(("First.", PAGE_IV)), layout=None)
         document = _document(chapter)
-        # The first page is the one of the first paragraph: the page break stands
-        # inside the chapter, after its header.
-        assert _kinds(document) == ["TopLevelChapter"]
-        assert _kinds(chapter) == ["PageBreak", "Paragraph"]
+        # The first page is the one of the first paragraph: the page comment
+        # stands inside the chapter, after its header.
+        assert _kinds(document.page_plan, document) == ["TopLevelChapter"]
+        assert _kinds(document.page_plan, chapter) == ["PageComment", "Paragraph"]
 
     def test_paragraph_without_sentences_and_table_without_rows_leave_the_page_alone(
         self,
@@ -196,12 +216,12 @@ class TestPageBreakInserter:
             empty_table,
             _paragraph(("Second.", PAGE_V)),
         )
-        _document(chapter)
-        assert _kinds(chapter) == [
+        document = _document(chapter)
+        assert _kinds(document.page_plan, chapter) == [
             "Paragraph",
             "Paragraph",
             "Table",
-            "PageBreak",
+            "PageComment",
             "Paragraph",
         ]
 
@@ -211,13 +231,17 @@ class TestPageBreakInserter:
             _paragraph(("Third.", PAGE_SIX)),
         )
         document = _document(chapter)
-        before = (_kinds(document), _kinds(chapter), _kinds(chapter.sublevels[0]))
-        PageBreakInserter().insert_page_breaks(document)
-        assert (
-            _kinds(document),
-            _kinds(chapter),
-            _kinds(chapter.sublevels[0]),
-        ) == before
+        paragraph = chapter.sublevels[0]
+
+        def kinds(plan):
+            return (
+                _kinds(plan, document),
+                _kinds(plan, chapter),
+                _kinds(plan, paragraph),
+            )
+
+        before = kinds(document.page_plan)
+        assert kinds(PagePlacer().place(document)) == before
 
 
 class TestOrderOfThePages:
@@ -234,19 +258,19 @@ class TestOrderOfThePages:
         )
 
     def test_pages_in_order_are_not_reported(self):
-        inserter = PageBreakInserter(ReadingOrderIsLineOrder(), strict=True)
+        inserter = PagePlacer(ReadingOrderIsLineOrder(), strict=True)
         document = Document("Test")
         document.add_chapter(
             _chapter(_paragraph(("First.", PAGE_IV)), _paragraph(("Second.", PAGE_V)))
         )
-        inserter.insert_page_breaks(document)
+        inserter.place(document)
         assert inserter.violations == []
 
     def test_a_page_that_comes_back_is_reported_with_its_context(self):
         document = Document("Test")
         document.add_chapter(self._oscillating_chapter())
-        inserter = PageBreakInserter(ReadingOrderIsLineOrder())
-        inserter.insert_page_breaks(document)
+        inserter = PagePlacer(ReadingOrderIsLineOrder())
+        inserter.place(document)
         assert len(inserter.violations) == 1
         assert "pdf page 4" in inserter.violations[0]
         assert "pdf page 5" in inserter.violations[0]
@@ -255,39 +279,37 @@ class TestOrderOfThePages:
     def test_the_order_is_not_checked_without_the_rule(self):
         document = Document("Test")
         document.add_chapter(self._oscillating_chapter())
-        inserter = PageBreakInserter()
-        inserter.insert_page_breaks(document)
+        inserter = PagePlacer()
+        inserter.place(document)
         assert inserter.violations == []
 
     def test_a_violation_names_the_rule(self):
         document = Document("Test")
         document.add_chapter(self._oscillating_chapter())
-        inserter = PageBreakInserter(ReadingOrderIsLineOrder())
-        inserter.insert_page_breaks(document)
+        inserter = PagePlacer(ReadingOrderIsLineOrder())
+        inserter.place(document)
         assert "ReadingOrderIsLineOrder" in inserter.violations[0]
 
     def test_a_violation_is_warned_about(self, caplog):
         document = Document("Test")
         document.add_chapter(self._oscillating_chapter())
         with caplog.at_level("WARNING", logger="pdf_to_markdown"):
-            PageBreakInserter(ReadingOrderIsLineOrder()).insert_page_breaks(document)
+            PagePlacer(ReadingOrderIsLineOrder()).place(document)
         assert "the pages are not in order" in caplog.text
 
     def test_a_violation_is_an_error_when_strict(self):
         document = Document("Test")
         document.add_chapter(self._oscillating_chapter())
         with pytest.raises(ConverterError, match="the pages are not in order"):
-            PageBreakInserter(
-                ReadingOrderIsLineOrder(), strict=True
-            ).insert_page_breaks(document)
+            PagePlacer(ReadingOrderIsLineOrder(), strict=True).place(document)
 
     def test_a_page_break_within_a_paragraph_is_checked_too(self):
         document = Document("Test")
         document.add_chapter(
             _chapter(_paragraph(("First.", PAGE_V), ("Second.", PAGE_IV)))
         )
-        inserter = PageBreakInserter(ReadingOrderIsLineOrder())
-        inserter.insert_page_breaks(document)
+        inserter = PagePlacer(ReadingOrderIsLineOrder())
+        inserter.place(document)
         assert len(inserter.violations) == 1
         assert "inside a paragraph" in inserter.violations[0]
 
@@ -333,7 +355,7 @@ class TestMarkersOfTheLevelsAndTheLeaves:
         document.add_chapter(chapter())
         md_file = MdUtils(file_name="unused")
         MarkdownWriter(md_file, False).write_sublevels(
-            document.get_chapters_with_page_breaks(), 2
+            document.get_chapters(), 2, document
         )
         assert with_page_breaks == md_file.file_data_text.strip("\n").split("\n")
 

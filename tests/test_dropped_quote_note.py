@@ -7,11 +7,13 @@ from pdf_to_markdown import (
     BlockQuoteParagraph,
     BlockquoteDeduplicator,
     Document,
+    FlowReader,
     PagePlacer,
     PageLayout,
     Paragraph,
     Sentence,
     TopLevelChapter,
+    TreeBuilder,
 )
 from pdf_to_markdown import MarkdownWriter
 from pdf_to_markdown.typo_rules import BlockquoteRepeatingParagraphIsDropped
@@ -37,8 +39,8 @@ def _markdown_lines(*paragraphs, page_markers=True):
     document = Document("Test")
     document.add_chapter(chapter)
     deduplicator = BlockquoteDeduplicator(BlockquoteRepeatingParagraphIsDropped())
-    deduplicator.remove_duplicated_blockquotes(document)
-    document.page_plan = PagePlacer().place(document, deduplicator.notes)
+    records = TreeBuilder.fill(document, deduplicator.drop(FlowReader.read(document)))
+    document.page_plan = PagePlacer().place(document, records)
     md_file = MdUtils(file_name="unused")
     MarkdownWriter(md_file, page_markers, page_plan=document.page_plan).write_sublevels(
         document.get_chapters(), 2, document

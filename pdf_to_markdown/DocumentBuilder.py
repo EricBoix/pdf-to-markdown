@@ -100,6 +100,8 @@ class DocumentBuilder:
         )
         # The records of the sections dropped (the markdown tells where)
         self._section_records: list[PageRecord] = []
+        # The records of the blockquotes dropped
+        self._blockquote_records: list[PageRecord] = []
         self._blockquote_deduplicator = BlockquoteDeduplicator(
             rule=structural_info.rule_if_holds(
                 BlockquoteRepeatingParagraphIsDropped.name
@@ -160,7 +162,18 @@ class DocumentBuilder:
         )
         # Once the paragraphs spreading over two pages are reconstituted the
         # blockquotes repeating a paragraph can be told apart.
-        self._blockquote_deduplicator.remove_duplicated_blockquotes(self.document)
+        # (On the flow of blocks, see BlockquoteDeduplicator.drop: the records of
+        # the sections go through it, anchored to the ids of the blocks, and
+        # come back anchored to the elements that are built again.)
+        section_record_count = len(self._section_records)
+        records = TreeBuilder.fill(
+            self.document,
+            self._blockquote_deduplicator.drop(
+                FlowReader.read(self.document, self._section_records)
+            ),
+        )
+        self._section_records = records[:section_record_count]
+        self._blockquote_records = records[section_record_count:]
         # One paragraph per item of the implicit lists (the paragraphs are final:
         # the page breaks are still to come).
         self._for_each_top_level_chapter(self._implicit_list_item_arranger.arrange)
@@ -170,7 +183,7 @@ class DocumentBuilder:
             self.document,
             [
                 *self._left_out_page_records(),
-                *self._blockquote_deduplicator.notes,
+                *self._blockquote_records,
                 *self._section_records,
                 *self._page_notes_of_the_pages_kept(),
             ],

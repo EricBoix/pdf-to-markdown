@@ -31,7 +31,7 @@ def _outline(level):
                             sentence.line_end_after_words,
                             sentence.dropped_footnote_marks,
                         )
-                        for sentence in sublevel.get_sentences()
+                        for sentence in sublevel.get_sentences() or []
                     ],
                 )
             )
@@ -47,3 +47,17 @@ def _outline(level):
                 )
             )
     return outline
+
+
+def _position(document, element):
+    """The position of an element in the reading order of the document."""
+    elements = []
+
+    def walk(level):
+        for sublevel in level.get_sublevels() or []:
+            elements.append(sublevel)
+            if hasattr(sublevel, "depth"):
+                walk(sublevel)
+
+    walk(document)
+    return None if element is None else elements.index(element)

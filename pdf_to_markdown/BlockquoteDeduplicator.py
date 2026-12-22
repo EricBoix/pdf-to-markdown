@@ -1,11 +1,8 @@
-from .Model import (
-    BlockQuoteParagraph,
-    DocumentHierarchicalLevel,
-    Paragraph,
-)
 from .ConverterNote import ConverterNote
 from .DiagnosticsReporter import DiagnosticsReporter
+from .Flow import Flow
 from .PageRecord import PageRecord
+from .ParagraphBlock import ParagraphBlock, ParagraphKind
 from .typo_rules import BlockquoteRepeatingParagraphIsDropped
 
 
@@ -44,72 +41,77 @@ class BlockquoteDeduplicator:
         # blockquote is dropped.
         self._rule = rule
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
-        # The notes of the blockquotes dropped (the markdown tells where)
-        self.notes: list[PageRecord] = []
 
-    def _collect_paragraphs(self, level: DocumentHierarchicalLevel) -> list[Paragraph]:
-        return [
-            leaf
-            for leaf in level.leaves_in_reading_order()
-            if isinstance(leaf, Paragraph)
-        ]
+    def drop(self, flow: Flow) -> Flow:
+        """The flow without the blockquotes that repeat, in whole sentences, a
+        paragraph of their page or of the page before or after, and with a record
+        per blockquote dropped, after those that the flow already holds. The flow
+        given is left as it is. Without the rule no blockquote is dropped.
 
-    @staticmethod
-    def _get_page_numbers(paragraph: Paragraph) -> set[int]:
-        """Pages on which a paragraph lies (more than one when it spreads over
-        two pages)."""
-        page_numbers = {paragraph.page_layout.page_number}
-        for sentence in paragraph.get_sentences() or []:
-            page_numbers.add(sentence.page_layout.page_number)
-        return page_numbers
-
-    def remove_duplicated_blockquotes(self, document) -> None:
-        self.notes = []
+        A record is anchored to the ids of the blocks that stay next to the
+        blockquote (its neighbours under the same holder that are not dropped
+        themselves): the one that followed it, the one that preceded it."""
         if self._rule is None:
-            return
-        paragraphs = []
-        for chapter in document.get_chapters():
-            paragraphs += self._collect_paragraphs(chapter)
-
-        candidates_per_page = self._candidates_per_page(paragraphs)
-        duplicated_blockquotes = self._duplicated_blockquotes(
-            paragraphs, candidates_per_page
+            return flow
+        paragraphs = [
+            (index, block)
+            for index, block in enumerate(flow.blocks)
+            if isinstance(block, ParagraphBlock)
+        ]
+        duplicated = self._duplicated_in_flow(
+            paragraphs, self._candidates_in_flow(paragraphs)
+        )
+        holders = flow.holder_indexes()
+        records = [
+            self._record_of_dropped_block(flow, holders, index, duplicated)
+            for index in duplicated
+        ]
+        return Flow(
+            tuple(
+                block
+                for index, block in enumerate(flow.blocks)
+                if index not in duplicated
+            ),
+            flow.page_records + tuple(records),
         )
 
-        dropped_ids = {id(blockquote) for blockquote in duplicated_blockquotes}
-        for blockquote in duplicated_blockquotes:
-            self.notes.append(self._note_of_dropped(blockquote, dropped_ids))
-        for blockquote in duplicated_blockquotes:
-            parent = blockquote.owning_hierarchical_level
-            parent.remove_sublevel(blockquote)
-
     @staticmethod
-    def _candidates_per_page(paragraphs: list) -> dict[int, list[Paragraph]]:
+    def _page_numbers_of_block(block: ParagraphBlock) -> set[int]:
+        """Pages on which a paragraph lies (more than one when it spreads over
+        two pages)."""
+        return {block.page_layout.page_number} | {
+            sentence.page_layout.page_number for sentence in block.sentences
+        }
+
+    @classmethod
+    def _candidates_in_flow(
+        cls, paragraphs: list[tuple[int, ParagraphBlock]]
+    ) -> dict[int, list[ParagraphBlock]]:
         """The paragraphs (blockquotes left aside) that a blockquote may repeat,
         by each page that they are on."""
-        candidates_per_page: dict[int, list[Paragraph]] = {}
-        for paragraph in paragraphs:
-            if isinstance(paragraph, BlockQuoteParagraph):
+        candidates_per_page: dict[int, list[ParagraphBlock]] = {}
+        for _, block in paragraphs:
+            if block.kind is ParagraphKind.BLOCKQUOTE or not block.sentences:
                 continue
-            if not paragraph.get_sentences():
-                continue
-            for page_number in BlockquoteDeduplicator._get_page_numbers(paragraph):
-                candidates_per_page.setdefault(page_number, []).append(paragraph)
+            for page_number in cls._page_numbers_of_block(block):
+                candidates_per_page.setdefault(page_number, []).append(block)
         return candidates_per_page
 
-    def _duplicated_blockquotes(
-        self, paragraphs: list, candidates_per_page: dict[int, list[Paragraph]]
-    ) -> list[BlockQuoteParagraph]:
-        """The blockquotes that repeat, in whole sentences, a paragraph of their
-        page or of the page before or after."""
-        duplicated_blockquotes = []
-        for blockquote in paragraphs:
-            if not isinstance(blockquote, BlockQuoteParagraph):
+    def _duplicated_in_flow(
+        self,
+        paragraphs: list[tuple[int, ParagraphBlock]],
+        candidates_per_page: dict[int, list[ParagraphBlock]],
+    ) -> list[int]:
+        """The indexes of the blockquotes that repeat, in whole sentences, a
+        paragraph of their page or of the page before or after."""
+        duplicated: list[int] = []
+        for index, blockquote in paragraphs:
+            if blockquote.kind is not ParagraphKind.BLOCKQUOTE:
                 continue
-            if not blockquote.get_sentences():
+            if not blockquote.sentences:
                 continue
             normalized_blockquote = self._rule.normalize(
-                "".join(sentence.text for sentence in blockquote.get_sentences())
+                "".join(sentence.text for sentence in blockquote.sentences)
             )
             if not normalized_blockquote:
                 continue
@@ -121,41 +123,48 @@ class BlockquoteDeduplicator:
             ):
                 if any(
                     self._rule.is_made_of_whole_sentences(
-                        normalized_blockquote, paragraph
+                        normalized_blockquote,
+                        [sentence.text for sentence in paragraph.sentences],
                     )
                     for paragraph in candidates_per_page.get(page_number, [])
                 ):
-                    duplicated_blockquotes.append(blockquote)
+                    duplicated.append(index)
                     break
-        return duplicated_blockquotes
+        return duplicated
 
-    def _note_of_dropped(
-        self, blockquote: BlockQuoteParagraph, dropped_ids: set[int]
+    def _record_of_dropped_block(
+        self,
+        flow: Flow,
+        holders: tuple[int | None, ...],
+        index: int,
+        duplicated: list[int],
     ) -> PageRecord:
-        """The note that takes the place of a blockquote that is dropped."""
+        """The record that takes the place of a blockquote that is dropped."""
+        blockquote = flow.blocks[index]
         # Rule BlockquoteRepeatingParagraphIsDropped (its trap: what is
         # dropped is reported with its page, and by a note in the markdown)
         self._diagnostics.debug(
             f"Dropping blockquote duplicating a paragraph (page "
             f"{blockquote.page_layout.page_number + 1}): "
-            f"{ConverterNote.quoted(blockquote.get_markdown_text()[:60])}"
+            f"{ConverterNote.quoted(' '.join(s.text for s in blockquote.sentences)[:60])}"
         )
-        parent = blockquote.owning_hierarchical_level
         # The elements that stay around the blockquote: its neighbours that
         # are not dropped themselves
-        siblings = parent.get_sublevels()
-        position = siblings.index(blockquote)
-        staying_after = [
+        siblings = [
             sibling
-            for sibling in siblings[position + 1 :]
-            if id(sibling) not in dropped_ids
+            for sibling, holder in enumerate(holders)
+            if holder == holders[index]
+        ]
+        position = siblings.index(index)
+        staying_after = [
+            sibling for sibling in siblings[position + 1 :] if sibling not in duplicated
         ]
         staying_before = [
-            sibling for sibling in siblings[:position] if id(sibling) not in dropped_ids
+            sibling for sibling in siblings[:position] if sibling not in duplicated
         ]
         return PageRecord.dropped_element(
             page_layout=blockquote.page_layout,
             note=self._rule.NOTE,
-            before=staying_after[0] if staying_after else None,
-            after=staying_before[-1] if staying_before else None,
+            before=flow.blocks[staying_after[0]].id if staying_after else None,
+            after=flow.blocks[staying_before[-1]].id if staying_before else None,
         )

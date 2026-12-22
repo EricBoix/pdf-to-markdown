@@ -1,6 +1,6 @@
 import re
+from collections.abc import Sequence
 
-from ..Model import Paragraph
 from ..TextSanitizer import TextSanitizer
 from .TypoRule import TypoRule
 
@@ -40,13 +40,11 @@ class BlockquoteRepeatingParagraphIsDropped(TypoRule):
         return re.sub(r"\s+", "", TextSanitizer.sanitize_characters(text))
 
     def is_made_of_whole_sentences(
-        self, normalized_blockquote: str, paragraph: Paragraph
+        self, normalized_blockquote: str, sentence_texts: Sequence[str]
     ) -> bool:
         """Whether the (normalized) text is made of consecutive whole sentences
-        of the paragraph."""
-        normalized_sentences = [
-            self.normalize(sentence.text) for sentence in paragraph.get_sentences()
-        ]
+        of a paragraph, given as the texts of its sentences."""
+        normalized_sentences = [self.normalize(text) for text in sentence_texts]
         for first_index in range(len(normalized_sentences)):
             accumulated_text = ""
             for sentence_text in normalized_sentences[first_index:]:

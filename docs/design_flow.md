@@ -156,7 +156,14 @@ flow.
    (tree, records and warnings) before it was deleted; the six books unchanged.
    Only two of the books drop a section (one note each in their references): the
    edge cases rest on the unit tests, `tests/test_section_dropper_flow.py`.
-3. **`BlockquoteDeduplicator`**, the same way.
+3. **`BlockquoteDeduplicator`**, the same way. DONE (2026-12-22):
+   `BlockquoteDeduplicator.drop(flow)`, equivalent to the old method on eleven
+   scenarios before it was deleted; the six books unchanged, among them 18
+   dropped quotes of The_Mind_Illuminated. The rule
+   `BlockquoteRepeatingParagraphIsDropped.is_made_of_whole_sentences` takes the
+   texts of the sentences, no longer a model paragraph. The records of the
+   sections go through this step (their anchors would be lost by the round
+   trip), and come back in the order that `PagePlacer` was given before.
 4. **`ImplicitListItemArranger`**, the same way. The anchors on a cut paragraph
    are checked here.
 5. **The three merges of `ParagraphMerger`**, one function at a time, each

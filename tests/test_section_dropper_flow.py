@@ -18,7 +18,7 @@ from pdf_to_markdown import (
     TreeBuilder,
 )
 
-from .fixtures.outline import _outline
+from .fixtures.outline import _outline, _position
 
 
 class _Info:
@@ -136,20 +136,6 @@ def _the_dropped_one_has_no_page():
     dropped = _chapter("Shared title", 2, _paragraph("Two.", 2))
     dropped.page_layout = None
     return _document(_chapter("First", 1, _paragraph("One.", 1)), dropped)
-
-
-def _position(document, element):
-    """The position of an element in the reading order of the document."""
-    elements = []
-
-    def walk(level):
-        for sublevel in level.get_sublevels() or []:
-            elements.append(sublevel)
-            if hasattr(sublevel, "depth"):
-                walk(sublevel)
-
-    walk(document)
-    return None if element is None else elements.index(element)
 
 
 def _on_the_flow(make_document, info):

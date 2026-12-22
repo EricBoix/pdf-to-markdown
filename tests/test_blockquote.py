@@ -11,6 +11,7 @@ from pdf_to_markdown import (
     BlockquoteDeduplicator,
     Document,
     ExtractedPage,
+    FlowReader,
     PageLayout,
     Paragraph,
     ParagraphAndBlockquoteSplitter,
@@ -20,6 +21,7 @@ from pdf_to_markdown import (
     TopLevelChapter,
     StructuralInfoBase,
     Numbering,
+    TreeBuilder,
 )
 
 from pdf_to_markdown.typo_rules import (
@@ -127,76 +129,104 @@ def _document_of(*paragraphs):
     return document, chapter
 
 
+def _described(*paragraphs):
+    """What the paragraphs are: their class and the texts of their sentences (the
+    deduplication builds the tree again, the paragraphs are no longer the same
+    objects)."""
+    return [
+        (type(paragraph), [sentence.text for sentence in paragraph.get_sentences()])
+        for paragraph in paragraphs
+    ]
+
+
 class TestBlockquoteDeduplicator:
     def _deduplicate(self, *paragraphs):
-        document, chapter = _document_of(*paragraphs)
-        BlockquoteDeduplicator(
-            BlockquoteRepeatingParagraphIsDropped()
-        ).remove_duplicated_blockquotes(document)
-        return chapter.get_sublevels()
+        """The paragraphs that stay, as built again from the flow without the
+        blockquotes that repeat a paragraph."""
+        document, _ = _document_of(*paragraphs)
+        flow = BlockquoteDeduplicator(BlockquoteRepeatingParagraphIsDropped()).drop(
+            FlowReader.read(document)
+        )
+        TreeBuilder.fill(document, flow)
+        return document.get_chapters()[0].get_sublevels()
 
     def test_blockquote_repeating_the_beginning_of_a_paragraph_is_dropped(self):
         paragraph = _paragraph(
             Paragraph, 1, "It is stable.", "It is clear.", "Indeed, it is deep."
         )
         blockquote = _paragraph(BlockQuoteParagraph, 1, "It is stable. It is clear.")
-        assert self._deduplicate(blockquote, paragraph) == [paragraph]
+        assert _described(*self._deduplicate(blockquote, paragraph)) == _described(
+            paragraph
+        )
 
     def test_blockquote_repeating_sentences_in_the_middle_is_dropped(self):
         paragraph = _paragraph(Paragraph, 1, "First one.", "Second one.", "Third one.")
         blockquote = _paragraph(BlockQuoteParagraph, 1, "Second one.")
-        assert self._deduplicate(paragraph, blockquote) == [paragraph]
+        assert _described(*self._deduplicate(paragraph, blockquote)) == _described(
+            paragraph
+        )
 
     def test_nothing_is_dropped_when_the_document_does_not_hold_the_rule(self):
         paragraph = _paragraph(Paragraph, 1, "Only sentence.")
         blockquote = _paragraph(BlockQuoteParagraph, 1, "Only sentence.")
-        document, chapter = _document_of(paragraph, blockquote)
-        BlockquoteDeduplicator().remove_duplicated_blockquotes(document)
-        assert chapter.get_sublevels() == [paragraph, blockquote]
+        document, _ = _document_of(paragraph, blockquote)
+        flow = FlowReader.read(document)
+        assert BlockquoteDeduplicator().drop(flow) is flow
 
     def test_blockquote_repeating_a_whole_paragraph_is_dropped(self):
         paragraph = _paragraph(Paragraph, 1, "Only sentence.")
         blockquote = _paragraph(BlockQuoteParagraph, 1, "Only sentence.")
-        assert self._deduplicate(paragraph, blockquote) == [paragraph]
+        assert _described(*self._deduplicate(paragraph, blockquote)) == _described(
+            paragraph
+        )
 
     def test_normalization_ignores_whitespace_and_typographic_quotes(self):
         paragraph = _paragraph(Paragraph, 1, "It’s non- perceiving.")
         blockquote = _paragraph(BlockQuoteParagraph, 1, "It's non-perceiving.")
-        assert self._deduplicate(paragraph, blockquote) == [paragraph]
+        assert _described(*self._deduplicate(paragraph, blockquote)) == _described(
+            paragraph
+        )
 
     def test_blockquote_matching_a_fragment_of_a_sentence_is_kept(self):
         paragraph = _paragraph(Paragraph, 1, "Success leads to trust in practice.")
         blockquote = _paragraph(BlockQuoteParagraph, 1, "Success leads to trust.")
-        assert self._deduplicate(paragraph, blockquote) == [paragraph, blockquote]
+        assert _described(*self._deduplicate(paragraph, blockquote)) == _described(
+            paragraph, blockquote
+        )
 
     def test_paraphrased_blockquote_is_kept(self):
         paragraph = _paragraph(Paragraph, 1, "The objects of consciousness arise.")
         blockquote = _paragraph(
             BlockQuoteParagraph, 1, "Objects of consciousness arise."
         )
-        assert self._deduplicate(paragraph, blockquote) == [paragraph, blockquote]
+        assert _described(*self._deduplicate(paragraph, blockquote)) == _described(
+            paragraph, blockquote
+        )
 
     def test_paragraph_of_previous_and_next_pages_are_in_scope(self):
         previous_page = _paragraph(Paragraph, 1, "Before.")
         next_page = _paragraph(Paragraph, 3, "After.")
         blockquote_of_previous = _paragraph(BlockQuoteParagraph, 2, "Before.")
         blockquote_of_next = _paragraph(BlockQuoteParagraph, 2, "After.")
-        assert self._deduplicate(
-            previous_page, blockquote_of_previous, blockquote_of_next, next_page
-        ) == [previous_page, next_page]
+        assert _described(
+            *self._deduplicate(
+                previous_page, blockquote_of_previous, blockquote_of_next, next_page
+            )
+        ) == _described(previous_page, next_page)
 
     def test_paragraph_two_pages_away_is_out_of_scope(self):
         far_paragraph = _paragraph(Paragraph, 1, "Far away.")
         blockquote = _paragraph(BlockQuoteParagraph, 3, "Far away.")
-        assert self._deduplicate(far_paragraph, blockquote) == [
-            far_paragraph,
-            blockquote,
-        ]
+        assert _described(*self._deduplicate(far_paragraph, blockquote)) == _described(
+            far_paragraph, blockquote
+        )
 
     def test_blockquotes_are_not_compared_to_each_other(self):
         first = _paragraph(BlockQuoteParagraph, 1, "Same text.")
         second = _paragraph(BlockQuoteParagraph, 1, "Same text.")
-        assert self._deduplicate(first, second) == [first, second]
+        assert _described(*self._deduplicate(first, second)) == _described(
+            first, second
+        )
 
     def test_sublevels_are_numbered_by_the_numbering_pass_after_a_drop(self):
         paragraph = _paragraph(Paragraph, 1, "Kept.")

@@ -82,7 +82,8 @@ construction thus runs inside the constructor.
      merging on the finished tree".
 
 9. **Duplicated blockquotes**
-   (`BlockquoteDeduplicator.remove_duplicated_blockquotes`).
+   (`BlockquoteDeduplicator.drop`, on the flow of blocks since step 7, move 3
+   of the plan; it was `remove_duplicated_blockquotes` on the tree).
    - Drops a blockquote that repeats whole sentences of a paragraph of its page
      or of the page before or after. Keeps a note (a `PageRecord`) of each.
    - After step 8: the paragraphs must be whole to tell a repeat.

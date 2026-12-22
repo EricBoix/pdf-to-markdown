@@ -29,7 +29,7 @@ class PageBreakSeen:
     ) -> "PageBreakSeen":
         """The page break between a head and a tail, with copies of both."""
         return cls(
-            Sentence(head.text, head.page_layout.__copy__()),
-            Sentence(tail.text, tail.page_layout.__copy__()),
+            Sentence(head.text, head.page_layout),
+            Sentence(tail.text, tail.page_layout),
             page_first_line_indentation,
         )

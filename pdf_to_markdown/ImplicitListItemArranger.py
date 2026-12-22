@@ -87,7 +87,7 @@ class ImplicitListItemArranger:
         bounds = cuts + [len(sentences)]
         following_paragraphs = []
         for first, after_last in zip(cuts, bounds[1:]):
-            new_paragraph = Paragraph(sentences[first].page_layout.__copy__())
+            new_paragraph = Paragraph(sentences[first].page_layout)
             self._move_sentences(sentences[first:after_last], paragraph, new_paragraph)
             following_paragraphs.append(new_paragraph)
         position = level.sublevels.index(paragraph) + 1

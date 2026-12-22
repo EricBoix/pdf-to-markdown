@@ -5,6 +5,8 @@ DocumentHierarchicalLevel hierarchy) without any I/O or text-transformation
 logic.
 """
 
+import dataclasses
+
 import pytest
 from mdutils.mdutils import MdUtils
 
@@ -29,14 +31,20 @@ class TestPageLayout:
         assert layout.reader_page_number == "xii"
         assert layout.page_number == 5
 
-    def test_copy_is_independent(self):
+    def test_a_layout_is_immutable(self):
         layout = PageLayout(1, 0)
-        copy = layout.__copy__()
-        assert copy.reader_page_number == layout.reader_page_number
-        assert copy.page_number == layout.page_number
-        # Modifying the copy does not affect the original.
-        copy._reader_page_number = 99
-        assert layout.reader_page_number == 1
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            layout.page_number = 5
+        assert layout.page_number == 0
+
+    def test_layouts_of_the_same_page_are_equal_and_hash_alike(self):
+        assert PageLayout("iv", 3) == PageLayout("iv", 3)
+        assert hash(PageLayout("iv", 3)) == hash(PageLayout("iv", 3))
+        assert PageLayout("iv", 3) != PageLayout("iv", 4)
+        assert PageLayout("iv", 3) != PageLayout("v", 3)
+
+    def test_the_page_index_of_a_page_with_a_text_reader_number_is_an_int(self):
+        assert PageLayout("iv", "3").page_number == 3
 
 
 class TestSentence:

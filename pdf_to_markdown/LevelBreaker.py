@@ -178,7 +178,7 @@ class LevelBreaker:
                 continue
 
             content_layout = level_content.page_layout
-            new_layout = content_layout.__copy__()
+            new_layout = content_layout
 
             content_text = self._mark_font_blocks(content_text, content_layout)
             parts = self.level_splitter.split(content_text)

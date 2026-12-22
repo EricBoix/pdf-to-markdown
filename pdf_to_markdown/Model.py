@@ -66,7 +66,7 @@ class Sentence(Numbered, Parent):
         line_end_after_words: frozenset[int] = frozenset(),
     ) -> None:
         self.text = text
-        self.page_layout = layout.__copy__()
+        self.page_layout = layout
         # The indexes of the words (as str.split() counts them in the text) that
         # a line end of the printed text follows, kept only for a book that holds
         # the rule VerseLineEndsAreKept: the text itself is folded on one line.
@@ -485,7 +485,7 @@ class PageBreak(Parent):
 
     def __init__(self, layout: PageLayout, note: str | None = None) -> None:
         Parent.__init__(self)
-        self.page_layout = layout.__copy__()
+        self.page_layout = layout
         # For the page that the converter left out of the text (see the rule
         # IllustrationRepeatingBodyIsDropped): what it did, in place of the
         # marker of the page (see PageBreakInserter)

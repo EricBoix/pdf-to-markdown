@@ -24,7 +24,7 @@ class LevelIsOnItsPrintedPage(TypoRule):
         text_layout)."""
         if name_layout is None:
             return text_layout
-        return name_layout.__copy__()
+        return name_layout
 
     def contradicted_by(
         self, level: DocumentHierarchicalLevel, name_layout: PageLayout | None

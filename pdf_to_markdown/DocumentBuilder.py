@@ -263,10 +263,9 @@ class DocumentBuilder:
             new_sentence_text,
             line_ends,
         ) in self._sentence_rule().break_into_sentences_with_line_ends(paragraph.text):
-            new_sentence_layout = paragraph_layout.__copy__()
             new_sentence = Sentence(
                 new_sentence_text,
-                new_sentence_layout,
+                paragraph_layout,
                 line_ends if keeps_line_ends else frozenset(),
             )
             paragraph.add_sublevel(new_sentence)

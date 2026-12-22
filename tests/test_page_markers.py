@@ -116,12 +116,12 @@ class TestPageBreak:
     def test_a_page_break_has_no_sentences(self):
         assert PageBreak(PAGE_IV).get_sentences() is None
 
-    def test_a_page_break_holds_a_copy_of_the_layout(self):
+    def test_a_page_break_holds_the_layout_it_is_given(self):
         layout = PageLayout("iv", 3)
         page_break = PageBreak(layout)
         assert page_break.page_layout.page_number == layout.page_number
         assert page_break.page_layout.reader_page_number == layout.reader_page_number
-        assert page_break.page_layout is not layout
+        assert page_break.page_layout == layout
 
 
 class TestPageBreakInserter:

@@ -19,6 +19,7 @@ from pdf_to_markdown import (
     Sentence,
     TopLevelChapter,
     StructuralInfoBase,
+    Numbering,
 )
 
 from pdf_to_markdown.typo_rules import (
@@ -197,11 +198,12 @@ class TestBlockquoteDeduplicator:
         second = _paragraph(BlockQuoteParagraph, 1, "Same text.")
         assert self._deduplicate(first, second) == [first, second]
 
-    def test_sublevels_are_renumbered_after_a_drop(self):
+    def test_sublevels_are_numbered_by_the_numbering_pass_after_a_drop(self):
         paragraph = _paragraph(Paragraph, 1, "Kept.")
         blockquote = _paragraph(BlockQuoteParagraph, 1, "Kept.")
         other = _paragraph(Paragraph, 1, "Other.")
         remaining = self._deduplicate(paragraph, blockquote, other)
+        Numbering.apply(remaining[0].owning_hierarchical_level)
         assert [sublevel.number for sublevel in remaining] == [1, 2]
 
 

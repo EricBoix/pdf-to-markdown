@@ -11,6 +11,7 @@ from .Model import (
     Table,
 )
 from .ConversionSettings import ConversionSettings
+from .Numbering import Numbering
 from .PageInfo import PageInfo
 from .PageLayout import PageLayout
 from .PageNote import PageNote
@@ -179,6 +180,9 @@ class DocumentBuilder:
         DroppedFootnoteMarkPlacer(self._diagnostics).place(
             self.document, self._dropped_footnote_marks
         )
+        # The document is final, and nothing read a number before: one pass
+        # numbers it.
+        Numbering.apply(self.document)
 
     def _left_out_page_records(self) -> list[PageRecord]:
         """The pages that the converter dropped have no element: each, whether the
@@ -266,7 +270,6 @@ class DocumentBuilder:
                 line_ends if keeps_line_ends else frozenset(),
             )
             paragraph.add_sublevel(new_sentence)
-            paragraph.renumber_sublevels()
 
     def break_table(self, table: Table) -> None:
         """A table is not broken into sentences: its cell texts are sanitized."""
@@ -326,7 +329,6 @@ class DocumentBuilder:
             context=self._level_breaking_context(),
         )
         breaker.break_into_sublevels(contents)
-        chapter.renumber_sublevels()
 
     def break_chapter(
         self, chapter: TopLevelChapter | MesoChapter
@@ -380,7 +382,6 @@ class DocumentBuilder:
             carries_trailing_name_out=chapter.depth > 1,
         )
         carried_name = breaker.break_into_sublevels(contents)
-        chapter.renumber_sublevels()
         return carried_name
 
     def break_level(self, level: DocumentHierarchicalLevel) -> TextWithLayout | None:

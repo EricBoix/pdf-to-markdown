@@ -40,7 +40,6 @@ class ImplicitListItemArranger:
             return
         self._cut_glued_items(level)
         self._merge_continuations(level)
-        level.renumber_sublevels()
 
     @staticmethod
     def _is_arranged(sublevel) -> bool:
@@ -126,7 +125,6 @@ class ImplicitListItemArranger:
             source.remove_sentence(sentence)
             target.add_sublevel(sentence)
         for paragraph in (source, target):
-            paragraph.renumber_sublevels()
             paragraph.text = " ".join(
                 sentence.text for sentence in paragraph.get_sentences()
             )

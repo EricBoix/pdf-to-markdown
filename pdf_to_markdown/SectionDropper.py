@@ -91,7 +91,6 @@ class SectionDropper:
                 level.remove_sublevel(sublevel)
                 continue
             self._drop_from(sublevel)
-        level.renumber_sublevels()
 
     def drop_sections(self, document) -> None:
         self._matched_titles = set()

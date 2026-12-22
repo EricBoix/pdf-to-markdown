@@ -9,6 +9,7 @@ from pdf_to_markdown import (
     MesoChapter,
     PageLayout,
     TopLevelChapter,
+    Numbering,
 )
 
 from .fixtures.fixture_structural_info import (
@@ -75,6 +76,7 @@ def test_every_level_with_the_title_is_dropped_at_any_depth():
 
     assert [chapter.name for chapter in document.get_chapters()] == ["Kept"]
     assert [chapter.name for chapter in kept.get_chapters()] == ["Other"]
+    Numbering.apply(document)
     assert kept.get_chapters()[0].number == 1
 
 

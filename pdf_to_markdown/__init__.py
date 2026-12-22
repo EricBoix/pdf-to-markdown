@@ -114,6 +114,7 @@ from .DroppedFootnoteMarkPlacer import DroppedFootnoteMarkPlacer
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
 from .PageBreakInserter import PageBreakInserter
 from .SectionDropper import SectionDropper
+from .Numbering import Numbering
 from .PageLayout import PageLayout
 from .Errors import ConverterError
 from .Traces import PrintDocument, PrintRawPages

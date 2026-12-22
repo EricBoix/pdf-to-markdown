@@ -3,6 +3,7 @@ from .Model import (
     DocumentHierarchicalLevel,
     Paragraph,
 )
+from .ConverterNote import ConverterNote
 from .DiagnosticsReporter import DiagnosticsReporter
 from .PageRecord import PageRecord
 from .typo_rules import BlockquoteRepeatingParagraphIsDropped
@@ -81,7 +82,6 @@ class BlockquoteDeduplicator:
         for blockquote in duplicated_blockquotes:
             parent = blockquote.owning_hierarchical_level
             parent.remove_sublevel(blockquote)
-            parent.renumber_sublevels()
 
     @staticmethod
     def _candidates_per_page(paragraphs: list) -> dict[int, list[Paragraph]]:
@@ -138,7 +138,7 @@ class BlockquoteDeduplicator:
         self._diagnostics.debug(
             f"Dropping blockquote duplicating a paragraph (page "
             f"{blockquote.page_layout.page_number + 1}): "
-            f"{blockquote.get_document_reference_long()}"
+            f"{ConverterNote.quoted(blockquote.get_markdown_text()[:60])}"
         )
         parent = blockquote.owning_hierarchical_level
         # The elements that stay around the blockquote: its neighbours that

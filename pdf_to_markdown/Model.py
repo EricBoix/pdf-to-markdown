@@ -317,7 +317,6 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
             )
         self.sublevels.extend(other.sublevels)
         self.owning_hierarchical_level.remove_sublevel(other)
-        self.owning_hierarchical_level.renumber_sublevels()
 
     def implicit_list_entries(self) -> "list[tuple | None]":
         """What the ImplicitListAnnotator is told about each sublevel: the (text,

@@ -138,9 +138,14 @@ markdown, reading the settings through the parents of each paragraph
   the model no longer holds it nor imports it. What stays on the document is
   `WritingSettings` (the maximum line length), an option of the writer that
   `Document.to_markdown` hands to `MarkdownWriter`.
-- **Numbering as a side effect.** `renumber_sublevels` is called by step 3, by
-  the mergers, the droppers and the arranger, and again by `MarkdownToDocument`.
-  Nothing outside `Traces.py` and the tests reads the numbers.
+- **Numbering as a side effect.** `renumber_sublevels` was called by step 3, by
+  the merge of two paragraphs, the droppers and the arranger, and again by
+  `MarkdownToDocument`. Nothing outside `Traces.py` (and a debug message of the
+  deduplicator) read the numbers. Removed by step 4 of the sequence of the
+  plan: one `Numbering` pass numbers the final document, at the end of
+  `build_document` and of the reading of a markdown. The debug message of the
+  deduplicator quotes the start of the blockquote instead of a number that does
+  not exist yet.
 - **Side-output channels of several kinds:** registries (`TableRegistry`,
   `PageGeometryRegistry`), attributes read after a pass (`page_notes`,
   `dropped_footnote_marks`, `page_breaks_seen`), lists of notes kept by the

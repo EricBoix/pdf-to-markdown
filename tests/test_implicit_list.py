@@ -31,6 +31,7 @@ from pdf_to_markdown import (
     Sentence,
     TopLevelChapter,
     ConversionSettings,
+    Numbering,
 )
 
 from .fixtures.fixture_geometry import geometry_registry_of
@@ -895,6 +896,7 @@ class TestItemArranger:
             "Cy Brown is a cook.",
             "Outro.",
         ]
+        Numbering.apply(chapter)
         assert [item.number for item in chapter.get_sublevels()] == [
             1,
             2,
@@ -956,6 +958,7 @@ class TestItemArranger:
             "First thing, a lack of motivation.",
             "Last thing",
         ]
+        Numbering.apply(chapter)
         assert [item.number for item in chapter.get_sublevels()] == [1, 2]
 
     def test_the_lines_of_a_merged_item_are_broken_as_the_ones_of_a_paragraph(self):

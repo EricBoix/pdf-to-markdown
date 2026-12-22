@@ -8,6 +8,7 @@ from mdutils.fileutils.fileutils import MarkDownFile
 from pdf_to_markdown import (
     Document,
     ListAnnotationPass,
+    Numbering,
     TopLevelChapter,
     PageLayout,
     Paragraph,
@@ -106,7 +107,6 @@ class MarkdownToDocument:
         )
         for sent_text in self._merge_footnote_refs(nltk.sent_tokenize(text)):
             paragraph.add_sublevel(Sentence(sent_text, self._DUMMY_LAYOUT))
-        paragraph.renumber_sublevels()
         reading.current_chapter.add_sublevel(paragraph)
 
     def _dispatch_block(
@@ -159,7 +159,6 @@ class MarkdownToDocument:
             reading.document.knows_pages = False
         elif level == 2:
             if reading.current_chapter is not None:
-                reading.current_chapter.renumber_sublevels()
                 reading.document.add_chapter(reading.current_chapter)
             reading.current_chapter = TopLevelChapter(title)
 
@@ -168,7 +167,6 @@ class MarkdownToDocument:
         end, number the document and annotate its lists."""
         current_chapter = reading.current_chapter
         if current_chapter is not None:
-            current_chapter.renumber_sublevels()
             reading.document.add_chapter(current_chapter)
 
         if reading.footnotes["definitions"] and current_chapter is not None:
@@ -177,12 +175,10 @@ class MarkdownToDocument:
                 paragraph.add_sublevel(
                     Sentence(f"[^{name}]: {content}", self._DUMMY_LAYOUT)
                 )
-                paragraph.renumber_sublevels()
                 current_chapter.add_sublevel(paragraph)
-            current_chapter.renumber_sublevels()
 
         if reading.document is not None:
-            reading.document.renumber_sublevels()
+            Numbering.apply(reading.document)
             ListAnnotationPass(ConversionSettings()).annotate(reading.document)
 
     @staticmethod

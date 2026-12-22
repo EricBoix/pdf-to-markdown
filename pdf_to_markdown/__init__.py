@@ -115,6 +115,13 @@ from .PagePlacer import PagePlacer
 from .PagePlan import PageComment, PagePlan
 from .SectionDropper import SectionDropper
 from .Numbering import Numbering
+from .FlowSentence import FlowSentence
+from .HeadingBlock import HeadingBlock
+from .ParagraphBlock import ParagraphBlock, ParagraphKind
+from .TableBlock import TableBlock
+from .Flow import Block, Flow
+from .FlowReader import FlowReader
+from .TreeBuilder import TreeBuilder
 from .PageLayout import PageLayout
 from .Errors import ConverterError
 from .Traces import PrintDocument, PrintRawPages

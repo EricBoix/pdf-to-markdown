@@ -165,7 +165,13 @@ flow.
    sections go through this step (their anchors would be lost by the round
    trip), and come back in the order that `PagePlacer` was given before.
 4. **`ImplicitListItemArranger`**, the same way. The anchors on a cut paragraph
-   are checked here.
+   are checked here. DONE (2026-12-22): `ImplicitListItemArranger.arrange(flow)`;
+   the first part of a cut paragraph keeps its id (checked against the old
+   method, anchors included), the other parts have new ids, a merged paragraph
+   is gone with its id. Equivalent to the old method on nine scenarios before it
+   was deleted, and the 68 tests of `test_implicit_list.py`, ported, say the rest;
+   the books unchanged, three of which declare implicit lists (Four_Hundred_Stanzas,
+   Mastering, The_Mind_Illuminated).
 5. **The three merges of `ParagraphMerger`**, one function at a time, each
    with its equivalence test; the `PageBreakSeen` evidence moves to the return value.
    After this step the passes 5 to 10 of `design_stages.md` stand next to each

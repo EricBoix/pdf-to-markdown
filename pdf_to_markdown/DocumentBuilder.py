@@ -176,7 +176,20 @@ class DocumentBuilder:
         self._blockquote_records = records[section_record_count:]
         # One paragraph per item of the implicit lists (the paragraphs are final:
         # the page breaks are still to come).
-        self._for_each_top_level_chapter(self._implicit_list_item_arranger.arrange)
+        # (On the flow of blocks, see ImplicitListItemArranger.arrange: the records
+        # of the sections and of the blockquotes go through it, as for the
+        # deduplication of the blockquotes.)
+        blockquote_record_count = len(self._blockquote_records)
+        records = TreeBuilder.fill(
+            self.document,
+            self._implicit_list_item_arranger.arrange(
+                FlowReader.read(
+                    self.document, [*self._blockquote_records, *self._section_records]
+                )
+            ),
+        )
+        self._blockquote_records = records[:blockquote_record_count]
+        self._section_records = records[blockquote_record_count:]
         # Last, once the order of the text is final: the page breaks stand
         # between what is on different pages.
         self.document.page_plan = self._page_placer.place(

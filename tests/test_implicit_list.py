@@ -32,6 +32,8 @@ from pdf_to_markdown import (
     TopLevelChapter,
     ConversionSettings,
     Numbering,
+    FlowReader,
+    TreeBuilder,
 )
 
 from .fixtures.fixture_geometry import geometry_registry_of
@@ -628,16 +630,28 @@ def paragraph(text, layout):
     return item
 
 
+def arranged(chapter, declarations, page_geometries=None):
+    """The chapter, arranged on the flow of blocks: the chapter that is built
+    again from what the arranger returns (the one given is not changed)."""
+    document = Document("Test")
+    document.add_chapter(chapter)
+    flow = ImplicitListItemArranger(
+        ImplicitListAnnotator(declarations, page_geometries)
+    ).arrange(FlowReader.read(document))
+    TreeBuilder.fill(document, flow)
+    return document.get_chapters()[0]
+
+
 def markdown(paragraphs, declarations=(), page_markers=True, maximum_line_length=None):
     chapter = TopLevelChapter("Chapter")
     chapter.page_layout = PAGE_ONE
     for item in paragraphs:
         chapter.add_sublevel(item)
     chapter.renumber_sublevels()
+    # (As the DocumentBuilder does: one paragraph per item, then the page breaks)
+    chapter = arranged(chapter, declarations)
     document = Document("Test")
     document.add_chapter(chapter)
-    # (As the DocumentBuilder does: one paragraph per item, then the page breaks)
-    ImplicitListItemArranger(ImplicitListAnnotator(declarations)).arrange(chapter)
     document.page_plan = PagePlacer().place(document)
     ListAnnotationPass(
         ConversionSettings(implicit_list_declarations=list(declarations))
@@ -884,14 +898,18 @@ class TestItemArranger:
         return declaration_class("authors", item_start_texts, (0, 1))
 
     def split(self, chapter, item_start_texts, glued=True):
-        declarations = [self.declaration(item_start_texts, glued)]
-        ImplicitListItemArranger(ImplicitListAnnotator(declarations)).arrange(chapter)
+        """The chapter arranged with the declaration of the authors."""
+        return arranged(chapter, [self.declaration(item_start_texts, glued)])
+
+    @staticmethod
+    def texts(chapter):
         return [item.get_markdown_text() for item in chapter.get_sublevels()]
 
     def test_a_paragraph_holding_two_items_is_cut_before_the_second(self):
-        chapter = self.authors_chapter()
-        texts = self.split(chapter, ("Ann Smith", "Bob Jones", "Cy Brown"))
-        assert texts == [
+        chapter = self.split(
+            self.authors_chapter(), ("Ann Smith", "Bob Jones", "Cy Brown")
+        )
+        assert self.texts(chapter) == [
             "Intro.",
             "Ann Smith is a teacher. She writes.",
             "Bob Jones is a doctor. He runs.",
@@ -908,10 +926,10 @@ class TestItemArranger:
         ]
 
     def test_a_declaration_that_does_not_glue_cuts_nothing(self):
-        texts = self.split(
+        chapter = self.split(
             self.authors_chapter(), ("Ann Smith", "Bob Jones", "Cy Brown"), False
         )
-        assert len(texts) == 4
+        assert len(self.texts(chapter)) == 4
 
     def test_a_declaration_of_glued_items_needs_the_beginnings_of_the_items(self):
         with pytest.raises(ConverterError, match="^authors: .*implicit list"):
@@ -920,15 +938,15 @@ class TestItemArranger:
     def test_a_sentence_outside_the_span_is_not_cut(self):
         chapter = self.authors_chapter()
         chapter.get_sublevels()[0].add_sublevel(Sentence("Bob Jones came.", PAGE_ONE))
-        texts = self.split(chapter, ("Ann Smith", "Bob Jones", "Cy Brown"))
-        assert texts[0] == "Intro. Bob Jones came."
+        chapter = self.split(chapter, ("Ann Smith", "Bob Jones", "Cy Brown"))
+        assert self.texts(chapter)[0] == "Intro. Bob Jones came."
 
     def test_the_cut_items_are_the_items_of_the_list(self):
         chapter = self.authors_chapter()
         texts_before = [item.get_markdown_text() for item in chapter.get_sublevels()]
         assert len(texts_before) == 4
         item_start_texts = ("Ann Smith", "Bob Jones", "Cy Brown")
-        self.split(chapter, item_start_texts)
+        chapter = self.split(chapter, item_start_texts)
         document = Document("Test")
         document.add_chapter(chapter)
         document.page_plan = PagePlacer().place(document)
@@ -956,8 +974,7 @@ class TestItemArranger:
         ):
             chapter.add_sublevel(item)
         chapter.renumber_sublevels()
-        declarations = [declaration("First", "Last", 0, 0)]
-        ImplicitListItemArranger(ImplicitListAnnotator(declarations)).arrange(chapter)
+        chapter = arranged(chapter, [declaration("First", "Last", 0, 0)])
         assert [item.get_markdown_text() for item in chapter.get_sublevels()] == [
             "First thing, a lack of motivation.",
             "Last thing",
@@ -1014,9 +1031,7 @@ class TestItemArranger:
                 "diagram", ("bold_italic",), indented_lines=False
             )
         ]
-        ImplicitListItemArranger(
-            ImplicitListAnnotator(declarations, page_geometries)
-        ).arrange(chapter)
+        chapter = arranged(chapter, declarations, page_geometries)
         assert [item.get_markdown_text() for item in chapter.get_sublevels()] == [
             "Intro.",
             "Alpha one.",
@@ -1038,7 +1053,7 @@ class TestItemArranger:
         declarations = [
             ImplicitListGluedItemsDeclaration("trio", ("Ann", "Bob", "Cy"), (0, 1))
         ]
-        ImplicitListItemArranger(ImplicitListAnnotator(declarations)).arrange(chapter)
+        chapter = arranged(chapter, declarations)
         assert [item.get_markdown_text() for item in chapter.get_sublevels()] == [
             "Ann one.",
             "Bob two.",

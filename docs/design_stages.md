@@ -88,7 +88,8 @@ construction thus runs inside the constructor.
      or of the page before or after. Keeps a note (a `PageRecord`) of each.
    - After step 8: the paragraphs must be whole to tell a repeat.
 
-10. **Items of the implicit lists** (`ImplicitListItemArranger.arrange`).
+10. **Items of the implicit lists** (`ImplicitListItemArranger.arrange`, on the
+    flow of blocks since step 7, move 4 of the plan).
     - Cuts the paragraphs that hold several items and merges the paragraphs that
       go on with the item above them.
     - After steps 8 and 9 (the paragraphs are final) and before the page breaks.

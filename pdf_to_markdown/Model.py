@@ -1,15 +1,5 @@
 from abc import ABC
 from typing import Generic, TypeVar
-import nltk
-
-# Ensure NLTK data is available (downloads once if missing)
-for resource, path in [
-    ("punkt_tab", "tokenizers/punkt_tab"),
-]:
-    try:
-        nltk.data.find(path)
-    except LookupError:
-        nltk.download(resource, quiet=True)
 import logging
 
 from .Errors import ConverterError

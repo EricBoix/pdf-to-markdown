@@ -8,6 +8,9 @@ A Python package for converting PDF documents to Markdown format.
 uv pip install git+https://github.com/EricBoix/pdf-to-markdown.git
 ```
 
+The sentence tokenizer data of NLTK is downloaded by the install from source. A
+checkout needs it once: see `docs/design_sentence_tokenizer_data.md`.
+
 ### macOS special instructions
 
 On macOS with Apple Silicon the bundled `pandoc` of `pypandoc-binary` is

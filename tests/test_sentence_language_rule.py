@@ -4,7 +4,7 @@ book."""
 import nltk
 import pytest
 
-from pdf_to_markdown import ConverterError, StructuralInfoBase
+from pdf_to_markdown import ConverterError, StructuralInfoBase, TokenizerData
 from pdf_to_markdown.typo_rules import SentencesEndWhereTheEnglishTokenizerSaysSo
 
 RULE_NAME = "SentencesEndWhereTheEnglishTokenizerSaysSo"
@@ -28,13 +28,15 @@ class TestRule:
         ]
 
     def test_the_tokenizer_of_the_language_is_asked(self, monkeypatch):
+        # Neither the data nor the cuts of the french tokenizer are needed: what
+        # is tested is the language that the rule hands to the tokenizer
         asked_languages = []
-        real_tokenizer = nltk.tokenize.sent_tokenize
 
         def spy(text, language="english"):
             asked_languages.append(language)
-            return real_tokenizer(text, language=language)
+            return [text]
 
+        monkeypatch.setattr(TokenizerData, "require", lambda language: None)
         monkeypatch.setattr(nltk.tokenize, "sent_tokenize", spy)
         SentencesEndWhereTheEnglishTokenizerSaysSo("french").break_into_sentences(
             "Il pleut. L'esprit se repose."
@@ -50,5 +52,7 @@ class TestDeclaredByTheDocument:
     def test_a_document_is_in_english_by_default(self):
         assert _Declaring().rule_register.get(RULE_NAME).language == "english"
 
-    def test_the_language_comes_from_the_structural_information(self):
+    def test_the_language_comes_from_the_structural_information(self, monkeypatch):
+        # The data of the french tokenizer is not needed to read the declaration
+        monkeypatch.setattr(TokenizerData, "require", lambda language: None)
         assert _French().rule_register.get(RULE_NAME).language == "french"

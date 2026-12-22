@@ -65,6 +65,7 @@ from .GeometryDeclaration import GeometryDeclaration
 from .GeometryDeclarations import GeometryDeclarations
 from .TypoFixer import TypoFixer
 from .SentenceBreaker import SentenceBreaker
+from .TokenizerData import TokenizerData
 from .typo_rules import (
     TypoRule,
     TypoRuleForDocument,

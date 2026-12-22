@@ -1,7 +1,5 @@
-import nltk
-
-from ..Errors import ConverterError
 from ..SentenceBreaker import SentenceBreaker
+from ..TokenizerData import TokenizerData
 from .TypoRule import TypoRule
 
 
@@ -25,14 +23,7 @@ class SentencesEndWhereTheEnglishTokenizerSaysSo(TypoRule):
 
     def __init__(self, language: str = "english") -> None:
         self.language = language
-        try:
-            nltk.data.find(f"tokenizers/punkt_tab/{language}")
-        except LookupError as lookup_error:
-            raise ConverterError(
-                f"SentencesEndWhereTheEnglishTokenizerSaysSo: NLTK has no sentence "
-                f"tokenizer for the language {language!r} (class attribute "
-                f"language of the structural information)."
-            ) from lookup_error
+        TokenizerData.require(language)
 
     def break_into_sentences(self, paragraph_text: str) -> list[str]:
         """The (non empty) sentences of the text of a paragraph, in order."""

@@ -13,6 +13,7 @@ from pdf_to_markdown import (
     Paragraph,
     BlockQuoteParagraph,
     Sentence,
+    TokenizerData,
 )
 
 
@@ -51,6 +52,8 @@ class MarkdownToDocument:
         self._filepath = filepath
 
     def get_document(self) -> Document:
+        # The paragraphs are cut into sentences by the tokenizer of NLTK
+        TokenizerData.require("english")
         try:
             pypandoc.get_pandoc_path()
         except OSError as error:

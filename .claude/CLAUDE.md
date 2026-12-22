@@ -2,7 +2,7 @@
 
 ## Other sources of information
 
-@docs/design_positional_referencing.md
+@../docs/design_positional_referencing.md
 
 ## Code Style & Tooling
 

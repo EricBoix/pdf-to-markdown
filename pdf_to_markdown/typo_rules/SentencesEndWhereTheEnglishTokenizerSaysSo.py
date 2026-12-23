@@ -14,7 +14,7 @@ class SentencesEndWhereTheEnglishTokenizerSaysSo(TypoRule):
     (TypoRuleForMerge.TERMINAL_PUNCTUATION) read the marks of the Latin scripts
     whatever the language is.
 
-    Action site: DocumentBuilder.break_paragraph_into_sentences.
+    Action site: BlockMaker.sentences.
     Trap: a language for which NLTK has no tokenizer is refused when the rule is
     built, naming the language, instead of failing on the first paragraph.
     """

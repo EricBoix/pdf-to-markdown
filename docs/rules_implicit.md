@@ -17,12 +17,12 @@ must land on its exact page.
 
 - **Met by the code:** yes. When the name of a level is the last line of a page,
   the level breaker carries it over to the next page to break the text it names
-  (`LevelBreaker.break_into_sublevels`, at every depth of the hierarchy of the
+  (`BlockBreaker.break_into_sublevels`, at every depth of the hierarchy of the
   book: a level that is not the top one hands the name back to the level that
   holds it, which prepends it to the text of the next page); the level is then
   given the page where its name is printed, and its text keeps the page it is
   printed on.
-- **Action site:** `LevelBreaker.break_into_sublevels` asks the rule
+- **Action site:** `BlockBreaker.break_into_sublevels` asks the rule
   (`LevelIsOnItsPrintedPage.page_of_level`) for the page of the level; the rule
   comes from the rule register of the structural information.
 - **Trap:** `LevelIsOnItsPrintedPage.contradicted_by` warns when the level is
@@ -80,7 +80,7 @@ not glued to the word above it.
 
 - **Met by the code:** yes. None of the three books converted so far holds such
   a name: the rule is kept as a fact of the extractor and watched by its trap.
-- **Action sites:** `LevelBreaker` (the names of the sub-levels) and
+- **Action sites:** `BlockBreaker` (the names of the sub-levels) and
   `DocumentBreaker` (the names of the chapters), through
   `TextSanitizer.normalize_chapter_name`, which asks the rule.
 - **Trap:** a glued word longer than 20 letters, which no word of a title is
@@ -103,7 +103,7 @@ rule was accepted under: English is the default.
   (`TypoRuleForMerge.TERMINAL_PUNCTUATION`) are those of the Latin scripts for
   every language. `MarkdownToDocument` (a book that is already Markdown) cuts
   its sentences in English.
-- **Action site:** `DocumentBuilder.break_paragraph_into_sentences`, which asks
+- **Action site:** `BlockMaker.sentences`, which asks
   the rule; the rule gives the language to `SentenceBreaker`.
 - **Trap:** a language for which NLTK has no tokenizer is refused, naming it,
   when the rule is built.

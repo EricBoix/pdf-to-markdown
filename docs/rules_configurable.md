@@ -229,7 +229,7 @@ of a page, and written as a plain paragraph.
   `FontBlockFinder`. The geometry of each page (its spans, with their font and
   size) is read when the page is extracted (`TextExtractor`, with the visitor of
   pypdf, into the `PageGeometryRegistry`), the text itself is left as it is.
-  Action site `FontBlockMarker`, called by `LevelBreaker` when the text of a
+  Action site `FontBlockMarker`, called by `BlockBreaker` when the text of a
   page is about to be split into paragraphs, that is once the chapters, the
   sub-chapters and the sections were found in it: it replaces the caption by its
   placeholder. The
@@ -422,7 +422,7 @@ their size differs.
   text. A title in the middle of a page is left to the pattern of the book.
 - **Code:** `typo_rules/TitleEndingAPageIsSetInATitleFont.py`; the spans of
   the page, with their fonts and sizes, are read from the `PageGeometryRegistry`;
-  action site `FontBlockMarker.mark_ending_title`, called by `LevelBreaker`
+  action site `FontBlockMarker.mark_ending_title`, called by `BlockBreaker`
   before the text is split into the sublevels of a level, which replaces the line
   by its placeholder (`TitlePlaceholder`). The splitter of the level that the title
   names reads the placeholder as it reads a name (the splitter of the book
@@ -569,7 +569,7 @@ printed text went to the next line are remembered.
   where the text of an item of a list starts. A paragraph that has line ends is
   never wrapped to a maximum line length.
 - **Code:** `typo_rules/VerseLineEndsAreKept.py`; action sites
-  `DocumentBuilder.break_paragraph_into_sentences` (the line ends are kept in
+  `BlockMaker.sentences` (the line ends are kept in
   `Sentence.line_end_after_words`, found by
   `SentenceBreaker.break_into_sentences_with_line_ends`) and
   `MarkdownWriter.paragraph_lines` (`_verse_lines`). Without the rule nothing is

@@ -198,11 +198,18 @@ flow.
    levels by their names, carried from a page to the next) produces headings and
    blocks directly instead of building the hierarchy while it splits, `FlowReader`
    goes, and the tree is built once by `TreeBuilder`. This is the largest design
-   question of the item (see below), and the last move.
+   question of the item (see below), and the last move. DONE (2026-12-23), in
+   three steps: `BlockMaker` (the leaves), `BlockBreaker`, `BlockSequence` and
+   `DocumentBlockBreaker` beside the tree path with a temporary check that both
+   flows are equal on every book, then the switch: `build_document` takes the
+   flow from `DocumentBlockBreaker`, `LevelBreaker` and the `break_*` handlers
+   of `DocumentBuilder` are deleted. See `design_level_breaking.md`. What is left
+   of `FlowReader`: the tests, and nothing in the pipeline.
 
 ## What is left to decide
 
-1. **`LevelBreaker` as a producer of blocks.** It builds the hierarchy with
+1. Settled by move 7.
+   **`LevelBreaker` as a producer of blocks.** It built the hierarchy with
    `break_level_callback` and `continue_callback`, calling back into the builder,
    and carries a name that ends a text to the next one. A flat sequence of
    headings must give the same chapters and the same pages. Needs its own reading

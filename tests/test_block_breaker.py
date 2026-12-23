@@ -1,8 +1,6 @@
-"""The blocks made without a tree (DocumentBlockBreaker, BlockBreaker,
-BlockSequence): for each scenario the levels are broken the way they were, into a
-tree that FlowReader reads, and into blocks, and the two flows are equal block
-for block (ids, depths, kinds, sentences, layouts, pages) with the same
-warnings."""
+"""The levels broken into blocks (DocumentBlockBreaker, BlockBreaker,
+BlockSequence): for each scenario the blocks (ids, depths, kinds, sentences,
+layouts, pages) and the warnings are those that the breaking into a tree gave."""
 
 import logging
 
@@ -16,7 +14,6 @@ from pdf_to_markdown import (
     DocumentBlockBreaker,
     DocumentBuilder,
     ExtractedPage,
-    FlowReader,
     HeadingBlock,
     PageGeometryRegistry,
     PageLayout,
@@ -87,31 +84,6 @@ def _chapters(*chapters_pages):
         chapter.page_layout = chapter.pages[0].page_layout
         chapters.append(chapter)
     return chapters
-
-
-def _copies(chapters):
-    """Chapters that hold nothing yet, made of the pages of the given ones (the
-    breaking of the tree fills a chapter: each way of breaking needs its own, and
-    the pages, compared by identity, are shared)."""
-    copies = []
-    for chapter in chapters:
-        copy = TopLevelChapter(chapter.name)
-        copy.page_layout = chapter.page_layout
-        for page in chapter.pages:
-            copy.add_page(page)
-        copies.append(copy)
-    return copies
-
-
-def _on_the_tree(structural_info, make_chapters, caplog):
-    builder = _builder(structural_info)
-    document = builder.document
-    for chapter in make_chapters():
-        document.add_chapter(chapter)
-    caplog.clear()
-    for chapter in document.get_chapters():
-        builder.break_level(chapter)
-    return FlowReader.read(document), _warnings(caplog)
 
 
 def _without_a_tree(structural_info, make_chapters, caplog):
@@ -226,36 +198,275 @@ EMPTY_THINGS = [
 ]
 
 
+def _outline(block):
+    """What a block is, as plain values."""
+    if isinstance(block, HeadingBlock):
+        return (
+            "heading",
+            block.depth,
+            block.label,
+            block.name,
+            block.page_layout.page_number,
+            [page.page_number for page in block.pages],
+        )
+    if isinstance(block, ParagraphBlock):
+        return (
+            block.kind.value,
+            block.depth,
+            block.page_layout.page_number,
+            block.is_one_printed_line,
+            [
+                (sentence.text, sentence.page_layout.page_number)
+                for sentence in block.sentences
+            ],
+        )
+    return ("table", block.depth, block.name)
+
+
+# (the structural information, the chapters, what is expected: the blocks as
+# plain values, and the warnings). They were told by the breaking into a tree,
+# before it was deleted.
 SCENARIOS = [
-    (_StructuralInfo, SUB_CHAPTERS),
-    (_TwoLevels, SUB_CHAPTERS),
-    (_OneLevel, SUB_CHAPTERS),
-    (_StructuralInfo, SECTIONS),
-    (_StructuralInfo, A_SECTION_NAME_ENDING_A_PAGE),
-    (_TwoLevels, A_SUB_CHAPTER_NAME_ENDING_A_PAGE),
-    (_StructuralInfo, A_SUB_CHAPTER_NAME_ENDING_A_PAGE),
-    (_StructuralInfo, A_HIGHER_NAME_AFTER_A_SECTION_NAME_ENDING_A_PAGE),
-    (_StructuralInfo, SEVERAL_CHAPTERS),
-    (_StructuralInfo, EMPTY_THINGS),
+    (
+        _StructuralInfo,
+        SUB_CHAPTERS,
+        (
+            [
+                ("heading", 1, "Chapter", "Part One", 0, [0, 1, 2]),
+                ("paragraph", 1, 0, True, [("Before any name.", 0)]),
+                ("paragraph", 1, 0, False, [("A second paragraph of two lines.", 0)]),
+                ("heading", 2, "SubChapter", "Alpha", 0, []),
+                ("paragraph", 2, 0, True, [("Body of alpha.", 0)]),
+                ("paragraph", 2, 0, True, [("More of alpha.", 0)]),
+                ("paragraph", 2, 1, True, [("Alpha goes on.", 1)]),
+                ("paragraph", 2, 1, True, [("A blockquote follows.", 1)]),
+                ("blockquote", 2, 1, False, [("Quoted line one quoted line two", 1)]),
+                ("heading", 2, "SubChapter", "Beta", 1, []),
+                ("paragraph", 2, 1, True, [("Body of beta.", 1)]),
+                ("paragraph", 2, 2, True, [("Beta goes on.", 2)]),
+            ],
+            [
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+            ],
+        ),
+    ),
+    (
+        _TwoLevels,
+        SUB_CHAPTERS,
+        (
+            [
+                ("heading", 1, "Chapter", "Part One", 0, [0, 1, 2]),
+                ("paragraph", 1, 0, True, [("Before any name.", 0)]),
+                ("paragraph", 1, 0, False, [("A second paragraph of two lines.", 0)]),
+                ("heading", 2, "SubChapter", "Alpha", 0, []),
+                ("paragraph", 2, 0, True, [("Body of alpha.", 0)]),
+                ("paragraph", 2, 0, True, [("More of alpha.", 0)]),
+                ("paragraph", 2, 1, True, [("Alpha goes on.", 1)]),
+                ("paragraph", 2, 1, True, [("A blockquote follows.", 1)]),
+                ("blockquote", 2, 1, False, [("Quoted line one quoted line two", 1)]),
+                ("heading", 2, "SubChapter", "Beta", 1, []),
+                ("paragraph", 2, 1, True, [("Body of beta.", 1)]),
+                ("paragraph", 2, 2, True, [("Beta goes on.", 2)]),
+            ],
+            ["Sublevel name not found.", "Sublevel name not found."],
+        ),
+    ),
+    (
+        _OneLevel,
+        SUB_CHAPTERS,
+        (
+            [
+                ("heading", 1, "Chapter", "Part One", 0, [0, 1, 2]),
+                ("paragraph", 1, 0, True, [("Before any name.", 0)]),
+                (
+                    "paragraph",
+                    1,
+                    0,
+                    False,
+                    [("A second paragraph of two lines.", 0), ("1.", 0), ("Alpha", 0)],
+                ),
+                ("paragraph", 1, 0, True, [("Body of alpha.", 0)]),
+                ("paragraph", 1, 0, True, [("More of alpha.", 0)]),
+                ("paragraph", 1, 1, True, [("Alpha goes on.", 1)]),
+                ("paragraph", 1, 1, True, [("A blockquote follows.", 1)]),
+                ("blockquote", 1, 1, False, [("Quoted line one quoted line two", 1)]),
+                ("paragraph", 1, 1, True, [("2.", 1), ("Beta", 1)]),
+                ("paragraph", 1, 1, True, [("Body of beta.", 1)]),
+                ("paragraph", 1, 2, True, [("Beta goes on.", 2)]),
+            ],
+            [],
+        ),
+    ),
+    (
+        _StructuralInfo,
+        SECTIONS,
+        (
+            [
+                ("heading", 1, "Chapter", "Part One", 0, [0, 1, 2]),
+                ("heading", 2, "SubChapter", "Alpha", 0, []),
+                ("paragraph", 2, 0, True, [("Alpha opens.", 0)]),
+                ("heading", 3, "Section", "Section A", 0, []),
+                ("paragraph", 3, 0, True, [("Text of section A.", 0)]),
+                ("paragraph", 3, 1, True, [("Section A goes on on the next page.", 1)]),
+                ("heading", 3, "Section", "Section B", 1, []),
+                ("paragraph", 3, 1, True, [("Text of section B.", 1)]),
+                ("heading", 2, "SubChapter", "Beta", 1, []),
+                ("paragraph", 2, 1, True, [("Text of beta, in no section.", 1)]),
+                ("paragraph", 2, 2, True, [("Beta goes on.", 2)]),
+                ("heading", 3, "Section", "Section C", 2, []),
+                ("paragraph", 3, 2, True, [("Text of C.", 2)]),
+            ],
+            [
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+            ],
+        ),
+    ),
+    (
+        _StructuralInfo,
+        A_SECTION_NAME_ENDING_A_PAGE,
+        (
+            [
+                ("heading", 1, "Chapter", "Part One", 0, [0, 1, 2, 3]),
+                ("heading", 2, "SubChapter", "Alpha", 0, []),
+                ("paragraph", 2, 0, True, [("Alpha opens.", 0)]),
+                ("heading", 3, "Section", "Section A", 0, []),
+                (
+                    "paragraph",
+                    3,
+                    1,
+                    True,
+                    [("Text of section A, named at the end of the page before.", 1)],
+                ),
+                ("paragraph", 3, 2, True, [("It goes on.", 2)]),
+                ("heading", 3, "Section", "Section B", 2, []),
+                ("paragraph", 3, 3, True, [("Text of section B.", 3)]),
+            ],
+            [
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+            ],
+        ),
+    ),
+    (
+        _TwoLevels,
+        A_SUB_CHAPTER_NAME_ENDING_A_PAGE,
+        (
+            [
+                ("heading", 1, "Chapter", "Part One", 0, [0, 1]),
+                ("heading", 2, "SubChapter", "Alpha", 0, []),
+                ("paragraph", 2, 0, True, [("Alpha opens.", 0)]),
+                ("heading", 2, "SubChapter", "Beta", 0, []),
+                (
+                    "paragraph",
+                    2,
+                    1,
+                    True,
+                    [("Text of beta, whose name ended the page before.", 1)],
+                ),
+            ],
+            [],
+        ),
+    ),
+    (
+        _StructuralInfo,
+        A_SUB_CHAPTER_NAME_ENDING_A_PAGE,
+        (
+            [
+                ("heading", 1, "Chapter", "Part One", 0, [0, 1]),
+                ("heading", 2, "SubChapter", "Alpha", 0, []),
+                ("paragraph", 2, 0, True, [("Alpha opens.", 0)]),
+                ("heading", 2, "SubChapter", "Beta", 0, []),
+                (
+                    "paragraph",
+                    2,
+                    1,
+                    True,
+                    [("Text of beta, whose name ended the page before.", 1)],
+                ),
+            ],
+            ["Sublevel name not found.", "Sublevel name not found."],
+        ),
+    ),
+    (
+        _StructuralInfo,
+        A_HIGHER_NAME_AFTER_A_SECTION_NAME_ENDING_A_PAGE,
+        (
+            [
+                ("heading", 1, "Chapter", "Part One", 0, [0, 1]),
+                ("heading", 2, "SubChapter", "Alpha", 0, []),
+                ("paragraph", 2, 0, True, [("Alpha opens.", 0)]),
+                ("heading", 2, "SubChapter", "Beta", 1, []),
+                ("paragraph", 2, 1, True, [("Text of beta.", 1)]),
+            ],
+            [
+                "Sublevel name not found.",
+                "The name 'Section A\\n' ends a page but the next page starts with a name of a higher level: it is left out.",
+                "Sublevel name not found.",
+            ],
+        ),
+    ),
+    (
+        _StructuralInfo,
+        SEVERAL_CHAPTERS,
+        (
+            [
+                ("heading", 1, "Chapter", "First", 0, [0]),
+                ("heading", 2, "SubChapter", "Alpha", 0, []),
+                ("paragraph", 2, 0, True, [("A.", 0)]),
+                ("heading", 3, "Section", "Section A", 0, []),
+                ("paragraph", 3, 0, True, [("B.", 0)]),
+                ("heading", 1, "Chapter", "Second", 1, [1, 2]),
+                ("paragraph", 1, 1, True, [("Text without a name.", 1)]),
+                ("heading", 2, "SubChapter", "Gamma", 2, []),
+                ("paragraph", 2, 2, True, [("C.", 2)]),
+            ],
+            [
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+                "Sublevel name not found.",
+            ],
+        ),
+    ),
+    (
+        _StructuralInfo,
+        EMPTY_THINGS,
+        (
+            [
+                ("heading", 1, "Chapter", "Part One", 0, [0, 1]),
+                ("heading", 2, "SubChapter", "Alpha", 0, []),
+                ("paragraph", 2, 0, True, [("Only text.", 0)]),
+            ],
+            [
+                "Sublevel name not found.",
+                "Skipping paragraph with empty text.",
+                "Skipping paragraph with empty text.",
+                "level with NO text.",
+            ],
+        ),
+    ),
 ]
 
 
-@pytest.mark.parametrize("info_class, chapters", SCENARIOS)
-def test_the_blocks_are_those_of_the_tree(info_class, chapters, caplog):
-    base = _chapters(*chapters)
-
-    def make_chapters():
-        return _copies(base)
-
-    on_the_tree, warnings_of_the_tree = _on_the_tree(
-        info_class(), make_chapters, caplog
-    )
-    without_a_tree, warnings_without_a_tree = _without_a_tree(
-        info_class(), make_chapters, caplog
-    )
-    assert without_a_tree.blocks == on_the_tree.blocks
-    assert warnings_without_a_tree == warnings_of_the_tree
-    assert on_the_tree.blocks, "the scenario holds blocks"
+@pytest.mark.parametrize("info_class, chapters, expected", SCENARIOS)
+def test_the_levels_are_broken_into_the_expected_blocks(
+    info_class, chapters, expected, caplog
+):
+    flow, warnings = _without_a_tree(info_class(), lambda: _chapters(*chapters), caplog)
+    assert ([_outline(block) for block in flow.blocks], warnings) == expected
+    assert [block.id for block in flow.blocks] == list(range(len(flow.blocks)))
 
 
 def test_the_scenarios_hold_what_they_are_about():

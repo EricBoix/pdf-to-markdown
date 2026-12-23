@@ -1,20 +1,36 @@
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Protocol
 
 from .BlockMaker import BlockMaker
 from .BlockSequence import BlockSequence
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
 from .FontBlockMarker import FontBlockMarker
-from .LevelBreaker import ContentWithLayout, Splitter, TextWithLayout
 from .PageLayout import PageLayout
 from .Part import Part, PartKind
 from .TableRegistry import TableRegistry
+from .TextWithLayout import ContentWithLayout, TextWithLayout
 from .TextSanitizer import TextSanitizer
 from .typo_rules import (
     LevelIsOnItsPrintedPage,
     UppercaseNameSplitAcrossLinesIsOneWord,
 )
+
+
+class LevelSplitter(Protocol):
+    """Protocol for level splitters.
+
+    What split() returns depends on the level that is split:
+    - the splitter of a level of sub-chapters returns the text cut around the
+      names of the sub-chapters, as a list of str: the text standing before the
+      first name if any, then alternately the text holding a name and the text
+      of that sub-chapter;
+    - the splitter of a level of paragraphs returns a list of Parts (see
+      ParagraphAndBlockquoteSplitter).
+    """
+
+    def split(self, content_text: str) -> list[str] | list[Part]: ...
+    def get_sublevel_name(self, content_text: str) -> str | None: ...
 
 
 @dataclass(frozen=True)
@@ -43,22 +59,22 @@ class BlockBreakingContext:
 
 
 class BlockBreaker:
-    """Breaks a level into sublevels using a splitter, as LevelBreaker does, but
-    appends blocks to a BlockSequence instead of building a tree: the heading of a
-    sublevel, then what it holds. The level is told by the index of its heading.
+    """Breaks a level into sublevels using a splitter: appends to a BlockSequence the
+    heading of each sublevel it finds, then what it holds. The level is told by the
+    index of its heading.
 
-    The algorithm is that of LevelBreaker (see docs/design_level_breaking.md): the
-    text of a level is cut around the names of its sublevels, a name that ends a
+    The text of a level is cut around the names of its sublevels, a name that ends a
     page is carried to the next text, a text that no name precedes goes on in the
-    level that is open. What changes is where the work in progress stands: the text
-    of a sublevel is handed to the callback instead of held by an object, and the
-    open level is the last one that the sequence made.
+    level that is open (see docs/design_level_breaking.md, written when this
+    replaced the breaking into a tree). The work in progress stands in the sequence:
+    the text of a sublevel is handed to the callback, and the open level is the last
+    one that the sequence made.
     """
 
     def __init__(
         self,
         level: int,
-        level_splitter: Splitter,
+        level_splitter: LevelSplitter,
         context: BlockBreakingContext,
         sublevel_depth: int | None = None,
         sublevel_label: str = "",

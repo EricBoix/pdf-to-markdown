@@ -334,7 +334,7 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
         self.implicit_list_placement = ImplicitListPlacement()
         # Whether the original document sets the paragraph as one printed line,
         # as the lines of a list whose items are all indented are (see
-        # ImplicitListAnnotator). Set by the LevelBreaker.
+        # ImplicitListAnnotator). Set by the BlockMaker.
         self.is_one_printed_line = False
 
     remove_sentence = DocumentHierarchicalLevel.remove_sublevel

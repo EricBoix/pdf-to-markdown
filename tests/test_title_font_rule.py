@@ -119,7 +119,7 @@ class TestMarker:
 
 class TestMarkingTheEndingTitleAlone:
     """The title that ends a page is marked before the text is split into the levels
-    that a title names (see LevelBreaker): only the title is marked then, the
+    that a title names (see BlockBreaker): only the title is marked then, the
     captions and the boxes are left to the splitter of paragraphs."""
 
     def test_the_last_line_set_in_a_title_font_becomes_a_placeholder(self):

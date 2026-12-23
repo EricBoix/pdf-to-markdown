@@ -15,7 +15,7 @@ class VerseLineEndsAreKept(TypoRule):
     item). A paragraph that is written with such breaks is never re-wrapped to a
     maximum line length (see LineWrapper).
 
-    Action sites: DocumentBuilder.break_paragraph_into_sentences (the line ends of
+    Action sites: BlockMaker.sentences (the line ends of
     the sentences are kept only when the rule holds) and
     MarkdownWriter.paragraph_lines. Only the paragraphs are concerned, not the
     blockquotes, the captions nor the tables.

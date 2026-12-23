@@ -4,8 +4,8 @@ from .BlockSequence import BlockSequence
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Flow import Flow
 from .FontBlockMarker import FontBlockMarker
-from .LevelBreaker import ContentWithLayout, TextWithLayout
 from .TableRegistry import TableRegistry
+from .TextWithLayout import ContentWithLayout, TextWithLayout
 
 
 class DocumentBlockBreaker:

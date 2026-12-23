@@ -23,7 +23,7 @@ class TitleEndingAPageIsSetInATitleFont(TypoRule):
     layer tags the spans of that style. The line must be the last text of the page
     and be read entirely from the last span, which is of that style.
 
-    Action site: FontBlockMarker.mark_ending_title (called by LevelBreaker before
+    Action site: FontBlockMarker.mark_ending_title (called by BlockBreaker before
     the text is split into the levels that a title names), which replaces the
     line by its placeholder (TitlePlaceholder) that the splitter of the level
     reads. Trap: a rule that holds without any declared title style.

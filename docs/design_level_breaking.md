@@ -162,3 +162,24 @@ one commit by the user.
 3. **`DocumentBreaker` and step 8.** 7d and step 8 (building leaves the
    constructor) touch the same places (`document.add_chapter`, `get_document`):
    do 7d first, and let step 8 find a document that is only filled at the end.
+
+## What was done
+
+- **7a** (2026-12-23): `BlockMaker`, the leaves as pure functions, used by the
+  tree path too.
+- **7b**: `BlockSequence`, `BlockBreaker` and `DocumentBlockBreaker` beside the
+  tree path; a temporary check in `build_document` asserted that the two flows
+  are equal on every book (all six passed, the three-level books among them);
+  ten scenarios compared the two paths (trees, warnings).
+- **7c**: the switch. `build_document` takes the flow from
+  `DocumentBlockBreaker`; `LevelBreaker`, `LevelBreakingContext` and the
+  `break_*` handlers of `DocumentBuilder` are deleted (`LevelBreaker.py` became
+  `TextWithLayout.py`, which keeps the two small types that survive); the scenarios
+  are explicit expectations in `tests/test_block_breaker.py`, the tests of
+  `LevelBreaker` are ported (`test_level_breaker*.py`). Three warnings name a
+  level by its label, name and depth instead of by an object.
+- Decisions taken without a question put to the user (the user said
+  "proceed"): the sequence is a class of its own (`BlockSequence`); the level
+  handed to the breaker is the index of its heading in the sequence, no new
+  value; 7d is not done yet (`DocumentBreaker` still builds `TopLevelChapter`
+  objects that hold the pages).

@@ -10,7 +10,7 @@ class LevelIsOnItsPrintedPage(TypoRule):
     Implicit rule: a design choice of pdf-to-markdown, always true. A reader who
     cites a level must land on its exact page.
 
-    It acts in LevelBreaker.break_into_sublevels, where the name of a level may be
+    It acts in BlockBreaker.break_into_sublevels, where the name of a level may be
     printed on a page and the text it names start on the next one.
     """
 

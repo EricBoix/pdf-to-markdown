@@ -10,7 +10,7 @@ class TitlePlaceholder:
     the titles of a book needs blank lines after the title and a centering that
     the layout text does not always give. The splitter of the level that the
     title names reads the placeholder as the name of a sublevel (see
-    LevelBreaker).
+    BlockBreaker).
     """
 
     PATTERN = re.compile(r"^<<title:(?P<title_text>[^\n]*?)>>$", re.MULTILINE)

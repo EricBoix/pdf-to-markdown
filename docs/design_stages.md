@@ -36,8 +36,9 @@ construction thus runs inside the constructor.
      footnote marks, the tables, the geometry. They reach the builder through
      attributes (`page_notes`, `dropped_footnote_marks`) and registries.
 
-3. **Levels into paragraphs and sentences** (`DocumentBuilder.break_level`,
-   with `LevelBreaker`).
+3. **Levels into paragraphs and sentences** (`DocumentBlockBreaker.break_chapters`,
+   with `BlockBreaker` and `BlockMaker`: blocks without a tree, since move 7 of
+   the plan; the tree breaking by `LevelBreaker` is gone).
    - Walks the top level chapters and breaks each text into meso chapters, then
      into paragraphs, then into sentences (`SentencesEndWhereTheEnglishTokenizerSaysSo`),
      and sanitizes the cells of the tables.
@@ -199,8 +200,10 @@ of a pass.
 
 ## What is left to decide when the passes are read
 
-1. **Level breaking as blocks.** `LevelBreaker` builds the hierarchy while it
-   splits the text with the patterns of the names of the levels, carrying names
+1. **Level breaking as blocks.** Settled by move 7 (`design_level_breaking.md`):
+   the breaker appends the blocks to a sequence, the tree is built last. It was
+   a question when written: `LevelBreaker` built the hierarchy while it
+   split the text with the patterns of the names of the levels, carrying names
    from a page to the next. Producing a flat sequence of heading blocks and
    building the hierarchy last must give the same chapters, with the same pages
    attributed to each. This is the largest design question of the stages.

@@ -16,7 +16,7 @@ class FontBlockMarker:
     and a caption is replaced by its placeholder (rule CaptionIsSetInACaptionFont).
 
     This happens when the text of a page reaches the splitter of paragraphs
-    (LevelBreaker), not when the page is extracted: the chapters, the
+    (BlockBreaker), not when the page is extracted: the chapters, the
     sub-chapters and the sections are found in the text as the page printed it,
     and nothing that this marker adds can disturb their patterns. The one
     exception is the title that ends a page (rule

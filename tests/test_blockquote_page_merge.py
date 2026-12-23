@@ -22,7 +22,6 @@ def _paragraph(paragraph_class, page_number, *sentence_texts):
         paragraph.add_sublevel(
             Sentence(sentence_text, PageLayout(page_number + 1, page_number))
         )
-    paragraph.renumber_sublevels()
     return paragraph
 
 
@@ -59,7 +58,6 @@ def _merge(structural_info, page_numbers, *paragraphs):
         )
     for paragraph in paragraphs:
         chapter.add_sublevel(paragraph)
-    chapter.renumber_sublevels()
     merger = ParagraphMerger(structural_info)
     return (
         merged(merger, "merge_blockquotes", chapter).get_chapters()[0].get_sublevels()
@@ -129,7 +127,6 @@ def _merge_captions(structural_info, page_numbers, *paragraphs):
         )
     for paragraph in paragraphs:
         chapter.add_sublevel(paragraph)
-    chapter.renumber_sublevels()
     merger = ParagraphMerger(structural_info)
     return merged(merger, "merge_captions", chapter).get_chapters()[0].get_sublevels()
 

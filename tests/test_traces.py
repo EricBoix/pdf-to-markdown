@@ -1,6 +1,13 @@
 """The debugging utilities of Traces: what they print of a built document."""
 
-from pdf_to_markdown import Document, PageLayout, Paragraph, Sentence, TopLevelChapter
+from pdf_to_markdown import (
+    Document,
+    Numbering,
+    PageLayout,
+    Paragraph,
+    Sentence,
+    TopLevelChapter,
+)
 from pdf_to_markdown.Traces import PrintDocument
 
 
@@ -14,9 +21,7 @@ def _document():
     chapter.add_sublevel(paragraph)
     document = Document("The Book")
     document.add_chapter(chapter)
-    document.renumber_sublevels()
-    chapter.renumber_sublevels()
-    paragraph.renumber_sublevels()
+    Numbering.apply(document)
     return document
 
 
@@ -31,5 +36,13 @@ def test_the_sentences_are_printed_with_their_reference(capsys):
     PrintDocument(_document()).sentences()
     printed = capsys.readouterr().out
     assert "It is calm." in printed
-    assert "[Reference: Source document: The Book, Chapter: Chapter One" in printed
-    assert "sentence number 1 on page iv" in printed
+    assert (
+        "Source document: The Book, Chapter 'Chapter One', sentence [1:1.1] "
+        "(page iv, pdf page 3)"
+    ) in printed
+    assert "[1:1.2]" in printed
+    # The paragraph says the same, for a paragraph
+    assert (
+        "### Source document: The Book, Chapter 'Chapter One', paragraph [1:1] "
+        "(page iv, pdf page 3)"
+    ) in printed

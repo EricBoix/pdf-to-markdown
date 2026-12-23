@@ -27,7 +27,6 @@ def _paragraph(paragraph_class, page_number, *sentence_texts):
     paragraph = paragraph_class(layout)
     for text in sentence_texts:
         paragraph.add_sublevel(Sentence(text, layout))
-    paragraph.renumber_sublevels()
     return paragraph
 
 
@@ -36,7 +35,6 @@ def _markdown_lines(*paragraphs, page_markers=True):
     chapter.page_layout = PageLayout(1, 0)
     for paragraph in paragraphs:
         chapter.add_sublevel(paragraph)
-    chapter.renumber_sublevels()
     document = Document("Test")
     document.add_chapter(chapter)
     deduplicator = BlockquoteDeduplicator(BlockquoteRepeatingParagraphIsDropped())

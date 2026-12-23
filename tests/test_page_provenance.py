@@ -27,7 +27,6 @@ def _paragraph(reader_page_number, page_number, *sentence_texts):
         paragraph.add_sublevel(
             Sentence(sentence_text, PageLayout(reader_page_number, page_number))
         )
-    paragraph.renumber_sublevels()
     return paragraph
 
 
@@ -55,7 +54,6 @@ def _merge_paragraphs(structural_info, pages, *paragraphs):
         )
     for paragraph in paragraphs:
         chapter.add_sublevel(paragraph)
-    chapter.renumber_sublevels()
     document = merged(ParagraphMerger(structural_info), "merge_paragraphs", chapter)
     return document.get_chapters()[0].get_sublevels()
 

@@ -8,6 +8,7 @@ from .DroppedFootnoteMark import DroppedFootnoteMark
 from .LineWrapper import LineWrapper
 from .PageLayout import PageLayout
 from .PagePlan import PagePlan
+from .PositionalReference import PositionalReference
 from .WritingSettings import WritingSettings
 
 # Type variable for sublevel types in DocumentHierarchicalLevel
@@ -17,19 +18,17 @@ T = TypeVar("T", bound="DocumentHierarchicalLevel | None")
 L = TypeVar("L")
 
 
-class Numbered:
+class Referenced:
+    """What an element of the document holds of its place in the book: its
+    positional reference (see PositionalReference), set once by Numbering.apply
+    when the document is final, and by nothing else."""
+
     def __init__(self) -> None:
-        # Numbering of this hierarchical level is the position within the
-        # container of the owning hierarchical level. Note that this numbering
-        # is for human consumption and thus starts at 1, not 0.
-        self._number: int | None = None
-
-    @property
-    def number(self) -> int | None:
-        return self._number
-
-    def set_number(self, number: int) -> None:
-        self._number = number
+        # Where the element stands, by position only (the position among the
+        # levels, or among the leaves, of the level that holds it, or the position
+        # of a sentence in its paragraph: counted from 1, for human consumption).
+        # None until the document is numbered.
+        self.reference: PositionalReference | None = None
 
 
 class Parent:
@@ -53,7 +52,7 @@ class Parent:
         return level
 
 
-class Sentence(Numbered, Parent):
+class Sentence(Referenced, Parent):
     """
     A sentence _has_ a Layout (a page identifier for the reader to retrieve it)
     """
@@ -91,24 +90,8 @@ class Sentence(Numbered, Parent):
                 words[last_word] += LineWrapper.unbreakable(" ") + comment
         return words
 
-    def get_document_reference_long(self) -> str:
-        # Paragraphs are nameless so we must grab the grand-parent
-        owner_name = (
-            self.owning_hierarchical_level.owning_hierarchical_level.name
-            if self.owning_hierarchical_level
-            else "unknown"
-        )
-        paragraph_number = (
-            self.owning_hierarchical_level.number
-            if self.owning_hierarchical_level
-            else "unknown"
-        )
-        page_reader = self.page_layout.reader_page_number if self.page_layout else "?"
 
-        return f"Source document: {self.hierarchical_toplevel.get_title()}, Chapter: {owner_name}, paragraph number {paragraph_number}, sentence number {self._number} on page {page_reader}"
-
-
-class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
+class DocumentHierarchicalLevel(ABC, Generic[T, L], Referenced, Parent):
     """
     A chapter, a sub-chapter, a sub-sub-chapter, with an optional list of sublevels.
     The type parameter T specifies the allowed sublevel type (a level) and the
@@ -118,7 +101,7 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
     _logger = logging.getLogger("pdf_to_markdown")
 
     def __init__(self, name: str) -> None:
-        Numbered.__init__(self)
+        Referenced.__init__(self)
         Parent.__init__(self)
         self.name: str = name
         if not self.name:
@@ -141,33 +124,6 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
         """The elements of the document that this level holds. None when it has
         no sublevel at all."""
         return self.sublevels
-
-    def renumber_sublevels(self) -> None:
-        if self.sublevels:
-            for index, sublevel in enumerate(self.sublevels, start=1):
-                sublevel.set_number(index)
-
-    def _get_document_reference_long_of_owned_level(self, reference_start: str) -> str:
-        """The reference within the document of a level that is owned by another
-        level, for human consumption: the given start of the reference, then
-        the name of the owning level and the pages of this level."""
-        owner_name = (
-            self.owning_hierarchical_level.name
-            if self.owning_hierarchical_level
-            else "unknown"
-        )
-        page_reader = self.page_layout.reader_page_number if self.page_layout else "?"
-        page_num = self.page_layout.page_number if self.page_layout else "?"
-        return (
-            reference_start
-            # Just to add parentheses
-            + repr(owner_name)
-            + ", page "
-            + str(page_reader)
-            + " (index page number "
-            + str(page_num)
-            + ")"
-        )
 
     def implicit_list_entries(self) -> "list[tuple | None]":
         """What the ImplicitListAnnotator is told about each sublevel: the (text,
@@ -212,12 +168,6 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
         self.is_one_printed_line = False
 
     get_sentences = DocumentHierarchicalLevel.get_sublevels
-
-    def get_document_reference_long(self) -> str:
-        # A reference within the document for human consumption.
-        return self._get_document_reference_long_of_owned_level(
-            "Paragraph " + str(self._number) + " of subchapter "
-        )
 
     def get_markdown_text(self) -> str:
         """The text of the paragraph, as written in markdown (no list role)."""
@@ -270,7 +220,7 @@ class CaptionParagraph(Paragraph):
         Paragraph.__init__(self, layout)
 
 
-class Table(Numbered, Parent):
+class Table(Referenced, Parent):
     """A table of the original document, a leaf of the hierarchy (like a Sentence).
 
     Its cells are text: it is not broken into sentences. A table is cut out of
@@ -288,7 +238,7 @@ class Table(Numbered, Parent):
         has_column_headings: bool,
         rows: list[list[str]],
     ) -> None:
-        Numbered.__init__(self)
+        Referenced.__init__(self)
         Parent.__init__(self)
         self.name = name
         self.caption = caption
@@ -305,10 +255,6 @@ class Table(Numbered, Parent):
         """A table has no sentences (this is for the callers walking paragraphs)."""
         return None
 
-    def get_document_reference_long(self) -> str:
-        page_reader = self.page_layout.reader_page_number if self.page_layout else "?"
-        return f"Table {self.name!r} (page {page_reader})"
-
 
 # The leaves that a paragraph holds directly, and those that a chapter (of any
 # depth) and the document hold directly.
@@ -323,12 +269,6 @@ class ChapterLevel(DocumentHierarchicalLevel[T, ChapterLeaf]):
 
     label: str
     depth: int
-
-    def get_document_reference_long(self) -> str:
-        """A reference within the document for human consumption."""
-        return self._get_document_reference_long_of_owned_level(
-            self.label + " " + str(self._number)
-        )
 
     add_chapter = DocumentHierarchicalLevel.add_sublevel
     get_chapters = DocumentHierarchicalLevel.get_sublevels

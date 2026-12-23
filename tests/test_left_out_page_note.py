@@ -33,7 +33,6 @@ def _paragraph(*sentences):
     paragraph = Paragraph(sentences[0][1])
     for text, layout in sentences:
         paragraph.add_sublevel(Sentence(text, layout))
-    paragraph.renumber_sublevels()
     return paragraph
 
 
@@ -42,7 +41,6 @@ def _lines(leaves, left_out_pages, page_markers=True, diagnostics=None):
     chapter.page_layout = PAGE_IV
     for leaf in leaves:
         chapter.add_sublevel(leaf)
-    chapter.renumber_sublevels()
     document = Document("Test")
     document.add_chapter(chapter)
     document.page_plan = PagePlacer(diagnostics=diagnostics).place(
@@ -108,7 +106,6 @@ class TestInserter:
         chapter.page_layout = PAGE_IV
         chapter.add_sublevel(_paragraph(("First.", PAGE_IV)))
         chapter.add_sublevel(_paragraph(("Last.", PageLayout(9, 8))))
-        chapter.renumber_sublevels()
         document = Document("Test")
         document.add_chapter(chapter)
         inserter = PagePlacer()
@@ -174,7 +171,6 @@ class TestPageNotes:
         chapter.page_layout = PAGE_IV
         for leaf in leaves:
             chapter.add_sublevel(leaf)
-        chapter.renumber_sublevels()
         document = Document("Test")
         document.add_chapter(chapter)
         document.page_plan = PagePlacer(diagnostics=diagnostics).place(
@@ -224,7 +220,6 @@ class TestPageNotes:
         chapter = TopLevelChapter("Chapter")
         chapter.page_layout = PAGE_IV
         chapter.add_sublevel(_paragraph(("First.", PAGE_IV)))
-        chapter.renumber_sublevels()
         document = Document("Test")
         document.add_chapter(chapter)
         inserter.place(

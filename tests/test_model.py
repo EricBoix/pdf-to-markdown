@@ -72,14 +72,6 @@ class TestDocumentHierarchicalLevel:
         chapter.add_sublevel(para)
         assert para.owning_hierarchical_level is chapter
 
-    def test_renumber_sublevels_produces_one_based_indices(self):
-        chapter = self._chapter_with_doc()
-        for page_number in range(3):
-            chapter.add_sublevel(self._para(page_number))
-        chapter.renumber_sublevels()
-        for index, sublevel in enumerate(chapter.get_sublevels(), start=1):
-            assert sublevel.number == index
-
 
 class TestParagraphToMarkdown:
     def test_sentences_joined_into_paragraph(self, tmp_path):

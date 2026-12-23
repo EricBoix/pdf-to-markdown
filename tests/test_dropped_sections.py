@@ -65,7 +65,7 @@ def test_dropped_chapter_is_case_insensitive(pdf_path):
     document = _build_document(pdf_path, _DroppingChapterTwoStructuralInfo())
     chapters = document.get_chapters()
     assert [chapter.name for chapter in chapters] == ["Chapter One"]
-    assert chapters[0].number == 1
+    assert chapters[0].reference.text == "1"
 
 
 def test_unmatched_dropped_section_raises(pdf_path):
@@ -87,7 +87,7 @@ def test_every_level_with_the_title_is_dropped_at_any_depth():
     kept = document.get_chapters()[0]
     assert [chapter.name for chapter in kept.get_chapters()] == ["Other"]
     Numbering.apply(document)
-    assert kept.get_chapters()[0].number == 1
+    assert kept.get_chapters()[0].reference.text == "1.1"
 
 
 def test_a_dropped_section_leaves_a_note_where_it_stood():

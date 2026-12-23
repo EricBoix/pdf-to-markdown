@@ -6,6 +6,7 @@ import pytest
 from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
+    Numbering,
     BlockQuoteParagraph,
     ConverterError,
     Document,
@@ -42,7 +43,6 @@ def _paragraph(*sentences, paragraph_class=Paragraph):
     paragraph = paragraph_class(sentences[0][1])
     for text, layout in sentences:
         paragraph.add_sublevel(Sentence(text, layout))
-    paragraph.renumber_sublevels()
     return paragraph
 
 
@@ -51,7 +51,6 @@ def _chapter(*leaves, layout=PAGE_IV):
     chapter.page_layout = layout
     for leaf in leaves:
         chapter.add_sublevel(leaf)
-    chapter.renumber_sublevels()
     return chapter
 
 
@@ -177,15 +176,22 @@ class TestPagePlacer:
             "First.",
             "Second.",
         ]
-        assert [sentence.number for sentence in paragraph.get_sentences()] == [1, 2]
+        Numbering.apply(document)
+        assert [sentence.reference.text for sentence in paragraph.get_sentences()] == [
+            "1:1.1",
+            "1:1.2",
+        ]
 
     def test_page_comments_do_not_shift_the_numbers(self):
         chapter = _chapter(
             _paragraph(("First.", PAGE_IV)), _paragraph(("Second.", PAGE_V))
         )
-        _document(chapter)
-        chapter.renumber_sublevels()
-        assert [leaf.number for leaf in chapter.get_sublevels()] == [1, 2]
+        document = _document(chapter)
+        Numbering.apply(document)
+        assert [leaf.reference.text for leaf in chapter.get_sublevels()] == [
+            "1:1",
+            "1:2",
+        ]
 
     def test_level_without_a_known_page_gets_no_page_comment(self):
         chapter = _chapter(_paragraph(("First.", PAGE_IV)), layout=None)
@@ -409,7 +415,6 @@ class TestMarkersOfTheLevelsAndTheLeaves:
         sub_chapter = TopLevelChapter("Sub chapter")
         sub_chapter.page_layout = PAGE_V
         sub_chapter.add_sublevel(_paragraph(("Deep text.", PAGE_V)))
-        sub_chapter.renumber_sublevels()
         chapter = _chapter(_paragraph(("Before.", PAGE_IV)), sub_chapter)
         lines = _lines(chapter)
         assert lines[lines.index("<!-- page reader=v pdf=5 -->") + 2] == (
@@ -427,9 +432,7 @@ class TestLevelNamedOnThePageBeforeItsText:
         sub_chapter = TopLevelChapter("Named at the end of a page")
         sub_chapter.page_layout = PAGE_IV
         sub_chapter.add_sublevel(_paragraph(("Its text.", PAGE_V)))
-        sub_chapter.renumber_sublevels()
         chapter.add_sublevel(sub_chapter)
-        chapter.renumber_sublevels()
         assert _lines(chapter) == [
             "<!-- page reader=iv pdf=4 -->",
             "",

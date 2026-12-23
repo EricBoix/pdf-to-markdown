@@ -1,5 +1,6 @@
 import pypdf
 from .Errors import ConverterError
+from .ReferenceFormatter import ReferenceFormatter
 from .Model import (
     TopLevelChapter,
     MesoChapter,
@@ -69,7 +70,7 @@ class PrintDocument:
             for paragraph in chapter.get_sublevels():
                 print(
                     "Paragraph (ref:",
-                    paragraph.get_document_reference_long(),
+                    ReferenceFormatter.describe(paragraph),
                     "):\n",
                     (
                         paragraph.get_markdown_text()
@@ -115,12 +116,10 @@ class PrintDocument:
             raise ConverterError(f"Chapter {chapter.name} sublevel is of unknown type.")
 
     def _print_paragraph_and_sentences(self, paragraph) -> None:
-        print("###", paragraph.get_document_reference_long())
+        print("###", ReferenceFormatter.describe(paragraph))
         sentences = paragraph.get_sentences()
         if not sentences:
             print("PARAGRAPH IS EMPTY OF SENTENCES")
             return
         for sentence in sentences:
-            print(
-                f"{sentence.text} \n   [Reference: {sentence.get_document_reference_long()}]"
-            )
+            print(f"{sentence.text} \n   {ReferenceFormatter.describe(sentence)}")

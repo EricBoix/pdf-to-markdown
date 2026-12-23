@@ -51,11 +51,15 @@ def test_top_level_chapters_are_broken_into_numbered_sub_chapters(
         "Alpha",
         "Beta",
     ]
-    assert [sub_chapter.number for sub_chapter in first_part.get_sublevels()] == [1, 2]
+    assert [
+        sub_chapter.reference.text for sub_chapter in first_part.get_sublevels()
+    ] == ["1.1", "1.2"]
     assert [sub_chapter.name for sub_chapter in second_part.get_sublevels()] == [
         "Gamma"
     ]
-    assert [sub_chapter.number for sub_chapter in second_part.get_sublevels()] == [1]
+    assert [
+        sub_chapter.reference.text for sub_chapter in second_part.get_sublevels()
+    ] == ["2.1"]
 
 
 def test_sub_chapters_are_broken_into_sentences(top_level_chapter_document):

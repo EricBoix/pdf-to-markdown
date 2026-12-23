@@ -98,7 +98,10 @@ def test_the_levels_know_their_depth_and_their_label(section_document):
         (2, "Chapter"),
         (3, "Section"),
     ]
-    assert [sublevel.number for sublevel in part.get_sublevels()] == [1, 2]
+    assert [sublevel.reference.text for sublevel in part.get_sublevels()] == [
+        "1.1",
+        "1.2",
+    ]
 
 
 def test_the_levels_that_end_together_leave_a_single_blank_line(

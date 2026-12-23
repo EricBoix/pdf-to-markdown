@@ -626,7 +626,6 @@ class TestEndsAList:
 def paragraph(text, layout):
     item = Paragraph(layout)
     item.add_sublevel(Sentence(text, layout))
-    item.renumber_sublevels()
     return item
 
 
@@ -647,7 +646,6 @@ def markdown(paragraphs, declarations=(), page_markers=True, maximum_line_length
     chapter.page_layout = PAGE_ONE
     for item in paragraphs:
         chapter.add_sublevel(item)
-    chapter.renumber_sublevels()
     # (As the DocumentBuilder does: one paragraph per item, then the page breaks)
     chapter = arranged(chapter, declarations)
     document = Document("Test")
@@ -876,7 +874,6 @@ class TestItemArranger:
             "He runs.",
         ):
             glued.add_sublevel(Sentence(text, PAGE_ONE))
-        glued.renumber_sublevels()
         chapter = TopLevelChapter("Chapter")
         chapter.page_layout = PAGE_ONE
         for item in (
@@ -886,7 +883,6 @@ class TestItemArranger:
             paragraph("Outro.", PAGE_TWO),
         ):
             chapter.add_sublevel(item)
-        chapter.renumber_sublevels()
         return chapter
 
     def declaration(self, item_start_texts, glued=True):
@@ -917,12 +913,12 @@ class TestItemArranger:
             "Outro.",
         ]
         Numbering.apply(chapter)
-        assert [item.number for item in chapter.get_sublevels()] == [
-            1,
-            2,
-            3,
-            4,
-            5,
+        assert [item.reference.text for item in chapter.get_sublevels()] == [
+            ":1",
+            ":2",
+            ":3",
+            ":4",
+            ":5",
         ]
 
     def test_a_declaration_that_does_not_glue_cuts_nothing(self):
@@ -973,14 +969,16 @@ class TestItemArranger:
             paragraph("Last thing", PAGE_ONE),
         ):
             chapter.add_sublevel(item)
-        chapter.renumber_sublevels()
         chapter = arranged(chapter, [declaration("First", "Last", 0, 0)])
         assert [item.get_markdown_text() for item in chapter.get_sublevels()] == [
             "First thing, a lack of motivation.",
             "Last thing",
         ]
         Numbering.apply(chapter)
-        assert [item.number for item in chapter.get_sublevels()] == [1, 2]
+        assert [item.reference.text for item in chapter.get_sublevels()] == [
+            ":1",
+            ":2",
+        ]
 
     def test_the_lines_of_a_merged_item_are_broken_as_the_ones_of_a_paragraph(self):
         text = markdown(
@@ -1014,7 +1012,6 @@ class TestItemArranger:
         glued = Paragraph(PAGE_ONE)
         for sentence_text in ("Alpha one.", "Beta two."):
             glued.add_sublevel(Sentence(sentence_text, PAGE_ONE))
-        glued.renumber_sublevels()
         chapter = TopLevelChapter("Chapter")
         chapter.page_layout = PAGE_ONE
         for item in (
@@ -1025,7 +1022,6 @@ class TestItemArranger:
             paragraph("Outro.", PAGE_ONE),
         ):
             chapter.add_sublevel(item)
-        chapter.renumber_sublevels()
         declarations = [
             ImplicitListFontBasedDeclaration(
                 "diagram", ("bold_italic",), indented_lines=False
@@ -1044,12 +1040,10 @@ class TestItemArranger:
         glued = Paragraph(PAGE_ONE)
         for sentence_text in ("Ann one.", "Bob two.", "Cy three.", "More about Cy."):
             glued.add_sublevel(Sentence(sentence_text, PAGE_ONE))
-        glued.renumber_sublevels()
         chapter = TopLevelChapter("Chapter")
         chapter.page_layout = PAGE_ONE
         chapter.add_sublevel(glued)
         chapter.add_sublevel(paragraph("Cy last", PAGE_TWO))
-        chapter.renumber_sublevels()
         declarations = [
             ImplicitListGluedItemsDeclaration("trio", ("Ann", "Bob", "Cy"), (0, 1))
         ]

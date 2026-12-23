@@ -89,9 +89,7 @@ def _merge(
     for page_number, text in ((1, head_text), (2, tail_text)):
         paragraph = Paragraph(PageLayout(page_number + 1, page_number))
         paragraph.add_sublevel(Sentence(text, PageLayout(page_number + 1, page_number)))
-        paragraph.renumber_sublevels()
         chapter.add_sublevel(paragraph)
-    chapter.renumber_sublevels()
     merger = ParagraphMerger(structural_info_class(), page_geometries=page_geometries)
     return merged(merger, "merge_paragraphs", chapter).get_chapters()[0].get_sublevels()
 

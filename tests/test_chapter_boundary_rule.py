@@ -26,7 +26,6 @@ class _StructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
 def _paragraph(owner, page_number, text):
     paragraph = Paragraph(PageLayout(page_number + 1, page_number))
     paragraph.add_sublevel(Sentence(text, PageLayout(page_number + 1, page_number)))
-    paragraph.renumber_sublevels()
     owner.add_sublevel(paragraph)
     return paragraph
 

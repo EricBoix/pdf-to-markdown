@@ -46,9 +46,7 @@ def _document(*sentence_texts_by_paragraph):
         paragraph = Paragraph(layout)
         for text in sentence_texts:
             paragraph.add_sublevel(Sentence(text, layout))
-        paragraph.renumber_sublevels()
         chapter.add_sublevel(paragraph)
-    chapter.renumber_sublevels()
     document = Document("Test")
     document.add_chapter(chapter)
     return document

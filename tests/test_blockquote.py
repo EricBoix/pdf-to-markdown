@@ -116,7 +116,6 @@ def _paragraph(paragraph_class, page_number, *sentence_texts):
     paragraph = paragraph_class(PageLayout(page_number + 1, page_number))
     for sentence_text in sentence_texts:
         paragraph.add_sublevel(_sentence(sentence_text, page_number))
-    paragraph.renumber_sublevels()
     return paragraph
 
 
@@ -126,7 +125,6 @@ def _document_of(*paragraphs):
     document.add_chapter(chapter)
     for paragraph in paragraphs:
         chapter.add_sublevel(paragraph)
-    chapter.renumber_sublevels()
     return document, chapter
 
 
@@ -235,7 +233,7 @@ class TestBlockquoteDeduplicator:
         other = _paragraph(Paragraph, 1, "Other.")
         remaining = self._deduplicate(paragraph, blockquote, other)
         Numbering.apply(remaining[0].owning_hierarchical_level)
-        assert [sublevel.number for sublevel in remaining] == [1, 2]
+        assert [sublevel.reference.text for sublevel in remaining] == [":1", ":2"]
 
 
 class TestParagraphMergerIgnoresBlockquotes:
@@ -262,7 +260,6 @@ class TestParagraphMergerIgnoresBlockquotes:
             )
         for paragraph in paragraphs:
             chapter.add_sublevel(paragraph)
-        chapter.renumber_sublevels()
         merger = ParagraphMerger(self._StructuralInfo())
         return (
             merged(merger, "merge_paragraphs", chapter)

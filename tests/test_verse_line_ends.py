@@ -25,7 +25,6 @@ def _paragraph(*sentences):
     paragraph = Paragraph(PAGE)
     for text, line_ends in sentences:
         paragraph.add_sublevel(Sentence(text, PAGE, frozenset(line_ends)))
-    paragraph.renumber_sublevels()
     return paragraph
 
 

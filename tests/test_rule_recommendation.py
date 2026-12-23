@@ -123,9 +123,7 @@ def test_the_merger_records_the_page_breaks_it_asks_the_rules_about():
     for page_number, text in ((1, "An unfinished"), (2, "sentence.")):
         paragraph = Paragraph(PageLayout(page_number + 1, page_number))
         paragraph.add_sublevel(_sentence(text, page_number))
-        paragraph.renumber_sublevels()
         chapter.add_sublevel(paragraph)
-    chapter.renumber_sublevels()
     merger = ParagraphMerger(_MergingStructuralInfo())
     merged(merger, "merge_paragraphs", chapter)
     assert [(seen.head.text, seen.tail.text) for seen in merger.page_breaks_seen] == [

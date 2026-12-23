@@ -391,7 +391,6 @@ class TestTableInterruptsTheTextFlow:
             )
         for leaf in leaves:
             chapter.add_sublevel(leaf)
-        chapter.renumber_sublevels()
         return chapter
 
     @staticmethod
@@ -400,7 +399,6 @@ class TestTableInterruptsTheTextFlow:
         paragraph.add_sublevel(
             Sentence(sentence_text, PageLayout(page_number, page_number))
         )
-        paragraph.renumber_sublevels()
         return paragraph
 
     def test_paragraph_cut_by_a_page_break_is_merged_without_table(self):

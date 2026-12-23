@@ -71,7 +71,11 @@ class PrintDocument:
                     "Paragraph (ref:",
                     paragraph.get_document_reference_long(),
                     "):\n",
-                    paragraph.text,
+                    (
+                        paragraph.get_markdown_text()
+                        if isinstance(paragraph, Paragraph)
+                        else None
+                    ),
                     "\n",
                 )
 

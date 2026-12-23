@@ -121,6 +121,8 @@ from .ParagraphBlock import ParagraphBlock, ParagraphKind
 from .TableBlock import TableBlock
 from .Flow import Block, Flow
 from .BlockMaker import BlockMaker
+from .BlockSequence import BlockSequence
+from .DocumentBlockBreaker import DocumentBlockBreaker
 from .FlowReader import FlowReader
 from .TreeBuilder import TreeBuilder
 from .PageLayout import PageLayout

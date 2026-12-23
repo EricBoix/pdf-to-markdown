@@ -33,6 +33,13 @@ class LevelIsOnItsPrintedPage(TypoRule):
 
         A trap, not a decision. It only runs where the rule acts: it cannot see
         a level that other code put on a wrong page."""
+        return self.page_contradicts(level.page_layout, name_layout)
+
+    def page_contradicts(
+        self, level_layout: PageLayout, name_layout: PageLayout | None
+    ) -> bool:
+        """Whether a level on the page level_layout is not on the page where its
+        name is printed (see contradicted_by)."""
         if name_layout is None:
             return False
-        return level.page_layout.page_number != name_layout.page_number
+        return level_layout.page_number != name_layout.page_number

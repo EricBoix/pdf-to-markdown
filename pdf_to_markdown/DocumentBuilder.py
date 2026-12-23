@@ -36,6 +36,7 @@ from .BlockquoteDeduplicator import BlockquoteDeduplicator
 from .PagePlacer import PagePlacer
 from .PageBreakSeen import PageBreakSeen
 from .BlockMaker import BlockMaker
+from .DocumentBlockBreaker import DocumentBlockBreaker
 from .FlowReader import FlowReader
 from .SectionDropper import SectionDropper
 from .TreeBuilder import TreeBuilder
@@ -48,6 +49,16 @@ from .typo_rules import (
     LevelIsOnItsPrintedPage,
     UppercaseNameSplitAcrossLinesIsOneWord,
 )
+
+
+class _SilentDiagnostics(DiagnosticsReporter):
+    """Reports nothing (see DocumentBuilder._check_the_blocks_made_without_a_tree)."""
+
+    def warn(self, message: str) -> None:
+        pass
+
+    def debug(self, message: str) -> None:
+        pass
 
 
 class DocumentBuilder:
@@ -140,6 +151,7 @@ class DocumentBuilder:
         """Build the Document object out of converter extracted chapters."""
         self.break_document_into_chapters()
         self._for_each_top_level_chapter(self.break_level)
+        self._check_the_blocks_made_without_a_tree()
         self._font_block_marker.report_runs_never_read()
         # The passes that reshape the document work on one flow of blocks (see
         # Flow, and docs/design_flow.md): the document is read once, each pass
@@ -192,6 +204,42 @@ class DocumentBuilder:
         # The document is final, and nothing read a number before: one pass
         # numbers it.
         Numbering.apply(self.document)
+
+    def _check_the_blocks_made_without_a_tree(self) -> None:
+        """Temporary (move 7b of docs/design_level_breaking.md): the levels are
+        broken a second time, into blocks without a tree, and the two flows must
+        be equal, block for block (ids, depths, kinds, sentences, layouts, pages).
+        Removed with the breaking into a tree (move 7c)."""
+        flow_of_the_tree = FlowReader.read(self.document)
+        flow_without_a_tree = DocumentBlockBreaker(
+            self.structural_info,
+            self._block_maker,
+            self._table_registry,
+            self._font_block_marker,
+            # (The second breaking says nothing that the first did not)
+            diagnostics=_SilentDiagnostics(),
+        ).break_chapters(self.document.get_chapters())
+        if flow_of_the_tree.blocks == flow_without_a_tree.blocks:
+            return
+        blocks_of_the_tree = flow_of_the_tree.blocks
+        blocks_without_a_tree = flow_without_a_tree.blocks
+        first_difference = next(
+            (
+                index
+                for index, (of_the_tree, without_a_tree) in enumerate(
+                    zip(blocks_of_the_tree, blocks_without_a_tree)
+                )
+                if of_the_tree != without_a_tree
+            ),
+            min(len(blocks_of_the_tree), len(blocks_without_a_tree)),
+        )
+        raise ConverterError(
+            f"The blocks made without a tree differ from those of the tree: "
+            f"{len(blocks_of_the_tree)} against {len(blocks_without_a_tree)} "
+            f"blocks, the first difference at block {first_difference}:\n"
+            f"  of the tree:      {blocks_of_the_tree[first_difference:first_difference + 1]}\n"
+            f"  without the tree: {blocks_without_a_tree[first_difference:first_difference + 1]}"
+        )
 
     def _left_out_page_records(self) -> list[PageRecord]:
         """The pages that the converter dropped have no element: each, whether the

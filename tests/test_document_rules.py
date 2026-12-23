@@ -1,8 +1,10 @@
 """The rules that act on the whole document, once it is built."""
 
+from dataclasses import replace
+
 import pytest
 
-from pdf_to_markdown import Document, TypoRuleForDocument
+from pdf_to_markdown import Document, Flow, ParagraphBlock, TypoRuleForDocument
 
 from .fixtures.fixture_structural_info import FixtureConverter, FixtureStructuralInfo
 from .fixtures.generate_pdf import make_fixture_pdf
@@ -11,11 +13,24 @@ from .fixtures.generate_pdf import make_fixture_pdf
 class _UppercasesEverySentence(TypoRuleForDocument):
     """A rule of a book, that acts on the text of the whole document."""
 
-    def apply_to_document(self, document, diagnostics) -> None:
-        for chapter in document.get_chapters():
-            for paragraph in chapter.get_sublevels():
-                for sentence in paragraph.get_sentences():
-                    sentence.text = sentence.text.upper()
+    def apply_to_flow(self, flow, diagnostics):
+        return Flow(
+            tuple(
+                (
+                    replace(
+                        block,
+                        sentences=tuple(
+                            replace(sentence, text=sentence.text.upper())
+                            for sentence in block.sentences
+                        ),
+                    )
+                    if isinstance(block, ParagraphBlock)
+                    else block
+                )
+                for block in flow.blocks
+            ),
+            flow.page_records,
+        )
 
 
 class _Holding(FixtureStructuralInfo):

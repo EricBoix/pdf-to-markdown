@@ -185,7 +185,15 @@ flow.
    `DocumentBuilder.build_document` the document is read once, the six passes
    (sections, three merges, blockquotes, implicit list items) are composed on
    the flow, and the tree is built once.
-6. **`DroppedFootnoteMarkPlacer`** on the flow.
+6. **`DroppedFootnoteMarkPlacer`** on the flow. DONE (2026-12-23):
+   `DroppedFootnoteMarkPlacer.place(flow, marks)`. It needed the rules of the
+   whole document on the flow first (the placer counts the words of the final
+   text, and a rule that repairs hyphenated words changes them):
+   `TypoRuleForDocument.apply_to_flow(flow, diagnostics)` replaces
+   `apply_to_document`, and the rule of Mastering_the_Core_Teachings (the only
+   one of the corpus) was adapted in its own repository. Both now run on the
+   flow, before the tree is built; the page plan and the list annotation run
+   after them. The six converters unchanged.
 7. **The blocks are made without a tree**: `LevelBreaker` (the splitting of the
    levels by their names, carried from a page to the next) produces headings and
    blocks directly instead of building the hierarchy while it splits, `FlowReader`

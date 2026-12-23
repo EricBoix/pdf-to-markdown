@@ -163,6 +163,16 @@ class DocumentBuilder:
         # One paragraph per item of the implicit lists (the paragraphs are final:
         # the page breaks are still to come).
         flow = self._implicit_list_item_arranger.arrange(flow)
+        # The rules that act on the whole document (e.g. the repair of the words
+        # that the typesetter cut with a hyphen: the vocabulary of the whole book
+        # is the evidence).
+        for document_rule in self.structural_info.document_rules():
+            flow = document_rule.apply_to_flow(flow, self._diagnostics)
+        # Last of all: the text of the sentences is final, the footnote marks
+        # that were dropped from the text can be recorded in them.
+        flow = DroppedFootnoteMarkPlacer(self._diagnostics).place(
+            flow, self._dropped_footnote_marks
+        )
         records = TreeBuilder.fill(self.document, flow)
         self._section_records = records[:section_record_count]
         self._blockquote_records = records[section_record_count:]
@@ -180,16 +190,6 @@ class DocumentBuilder:
         # The document is final: tell each paragraph its place in the lists, for
         # the writing of the markdown.
         ListAnnotationPass(self.settings).annotate(self.document)
-        # Last, the rules that act on the whole document (e.g. the repair of the
-        # words that the typesetter cut with a hyphen: the vocabulary of the
-        # whole book is the evidence).
-        for document_rule in self.structural_info.document_rules():
-            document_rule.apply_to_document(self.document, self._diagnostics)
-        # Last of all: the text of the sentences is final, the footnote marks
-        # that were dropped from the text can be recorded in them.
-        DroppedFootnoteMarkPlacer(self._diagnostics).place(
-            self.document, self._dropped_footnote_marks
-        )
         # The document is final, and nothing read a number before: one pass
         # numbers it.
         Numbering.apply(self.document)

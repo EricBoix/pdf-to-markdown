@@ -109,7 +109,8 @@ construction thus runs inside the constructor.
     - After step 11 (the annotators know about the comments that stand between
       two lines). Also run by `MarkdownToDocument`.
 
-13. **Rules of the whole document** (`TypoRuleForDocument.apply_to_document`).
+13. **Rules of the whole document**
+    (`TypoRuleForDocument.apply_to_flow`, on the flow of blocks).
     - For example the repair of the words that the typesetter cut with a
       hyphen, which takes the vocabulary of the whole book as evidence. *To
       confirm*: which of them need the final structure, which need only the

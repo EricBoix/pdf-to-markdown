@@ -7,6 +7,7 @@ from pdf_to_markdown import (
     Document,
     DroppedFootnoteMark,
     DroppedFootnoteMarkPlacer,
+    FlowReader,
     GeometryBuilder,
     GeometryDeclaration,
     LineAligner,
@@ -16,6 +17,7 @@ from pdf_to_markdown import (
     Sentence,
     Span,
     TopLevelChapter,
+    TreeBuilder,
 )
 from pdf_to_markdown.typo_rules import FootnoteMarkIsDropped
 
@@ -49,6 +51,14 @@ def _document(*sentence_texts_by_paragraph):
     document = Document("Test")
     document.add_chapter(chapter)
     return document
+
+
+def _place(document, marks):
+    """The marks placed in the sentences of the document, as built again from the
+    flow."""
+    TreeBuilder.fill(
+        document, DroppedFootnoteMarkPlacer().place(FlowReader.read(document), marks)
+    )
 
 
 def _markdown(document, page_markers):
@@ -99,19 +109,26 @@ class TestThePlacerPutsTheMarksInTheSentences:
 
     def test_a_mark_at_the_end_of_a_sentence_belongs_to_it(self):
         document = _document(["It is mindfulness.", "This is the next sentence."])
-        DroppedFootnoteMarkPlacer().place(document, [self.MARK])
+        _place(document, [self.MARK])
         first, second = self._sentences(document)
         assert first.dropped_footnote_marks == ((3, "3"),)
         assert second.dropped_footnote_marks == ()
 
     def test_a_mark_in_the_middle_of_a_sentence_follows_its_word(self):
         document = _document(["The mindfulness this is the next sentence."])
-        DroppedFootnoteMarkPlacer().place(document, [self.MARK])
+        _place(document, [self.MARK])
         assert self._sentences(document)[0].dropped_footnote_marks == ((2, "3"),)
+
+    def test_the_flow_given_is_left_as_it_is_and_so_is_it_without_marks(self):
+        flow = FlowReader.read(_document(["It is mindfulness."]))
+        placed = DroppedFootnoteMarkPlacer().place(flow, [self.MARK])
+        assert placed.blocks[1].sentences[0].dropped_footnote_marks == ((3, "3"),)
+        assert flow.blocks[1].sentences[0].dropped_footnote_marks == ()
+        assert DroppedFootnoteMarkPlacer().place(flow, []) is flow
 
     def test_a_mark_that_is_not_found_is_not_written(self):
         document = _document(["Nothing to see."])
-        DroppedFootnoteMarkPlacer().place(document, [self.MARK])
+        _place(document, [self.MARK])
         assert self._sentences(document)[0].dropped_footnote_marks == ()
 
     def test_the_marks_are_found_in_their_order(self):
@@ -120,7 +137,7 @@ class TestThePlacerPutsTheMarksInTheSentences:
             DroppedFootnoteMark(0, "2", "secondword", "thenmore"),
         ]
         document = _document(["First word then more.", "Second word then more."])
-        DroppedFootnoteMarkPlacer().place(document, marks)
+        _place(document, marks)
         first, second = self._sentences(document)
         assert first.dropped_footnote_marks == ((2, "1"),)
         assert second.dropped_footnote_marks == ((2, "2"),)
@@ -141,7 +158,7 @@ class TestAMarkThatEndsTheTextOfASection:
 
     def test_the_letters_before_the_mark_find_it(self):
         document = _document(["It is close to the threshold."], ["Another text."])
-        DroppedFootnoteMarkPlacer().place(document, [self.MARK])
+        _place(document, [self.MARK])
         first, second = self._sentences(document)
         assert first.dropped_footnote_marks == ((6, "1"),)
         assert second.dropped_footnote_marks == ()
@@ -152,7 +169,7 @@ class TestAMarkThatEndsTheTextOfASection:
         document = _document(
             ["It is close to the threshold."], ["Another text. Next word."]
         )
-        DroppedFootnoteMarkPlacer().place(document, [later, earlier])
+        _place(document, [later, earlier])
         first, second = self._sentences(document)
         assert first.dropped_footnote_marks == ()
         assert second.dropped_footnote_marks == ((2, "2"),)
@@ -172,20 +189,20 @@ class TestAMarkWhoseLettersBeforeAreNoLongerThere:
     def test_a_mark_that_follows_a_title_and_a_first_word(self):
         mark = DroppedFootnoteMark(0, "1", "ceconsciousness", "consistsofwhatev")
         document = _document(["Consciousness consists of whatever we experience."])
-        DroppedFootnoteMarkPlacer().place(document, [mark])
+        _place(document, [mark])
         assert self._sentences(document)[0].dropped_footnote_marks == ((1, "1"),)
 
     def test_a_mark_after_a_word_that_the_book_fixed(self):
         mark = DroppedFootnoteMark(0, "3", "innateprograming", "whichiscontinu")
         document = _document(["Our innate programming, which is continually felt."])
-        DroppedFootnoteMarkPlacer().place(document, [mark])
+        _place(document, [mark])
         assert self._sentences(document)[0].dropped_footnote_marks == ((3, "3"),)
 
     def test_the_letters_after_are_looked_for_after_the_previous_mark_only(self):
         earlier = DroppedFootnoteMark(0, "1", "zzzzzzzzzzzzzzzz", "latertext")
         later = DroppedFootnoteMark(0, "2", "yyyyyyyyyyyyyyyy", "firsttext")
         document = _document(["First text.", "Later text."])
-        DroppedFootnoteMarkPlacer().place(document, [earlier, later])
+        _place(document, [earlier, later])
         first, second = self._sentences(document)
         # The first mark ends the first sentence (the letters after it start the
         # second); the second finds its letters before that position only
@@ -198,7 +215,7 @@ class TestTheNoteIsWrittenWithTheDebugComments:
 
     def _document_with_a_mark(self):
         document = _document(["It is mindfulness.", "This is the next sentence."])
-        DroppedFootnoteMarkPlacer().place(
+        _place(
             document, [DroppedFootnoteMark(0, "3", "mindfulness", "thisisthenextsen")]
         )
         return document

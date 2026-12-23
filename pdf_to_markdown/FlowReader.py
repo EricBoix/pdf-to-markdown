@@ -90,7 +90,7 @@ class FlowReader:
                 blocks.append(
                     ParagraphBlock(
                         block_id,
-                        cls._kind_of(sublevel),
+                        cls.kind_of(sublevel),
                         tuple(
                             FlowSentence(
                                 sentence.text,
@@ -124,7 +124,8 @@ class FlowReader:
                 )
 
     @classmethod
-    def _kind_of(cls, paragraph: Paragraph) -> ParagraphKind:
+    def kind_of(cls, paragraph: Paragraph) -> ParagraphKind:
+        """The kind of a paragraph of the model."""
         for model_class, kind in cls._KINDS:
             if isinstance(paragraph, model_class):
                 return kind

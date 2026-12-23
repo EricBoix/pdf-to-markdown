@@ -28,7 +28,6 @@ from .LevelBreaker import (
     LevelBreakingContext,
     TextWithLayout,
 )
-from .TextSanitizer import TextSanitizer
 from .ParagraphMerger import ParagraphMerger
 from .ImplicitListAnnotator import ImplicitListAnnotator
 from .ImplicitListItemArranger import ImplicitListItemArranger
@@ -36,18 +35,17 @@ from .ListAnnotationPass import ListAnnotationPass
 from .BlockquoteDeduplicator import BlockquoteDeduplicator
 from .PagePlacer import PagePlacer
 from .PageBreakSeen import PageBreakSeen
+from .BlockMaker import BlockMaker
 from .FlowReader import FlowReader
 from .SectionDropper import SectionDropper
 from .TreeBuilder import TreeBuilder
 from .FontBlockMarker import FontBlockMarker
-from .TableRegistry import SpanningCellText, TableRegistry
+from .TableRegistry import TableRegistry
 from .typo_rules import (
     BlockquoteRepeatingParagraphIsDropped,
     ReadingOrderIsLineOrder,
     IllustrationRepeatingBodyIsDropped,
     LevelIsOnItsPrintedPage,
-    VerseLineEndsAreKept,
-    SentencesEndWhereTheEnglishTokenizerSaysSo,
     UppercaseNameSplitAcrossLinesIsOneWord,
 )
 
@@ -95,6 +93,7 @@ class DocumentBuilder:
             diagnostics=self._diagnostics,
             page_geometries=self._page_geometries,
         )
+        self._block_maker = BlockMaker(structural_info, diagnostics=self._diagnostics)
         self._section_dropper = SectionDropper(
             structural_info, diagnostics=self._diagnostics
         )
@@ -254,53 +253,32 @@ class DocumentBuilder:
         ]
 
     def break_paragraph_into_sentences(self, paragraph: Paragraph) -> None:
-        paragraph_layout = paragraph.page_layout
-
         if paragraph.text is None:
             raise ConverterError(
                 "Error: trying to break a paragraph into sentences but "
                 "the paragraph text is None."
             )
-        # (The boundary apostrophes of the sentences are preserved as-is, see
-        # SentenceBreaker.)
-        # The line ends of the printed text are kept for a book that holds the
-        # rule VerseLineEndsAreKept (see docs/rules_configurable.md).
-        keeps_line_ends = (
-            self.structural_info.rule_if_holds(VerseLineEndsAreKept.name) is not None
-            and type(paragraph) is Paragraph
-        )
-        for (
-            new_sentence_text,
-            line_ends,
-        ) in self._sentence_rule().break_into_sentences_with_line_ends(paragraph.text):
-            new_sentence = Sentence(
-                new_sentence_text,
-                paragraph_layout,
-                line_ends if keeps_line_ends else frozenset(),
+        # (The line ends of the printed text are kept for a book that holds the
+        # rule VerseLineEndsAreKept: see BlockMaker.sentences.)
+        kind = FlowReader.kind_of(paragraph)
+        for flow_sentence in self._block_maker.sentences(
+            paragraph.text, paragraph.page_layout, kind
+        ):
+            paragraph.add_sublevel(
+                Sentence(
+                    flow_sentence.text,
+                    flow_sentence.page_layout,
+                    flow_sentence.line_end_after_words,
+                )
             )
-            paragraph.add_sublevel(new_sentence)
 
     def break_table(self, table: Table) -> None:
         """A table is not broken into sentences: its cell texts are sanitized."""
 
-        def sanitize_cell(cell_text: str) -> str:
-            sanitized_text = TextSanitizer.normalize_newlines_and_multiple_whitespaces(
-                cell_text
-            )
-            if isinstance(cell_text, SpanningCellText):
-                return SpanningCellText(sanitized_text)
-            return sanitized_text
-
+        sanitize_cell = BlockMaker.sanitized_cell
         table.rows = [[sanitize_cell(cell) for cell in row] for row in table.rows]
         if table.caption:
             table.caption = sanitize_cell(table.caption)
-
-    def _sentence_rule(self) -> SentencesEndWhereTheEnglishTokenizerSaysSo:
-        """The implicit rule SentencesEndWhereTheEnglishTokenizerSaysSo (always
-        true), from the rules of the structural information."""
-        return self.structural_info.rule_register.get(
-            "SentencesEndWhereTheEnglishTokenizerSaysSo"
-        )
 
     def _name_rule(self) -> UppercaseNameSplitAcrossLinesIsOneWord:
         """The implicit rule UppercaseNameSplitAcrossLinesIsOneWord (always true),

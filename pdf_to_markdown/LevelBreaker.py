@@ -12,6 +12,7 @@ from .Model import (
 )
 from .PageLayout import PageLayout
 from .Part import Part, PartKind
+from .BlockMaker import BlockMaker
 from .FontBlockMarker import FontBlockMarker
 from .TableRegistry import TableRegistry
 from .TextSanitizer import TextSanitizer
@@ -414,10 +415,7 @@ class LevelBreaker:
             }.get(part.kind, Paragraph)
             new_paragraph = paragraph_class(new_layout)
             new_paragraph.append_text(part.text)
-            new_paragraph.is_one_printed_line = (
-                part.kind is PartKind.PARAGRAPH
-                and sum(1 for line in part.text.split("\n") if line.strip()) == 1
-            )
+            new_paragraph.is_one_printed_line = BlockMaker.is_one_printed_line(part)
             self.break_level(new_paragraph)
             current_level.add_sublevel(new_paragraph)
             return False, remaining

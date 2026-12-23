@@ -120,6 +120,7 @@ from .HeadingBlock import HeadingBlock
 from .ParagraphBlock import ParagraphBlock, ParagraphKind
 from .TableBlock import TableBlock
 from .Flow import Block, Flow
+from .BlockMaker import BlockMaker
 from .FlowReader import FlowReader
 from .TreeBuilder import TreeBuilder
 from .PageLayout import PageLayout

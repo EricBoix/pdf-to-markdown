@@ -1,3 +1,4 @@
+from ..HeadingBlock import HeadingBlock
 from ..Model import DocumentHierarchicalLevel, Paragraph
 from .TypoRule import TypoRule
 
@@ -42,3 +43,35 @@ class MergeNeverCrossesAChapterOrSubChapter(TypoRule):
             # (Two meso chapters of different depths are of the same type.)
             return f"they are not siblings: their parents are respectively {owners}."
         return None
+
+    def boundary_between_holders(
+        self, ending_holder: HeadingBlock | None, starting_holder: HeadingBlock | None
+    ) -> str | None:
+        """As boundary_between, for two blocks of a flow, each told by the heading
+        that holds it (None for what the document itself holds)."""
+        owners = (
+            f"{self._describe(starting_holder)} and {self._describe(ending_holder)}"
+        )
+        if self._is_top_level(starting_holder) != self._is_top_level(ending_holder):
+            return (
+                "their respective parents are of different types: "
+                f"which are respectively {owners}."
+            )
+        if starting_holder != ending_holder:
+            # (Two meso chapters of different depths are of the same type.)
+            return f"they are not siblings: their parents are respectively {owners}."
+        return None
+
+    @staticmethod
+    def _is_top_level(holder: HeadingBlock | None) -> bool | None:
+        """The type of a holder: the document (None), a top level chapter or any
+        other chapter."""
+        return None if holder is None else holder.depth == 1
+
+    @staticmethod
+    def _describe(holder: HeadingBlock | None) -> str:
+        return (
+            "no level"
+            if holder is None
+            else f"{holder.label} {holder.name!r} (depth {holder.depth})"
+        )

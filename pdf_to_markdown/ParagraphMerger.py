@@ -1,9 +1,15 @@
+from dataclasses import replace
+
+from .Flow import Block, Flow
+from .FlowSentence import FlowSentence
+from .HeadingBlock import HeadingBlock
 from .Model import (
     BlockQuoteParagraph,
     CaptionParagraph,
     Paragraph,
     TopLevelChapter,
 )
+from .ParagraphBlock import ParagraphBlock, ParagraphKind
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
 from .GeometryDeclaration import GeometryDeclaration
@@ -115,7 +121,9 @@ class ParagraphMerger:
         # about (whatever the document declares): what a rule is evaluated on
         self.page_breaks_seen: list[PageBreakSeen] = []
 
-    def _without_footnote_reference(self, head: Sentence, page_number: int) -> Sentence:
+    def _without_footnote_reference(
+        self, head: Sentence | FlowSentence, page_number: int
+    ) -> Sentence | FlowSentence:
         """The last sentence of a page, less the footnote reference that ends the
         page (rule FootnoteReferenceIsSetInASmallerSize, see
         docs/rules_configurable.md). The reference stays in the sentence of the
@@ -126,7 +134,7 @@ class ParagraphMerger:
         if geometry is None:
             return head
         text = self._footnote_rule.without_the_reference(head.text, geometry.spans)
-        return Sentence(text, head.page_layout)
+        return FlowSentence(text, head.page_layout)
 
     def _first_line_indentation_of_the_tail_page(
         self, tail: Sentence
@@ -209,8 +217,15 @@ class ParagraphMerger:
         """
         if not isinstance(top_level_chapter, TopLevelChapter):
             return
-        for page_index in range(0, len(top_level_chapter.pages) - 1):
-            page_number = top_level_chapter.pages[page_index].page_number
+        yield from self._page_breaks_between(
+            top_level_chapter.pages, page_requires_continuation
+        )
+
+    def _page_breaks_between(self, pages, page_requires_continuation):
+        """The page breaks to mend (see _page_breaks_to_mend) of the pages of a
+        top level chapter."""
+        for page_index in range(0, len(pages) - 1):
+            page_number = pages[page_index].page_number
             if not page_requires_continuation(page_number):
                 continue
             next_page_number = (
@@ -566,3 +581,143 @@ class ParagraphMerger:
             self._merge_across_page_break(
                 ending_element, starting_element, page_number, next_page_number
             )
+
+    # What follows is the same work on the flow of blocks (see Flow, and
+    # docs/design_flow.md): the flow given is left as it is, the flow that comes
+    # back holds the merged blocks.
+
+    def merge_blockquotes(self, flow: Flow) -> Flow:
+        """The flow in which the blockquotes that were cut by a page break are
+        whole (see reconstitute_blockquotes_spreading_over_two_pages). The block
+        that is merged into the one before it is gone with its id: a record
+        anchored to it is left as it is."""
+        return self._merged_over_page_breaks(
+            flow,
+            self._page_requires_blockquote_continuation,
+            self._merge_blockquote_over_page_break,
+        )
+
+    def _merged_over_page_breaks(self, flow: Flow, page_requires_continuation, merge):
+        """The flow, once the page breaks to mend of each top level chapter, in
+        reading order, were given to the merge (a method that takes the blocks, the
+        index of the heading of the chapter, and the two page numbers, and changes
+        the blocks)."""
+        blocks = list(flow.blocks)
+        index = 0
+        while index < len(blocks):
+            heading = blocks[index]
+            if isinstance(heading, HeadingBlock) and heading.depth == 1:
+                for page_number, next_page_number in self._page_breaks_between(
+                    heading.pages, page_requires_continuation
+                ):
+                    merge(blocks, index, page_number, next_page_number)
+            index += 1
+        return Flow(tuple(blocks), flow.page_records)
+
+    @staticmethod
+    def _indexes_of_page(
+        blocks: list[Block],
+        heading_index: int,
+        page_number: int,
+        blockquotes_included: bool,
+        captions_included: bool = False,
+    ) -> list[int]:
+        """The indexes of the paragraphs lying on a page in the top level chapter
+        that the heading opens, in reading order (see _paragraphs_of_page)."""
+        indexes = []
+        for index in range(heading_index + 1, len(blocks)):
+            block = blocks[index]
+            if isinstance(block, HeadingBlock) and block.depth == 1:
+                break
+            if (
+                isinstance(block, ParagraphBlock)
+                # Rule CaptionIsSetInACaptionFont, see docs/rules_configurable.md
+                and (captions_included or block.kind is not ParagraphKind.CAPTION)
+                and (blockquotes_included or block.kind is not ParagraphKind.BLOCKQUOTE)
+                and block.page_layout.page_number == page_number
+            ):
+                indexes.append(index)
+        return indexes
+
+    def _merge_blockquote_over_page_break(
+        self,
+        blocks: list[Block],
+        heading_index: int,
+        page_number: int,
+        next_page_number: int,
+    ) -> None:
+        # Blockquotes included: what ends and starts the pages, whatever its kind,
+        # must be blockquotes.
+        ending = self._indexes_of_page(blocks, heading_index, page_number, True)
+        starting = self._indexes_of_page(blocks, heading_index, next_page_number, True)
+        if not ending or not starting:
+            return
+        ending_block, starting_block = blocks[ending[-1]], blocks[starting[0]]
+        if (
+            ending_block.kind is not ParagraphKind.BLOCKQUOTE
+            or starting_block.kind is not ParagraphKind.BLOCKQUOTE
+        ):
+            return
+        if not ending_block.sentences or not starting_block.sentences:
+            return
+        # A tail that does not continue the head means two distinct blockquotes.
+        if not self._continues(
+            self._without_footnote_reference(ending_block.sentences[-1], page_number),
+            starting_block.sentences[0],
+        ):
+            return
+        self._merge_blocks_across_page_break(
+            blocks, ending[-1], starting[0], page_number, next_page_number
+        )
+
+    def _merge_blocks_across_page_break(
+        self,
+        blocks: list[Block],
+        ending_index: int,
+        starting_index: int,
+        page_number: int,
+        next_page_number: int,
+        cut_inside_a_sentence: bool = True,
+    ) -> None:
+        """Merge the two halves (paragraphs or blockquotes) of an element that was
+        cut by a page break, unless they do not share the same holder (see
+        _merge_across_page_break). The starting block goes, the ending block
+        keeps its id."""
+        ending, starting = blocks[ending_index], blocks[starting_index]
+        # Assert that the page_layout of the two paragraphs do differ
+        if ending.page_layout == starting.page_layout:
+            raise ConverterError(
+                f"Error: the page layout of the two paragraphs to be merged is the same. This is not expected.\nParagraph ending on page number {page_number} has page layout {repr(ending.page_layout)}\nParagraph starting on page number {next_page_number} has page layout {repr(starting.page_layout)}"
+            )
+        holders = Flow(tuple(blocks)).holder_indexes()
+        # Rule MergeNeverCrossesAChapterOrSubChapter (its trap), see
+        # docs/rules_implicit.md
+        boundary = self._chapter_rule.boundary_between_holders(
+            None if holders[ending_index] is None else blocks[holders[ending_index]],
+            (
+                None
+                if holders[starting_index] is None
+                else blocks[holders[starting_index]]
+            ),
+        )
+        if boundary is not None:
+            self._diagnostics.warn(
+                f"The rule {self._chapter_rule.name} forbids merging the paragraph "
+                f"ending page {ending.page_layout.page_number} "
+                f"(ends with: {ending.sentences[-1].text[-60:]!r}) "
+                f"and the paragraph starting page "
+                f"{starting.page_layout.page_number} "
+                f"(starts with: {starting.sentences[0].text[:60]!r}), "
+                f"because {boundary}"
+            )
+            return
+        if cut_inside_a_sentence:
+            sentences = (
+                ending.sentences[:-1]
+                + (ending.sentences[-1].followed_by(starting.sentences[0]),)
+                + starting.sentences[1:]
+            )
+        else:
+            sentences = ending.sentences + starting.sentences
+        blocks[ending_index] = replace(ending, sentences=sentences)
+        del blocks[starting_index]

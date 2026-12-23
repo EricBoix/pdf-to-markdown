@@ -17,6 +17,7 @@ from pdf_to_markdown import (
     TopLevelChapter,
 )
 
+from .fixtures.flow_of import merged
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
 
 
@@ -126,7 +127,7 @@ def test_the_merger_records_the_page_breaks_it_asks_the_rules_about():
         chapter.add_sublevel(paragraph)
     chapter.renumber_sublevels()
     merger = ParagraphMerger(_MergingStructuralInfo())
-    merger.reconstitute_paragraphs_spreading_over_two_pages(chapter)
+    merged(merger, "merge_paragraphs", chapter)
     assert [(seen.head.text, seen.tail.text) for seen in merger.page_breaks_seen] == [
         ("An unfinished", "sentence.")
     ]

@@ -61,16 +61,17 @@ construction thus runs inside the constructor.
      dropped section.
 
 6. **Blockquotes spreading over two pages**
-   (`ParagraphMerger.reconstitute_blockquotes_spreading_over_two_pages`).
+   (`ParagraphMerger.merge_blockquotes`, on the flow of blocks: step 7, move 5
+   of the plan).
    - Merges the two halves of a blockquote that a page break cut.
    - Before step 8: when a paragraph is merged, the blockquotes between its
      halves are moved, they must then be whole.
 
 7. **Captions spreading over two pages**
-   (`ParagraphMerger.reconstitute_captions_spreading_over_two_pages`).
+   (`ParagraphMerger.merge_captions`, on the flow of blocks).
 
 8. **Paragraphs spreading over two pages**
-   (`ParagraphMerger.reconstitute_paragraphs_spreading_over_two_pages`).
+   (`ParagraphMerger.merge_paragraphs`, on the flow of blocks).
    - For each page break of a top level chapter, asks the typographic rules
      whether the first sentence of a page continues the last sentence of the
      page before, and merges the two paragraphs when it does and when they
@@ -179,8 +180,8 @@ function of an immutable value:
   next to them, anchored by position in reading order instead of by the identity
   of an element. The chapters are headings of the flow, not nodes yet.
   - Steps 5 to 10 become functions from a flow to a flow. The merge of step 8
-    becomes a decision on two neighbouring blocks, and the "same parent" test of
-    `_merge_across_page_break` becomes "no heading between the two".
+    is a decision on two neighbouring blocks, and the "same parent" test of the
+    merge is "the same holder" (done: `_merge_blocks_across_page_break`).
   - The droppers of steps 5 and 9 return the flow without the dropped blocks,
     and the records of their notes.
   - Step 14 becomes a function that returns the flow with the marks recorded in
@@ -205,8 +206,11 @@ of a pass.
 2. **Sentences: before or after the merge.** Today the sentences exist before
    steps 6 to 10, and a merge moves sentences from one paragraph to another.
    Whether the flow holds sentences from the start, or text that is cut into
-   sentences once the merges are decided, changes what the merge compares. *To
-   confirm* in `ParagraphMerger`.
+   sentences once the merges are decided, changes what the merge compares.
+   Settled by the merges on the flow (step 7, move 5): the flow holds sentences
+   from the start, a sentence cut by a page break is put together by
+   `FlowSentence.followed_by`, and the typographic rules read only the text and
+   the page of a sentence.
 3. **The annotators.** `ListAnnotationPass` writes the placements on the
    paragraphs. As a stage it returns a table of placements by block, which the
    writer reads. *To confirm*: what the annotators read of the leaves.

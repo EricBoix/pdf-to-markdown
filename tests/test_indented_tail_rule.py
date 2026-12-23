@@ -22,6 +22,7 @@ from pdf_to_markdown.typo_rules import (
     TypoRuleVerdict,
 )
 
+from .fixtures.flow_of import merged
 from .fixtures.fixture_geometry import registry_of_indented_lines
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
 
@@ -140,10 +141,8 @@ def _merge(
     chapter.add_sublevel(_paragraph(HEAD_PAGE, head_text))
     chapter.add_sublevel(_paragraph(TAIL_PAGE, tail_text))
     chapter.renumber_sublevels()
-    ParagraphMerger(
-        structural_info_class(), page_geometries=page_geometries
-    ).reconstitute_paragraphs_spreading_over_two_pages(chapter)
-    return chapter.get_sublevels()
+    merger = ParagraphMerger(structural_info_class(), page_geometries=page_geometries)
+    return merged(merger, "merge_paragraphs", chapter).get_chapters()[0].get_sublevels()
 
 
 class TestParagraphsAcrossAPageBreak:

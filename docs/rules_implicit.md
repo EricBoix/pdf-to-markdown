@@ -48,10 +48,10 @@ the first text of a chapter or of a sub-chapter starts a paragraph, whatever the
 page break before it looks like.
 
 - **Met by the code:** yes.
-- **Action sites:** `ParagraphMerger._page_breaks_to_mend` (a page followed by a
+- **Action sites:** `ParagraphMerger._page_breaks_between` (a page followed by a
   page that opens a chapter is no page break to mend) and
-  `ParagraphMerger._merge_across_page_break` (two paragraphs that are not owned
-  by the same level are not merged), both through
+  `ParagraphMerger._merge_blocks_across_page_break` (two paragraphs that are not
+  held by the same level are not merged), both through
   `MergeNeverCrossesAChapterOrSubChapter`.
 - **Trap:** the second site reports a merge that the typographic rules asked for
   and that this rule refused (a warning naming both pages).
@@ -67,8 +67,8 @@ a table ("... align:") is not continued by the paragraph that comments it.
 
 - **Met by the code:** yes.
 - **Action site:**
-  `ParagraphMerger.reconstitute_paragraphs_spreading_over_two_pages`, which
-  asks the rule before any merge rule.
+  `ParagraphMerger.merge_paragraphs`, which asks the rule before any merge
+  rule.
 - **Trap:** none, the rule only withholds a merge.
 
 ## UppercaseNameSplitAcrossLinesIsOneWord

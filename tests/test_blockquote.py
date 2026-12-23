@@ -30,6 +30,7 @@ from pdf_to_markdown.typo_rules import (
 )
 
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
+from .fixtures.flow_of import merged
 
 PARAGRAPH_BREAKING_PATTERN = "\n   "
 BLOCKQUOTE_PATTERN = r"(?:\A|\n\n)((?: {4}\S(?:(?! {5})[^\n])*(?:\n|\Z))+)(?=\n|\Z)"
@@ -262,29 +263,32 @@ class TestParagraphMergerIgnoresBlockquotes:
         for paragraph in paragraphs:
             chapter.add_sublevel(paragraph)
         chapter.renumber_sublevels()
-        ParagraphMerger(
-            self._StructuralInfo()
-        ).reconstitute_paragraphs_spreading_over_two_pages(chapter)
-        return chapter.get_sublevels()
+        merger = ParagraphMerger(self._StructuralInfo())
+        return (
+            merged(merger, "merge_paragraphs", chapter)
+            .get_chapters()[0]
+            .get_sublevels()
+        )
 
     def test_blockquote_ending_a_page_does_not_prevent_the_merge(self):
         beginning = _paragraph(Paragraph, 1, "It is calm.", "The mind is very")
         blockquote = _paragraph(BlockQuoteParagraph, 1, "A complete quote.")
         ending = _paragraph(Paragraph, 2, "clear and deep.")
-        merged = self._merge(beginning, blockquote, ending)
-        assert merged == [beginning, blockquote]
-        assert [sentence.text for sentence in beginning.get_sentences()] == [
-            "It is calm.",
-            "The mind is very clear and deep.",
+        remaining = self._merge(beginning, blockquote, ending)
+        assert _described(*remaining) == [
+            (
+                Paragraph,
+                ["It is calm.", "The mind is very clear and deep."],
+            ),
+            (BlockQuoteParagraph, ["A complete quote."]),
         ]
 
     def test_blockquote_starting_a_page_is_not_merged_as_a_continuation(self):
         beginning = _paragraph(Paragraph, 1, "It is calm.", "The mind is very")
         blockquote = _paragraph(BlockQuoteParagraph, 2, "A complete quote.")
         ending = _paragraph(Paragraph, 2, "clear and deep.")
-        merged = self._merge(beginning, blockquote, ending)
-        assert merged == [beginning, blockquote]
-        assert beginning.get_sentences()[-1].text == "The mind is very clear and deep."
-        assert [sentence.text for sentence in blockquote.get_sentences()] == [
-            "A complete quote."
+        remaining = self._merge(beginning, blockquote, ending)
+        assert _described(*remaining) == [
+            (Paragraph, ["It is calm.", "The mind is very clear and deep."]),
+            (BlockQuoteParagraph, ["A complete quote."]),
         ]

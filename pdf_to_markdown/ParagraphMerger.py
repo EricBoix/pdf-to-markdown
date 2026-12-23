@@ -3,18 +3,11 @@ from dataclasses import replace
 from .Flow import Block, Flow
 from .FlowSentence import FlowSentence
 from .HeadingBlock import HeadingBlock
-from .Model import (
-    BlockQuoteParagraph,
-    CaptionParagraph,
-    Paragraph,
-    TopLevelChapter,
-)
 from .ParagraphBlock import ParagraphBlock, ParagraphKind
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Errors import ConverterError
 from .GeometryDeclaration import GeometryDeclaration
 from .ImplicitListAnnotator import ImplicitListAnnotator
-from .Model import Sentence
 from .PageBreakSeen import PageBreakSeen
 from .PageFirstLineIndentation import (
     PageFirstLineIndentation,
@@ -122,8 +115,8 @@ class ParagraphMerger:
         self.page_breaks_seen: list[PageBreakSeen] = []
 
     def _without_footnote_reference(
-        self, head: Sentence | FlowSentence, page_number: int
-    ) -> Sentence | FlowSentence:
+        self, head: FlowSentence, page_number: int
+    ) -> FlowSentence:
         """The last sentence of a page, less the footnote reference that ends the
         page (rule FootnoteReferenceIsSetInASmallerSize, see
         docs/rules_configurable.md). The reference stays in the sentence of the
@@ -137,7 +130,7 @@ class ParagraphMerger:
         return FlowSentence(text, head.page_layout)
 
     def _first_line_indentation_of_the_tail_page(
-        self, tail: Sentence
+        self, tail: FlowSentence
     ) -> PageFirstLineIndentation:
         """The indentation of the first printed line of the page that the tail
         starts (rule IndentedTailStartsParagraph, see docs/rules_configurable.md).
@@ -159,8 +152,8 @@ class ParagraphMerger:
 
     def _continues(
         self,
-        head: Sentence,
-        tail: Sentence,
+        head: FlowSentence,
+        tail: FlowSentence,
         page_first_line_indentation: PageFirstLineIndentation | None = None,
     ) -> bool:
         """Whether the tail (the first sentence of a page) continues the head (the
@@ -206,7 +199,7 @@ class ParagraphMerger:
     def _page_requires_blockquote_continuation(self, page_number: int) -> bool:
         return not self.structural_info.page_info(page_number).blockquote_fits_on_page
 
-    def _page_breaks_to_mend(self, top_level_chapter, page_requires_continuation):
+    def _page_breaks_between(self, pages, page_requires_continuation):
         """The page breaks of a top level chapter that may have cut an element
         in two, in order, as (page number, number of the page that continues it).
 
@@ -215,15 +208,6 @@ class ParagraphMerger:
         followed by a new chapter. The pages that the structural info skips are
         left aside: the page that continues is the first one not skipped.
         """
-        if not isinstance(top_level_chapter, TopLevelChapter):
-            return
-        yield from self._page_breaks_between(
-            top_level_chapter.pages, page_requires_continuation
-        )
-
-    def _page_breaks_between(self, pages, page_requires_continuation):
-        """The page breaks to mend (see _page_breaks_to_mend) of the pages of a
-        top level chapter."""
         for page_index in range(0, len(pages) - 1):
             page_number = pages[page_index].page_number
             if not page_requires_continuation(page_number):
@@ -241,306 +225,13 @@ class ParagraphMerger:
                 continue
             yield page_number, next_page_number
 
-    @staticmethod
-    def _paragraphs_of_page(
-        top_level_chapter,
-        page_number: int,
-        blockquotes_included: bool,
-        captions_included: bool = False,
-    ) -> list[Paragraph]:
-        """The paragraphs lying on a page, in reading order. The blockquotes and
-        the captions are no part of the text flow (see class documentation, and
-        the rule CaptionIsSetInACaptionFont) unless asked for."""
-        return [
-            leaf
-            for leaf in top_level_chapter.leaves_in_reading_order()
-            if isinstance(leaf, Paragraph)
-            # Rule CaptionIsSetInACaptionFont, see docs/rules_configurable.md
-            and (captions_included or not isinstance(leaf, CaptionParagraph))
-            and (blockquotes_included or not isinstance(leaf, BlockQuoteParagraph))
-            and leaf.has_page_number(page_number)
-        ]
+    # What follows works on the flow of blocks (see Flow, and
+    # docs/design_flow.md): the flow given is left as it is, the flow that comes
+    # back holds the merged blocks.
 
-    def _first_paragraph_of_page(
-        self,
-        top_level_chapter,
-        page_number: int,
-        blockquotes_included: bool = False,
-        captions_included: bool = False,
-    ) -> Paragraph | None:
-        paragraphs = self._paragraphs_of_page(
-            top_level_chapter, page_number, blockquotes_included, captions_included
-        )
-        return paragraphs[0] if paragraphs else None
-
-    def _last_paragraph_of_page(
-        self,
-        top_level_chapter,
-        page_number: int,
-        blockquotes_included: bool = False,
-        captions_included: bool = False,
-    ) -> Paragraph | None:
-        paragraphs = self._paragraphs_of_page(
-            top_level_chapter, page_number, blockquotes_included, captions_included
-        )
-        return paragraphs[-1] if paragraphs else None
-
-    def reconstitute_paragraphs_spreading_over_two_pages(
-        self, top_level_chapter
-    ) -> None:
-        """Merge paragraphs that were split across page boundaries.
-
-        When a page ends with an unfinished Paragraph then the next page begins
-        with the end of that Paragraph. In order to reconstitute such Paragraphs
-        that were split in two, we need to:
-        - find the last Paragraph of a page that is not annotated with the
-          "paragraph_fits_on_page" flag
-        - the next Paragraph holds the end of the original paragraph
-        - merge those two paragraphs into a single Paragraph
-        - when doing so make sure that the sentence that got split gets also
-          properly reconstituted
-        """
-        for page_number, next_page_number in self._page_breaks_to_mend(
-            top_level_chapter, self._page_requires_paragraph_continuation
-        ):
-            ill_starting_paragraph = self._first_paragraph_of_page(
-                top_level_chapter, next_page_number
-            )
-            if ill_starting_paragraph is None:
-                # Only the search over the whole top level chapter failing is
-                # anomalous: sub chapters not holding the page is expected.
-                self._diagnostics.warn(
-                    f"No paragraph with page number {next_page_number} found "
-                    f"(needed to continue the paragraph of page {page_number})."
-                )
-                continue
-
-            ill_ending_paragraph = self._last_paragraph_of_page(
-                top_level_chapter, page_number
-            )
-            if ill_ending_paragraph is None:
-                continue
-            if not ill_ending_paragraph.get_sentences():
-                continue
-            # Rule BoxIsATitledBlockInACaptionFont, see docs/rules_configurable.md
-            # A box starting a page does not continue the running text above it,
-            # nor does the running text starting a page continue a box.
-            if type(ill_ending_paragraph) is not type(ill_starting_paragraph):
-                continue
-            # Rule TableBetweenInterruptsTheTextFlow, see
-            # docs/rules_implicit.md
-            # A table between the two paragraphs interrupts the text flow
-            # (e.g. a sentence announcing the table "... align:" is not
-            # continued by the paragraph commenting the table).
-            if self._text_flow_rule.lies_between(
-                top_level_chapter, ill_ending_paragraph, ill_starting_paragraph
-            ):
-                continue
-            # A tail that does not continue the head means there is nothing to
-            # continue: not merging is then correct, whatever the hierarchical
-            # parents are.
-            if not ill_starting_paragraph.get_sentences():
-                continue
-            head = self._without_footnote_reference(
-                ill_ending_paragraph.get_sentences()[-1], page_number
-            )
-            tail = ill_starting_paragraph.get_sentences()[0]
-            # Rule IndentedTailStartsParagraph, see docs/rules_configurable.md
-            page_first_line_indentation = self._first_line_indentation_of_the_tail_page(
-                tail
-            )
-            self.page_breaks_seen.append(
-                PageBreakSeen.of(head, tail, page_first_line_indentation)
-            )
-            if not self._continues(head, tail, page_first_line_indentation):
-                continue
-            if self._a_list_separates(ill_ending_paragraph, ill_starting_paragraph):
-                continue
-
-            self._merge_across_page_break(
-                ill_ending_paragraph,
-                ill_starting_paragraph,
-                page_number,
-                next_page_number,
-            )
-
-    def _a_list_separates(
-        self, ill_ending_paragraph: Paragraph, ill_starting_paragraph: Paragraph
-    ) -> bool:
-        """Whether the paragraph that starts a page belongs to a list, or follows
-        the last item of one, so that it is no continuation of the paragraph that
-        ends the page before."""
-        # The item of a numbered list (e.g. an endnote) starting a page
-        # is not the end of the paragraph above, even when the sentence
-        # of that paragraph is not recognized as complete (e.g. because
-        # it ends with a closing quotation mark).
-        if self._heuristic_starts_next_numbered_list_item(
-            ill_ending_paragraph, ill_starting_paragraph
-        ):
-            return True
-        # The item of a list (it starts with a marker of the book, or it
-        # belongs to a list that the book declares) starting a page is not
-        # the end of the paragraph above, e.g. the last item of the list
-        # above when it bears no final punctuation.
-        if self._implicit_lists.starts_an_item(
-            ill_starting_paragraph.get_markdown_text(),
-            ill_starting_paragraph.page_layout.page_number,
-        ):
-            return True
-        # Likewise, what starts the page that follows the last item of a
-        # list is no continuation of that item.
-        if (
-            self._implicit_lists.ends_a_list(
-                ill_ending_paragraph.get_markdown_text(),
-                ill_ending_paragraph.page_layout.page_number,
-            )
-            and not ill_starting_paragraph.get_markdown_text()[:1].islower()
-        ):
-            return True
-        return False
-
-    def _heuristic_starts_next_numbered_list_item(
-        self, ill_ending_paragraph: Paragraph, ill_starting_paragraph: Paragraph
-    ) -> bool:
-        """Whether the paragraph starting a page is the next item of a numbered list.
-
-        Heuristic, see NumberedListAnnotator. Assumption: a paragraph that
-        begins with the number following the last item above is an item, not
-        the end of the paragraph cut by the page break. Failure mode: a
-        paragraph really cut right before such a number is left unmerged.
-        Disable: a document that does not hold the rule
-        NumberedItemStartingAPageIsNotAContinuation.
-        """
-        # Rule NumberedItemStartingAPageIsNotAContinuation, see
-        # docs/rules_configurable.md
-        numbered_item_rule = self.structural_info.rule_if_holds(
-            NumberedItemStartingAPageIsNotAContinuation.name
-        )
-        if numbered_item_rule is None:
-            return False
-        owner = ill_ending_paragraph._owning_hierarchical_level
-        sibling_texts = []
-        for sibling in owner.get_sublevels():
-            if isinstance(sibling, Paragraph):
-                sibling_texts.append(sibling.get_markdown_text())
-            if sibling is ill_ending_paragraph:
-                break
-        return numbered_item_rule.starts_next_item(
-            sibling_texts, ill_starting_paragraph.get_markdown_text()
-        )
-
-    def _merge_across_page_break(
-        self,
-        ill_ending_paragraph: Paragraph,
-        ill_starting_paragraph: Paragraph,
-        page_number: int,
-        next_page_number: int,
-        cut_inside_a_sentence: bool = True,
-    ) -> None:
-        """Merge the two halves (paragraphs or blockquotes) of an element that
-        was cut by a page break, unless they do not share the same parent. When
-        the cut is not inside a sentence (a bullet item that starts the page) the
-        sentences stay apart, each on its own page."""
-        # Assert that the page_layout of the two paragraphs do differ
-        if ill_ending_paragraph.page_layout == ill_starting_paragraph.page_layout:
-            raise ConverterError(
-                f"Error: the page layout of the two paragraphs to be merged is the same. This is not expected.\nParagraph ending on page number {page_number} has page layout {repr(ill_ending_paragraph.page_layout)}\nParagraph starting on page number {next_page_number} has page layout {repr(ill_starting_paragraph.page_layout)}"
-            )
-
-        last_sentence_of_ill_ending_paragraph = ill_ending_paragraph.get_sentences()[-1]
-
-        # Rule MergeNeverCrossesAChapterOrSubChapter (its trap), see
-        # docs/rules_implicit.md
-        boundary = self._chapter_rule.boundary_between(
-            ill_ending_paragraph, ill_starting_paragraph
-        )
-        if boundary is not None:
-            self._diagnostics.warn(
-                f"The rule {self._chapter_rule.name} forbids merging the paragraph "
-                f"ending page {ill_ending_paragraph.page_layout.page_number} "
-                f"(ends with: {last_sentence_of_ill_ending_paragraph.text[-60:]!r}) "
-                f"and the paragraph starting page "
-                f"{ill_starting_paragraph.page_layout.page_number} "
-                f"(starts with: {ill_starting_paragraph.get_sentences()[0].text[:60]!r}), "
-                f"because {boundary}"
-            )
-            return
-
-        # Proceed with the merging
-        first_sentence_of_ill_starting_paragraph = (
-            ill_starting_paragraph.get_sentences()[0]
-        )
-        if cut_inside_a_sentence:
-            # First merge the two sentences:
-            last_sentence_of_ill_ending_paragraph.append(
-                first_sentence_of_ill_starting_paragraph
-            )
-            ill_starting_paragraph.remove_sentence(
-                first_sentence_of_ill_starting_paragraph
-            )
-        # Then merge the two paragraphs:
-        ill_ending_paragraph.merge(ill_starting_paragraph)
-
-    def reconstitute_captions_spreading_over_two_pages(self, top_level_chapter) -> None:
-        """Merge the captions that were cut by a page break.
-
-        A caption is never merged with the running text (rule
-        CaptionIsSetInACaptionFont), but a caption can itself spread over two
-        pages: a caption ending a page on an unfinished sentence, immediately
-        followed by a caption starting the next page, is the two halves of a
-        single caption. The pages flagged with "paragraph_fits_on_page" are left
-        untouched.
-        """
-        for page_number, next_page_number in self._page_breaks_to_mend(
-            top_level_chapter, self._page_requires_paragraph_continuation
-        ):
-            # Blockquotes and captions included: what ends and starts the pages,
-            # whatever its kind, must be captions.
-            ending_element = self._last_paragraph_of_page(
-                top_level_chapter,
-                page_number,
-                blockquotes_included=True,
-                captions_included=True,
-            )
-            if not isinstance(ending_element, CaptionParagraph):
-                continue
-            starting_element = self._first_paragraph_of_page(
-                top_level_chapter,
-                next_page_number,
-                blockquotes_included=True,
-                captions_included=True,
-            )
-            if not isinstance(starting_element, CaptionParagraph):
-                continue
-            if (
-                not ending_element.get_sentences()
-                or not starting_element.get_sentences()
-            ):
-                continue
-            # A tail that does not continue the head means two distinct captions,
-            # unless it is an item of the list of bullets that the caption holds.
-            starts_with_a_bullet = starting_element.get_sentences()[0].text.startswith(
-                "\u2022"
-            )
-            if not starts_with_a_bullet and not self._continues(
-                self._without_footnote_reference(
-                    ending_element.get_sentences()[-1], page_number
-                ),
-                starting_element.get_sentences()[0],
-            ):
-                continue
-            self._merge_across_page_break(
-                ending_element,
-                starting_element,
-                page_number,
-                next_page_number,
-                cut_inside_a_sentence=not starts_with_a_bullet,
-            )
-
-    def reconstitute_blockquotes_spreading_over_two_pages(
-        self, top_level_chapter
-    ) -> None:
-        """Merge the blockquotes (pull quotes) that were cut by a page break.
+    def merge_blockquotes(self, flow: Flow) -> Flow:
+        """The flow in which the blockquotes (pull quotes) that were cut by a page
+        break are whole.
 
         A blockquote ending a page on an unfinished sentence, immediately
         followed (the pages skipped by the structural info left aside) by a
@@ -548,49 +239,9 @@ class ParagraphMerger:
         blockquote. A paragraph starting the next page is running text and is
         never glued to a blockquote. The pages flagged with
         "blockquote_fits_on_page" are left untouched.
-        """
-        for page_number, next_page_number in self._page_breaks_to_mend(
-            top_level_chapter, self._page_requires_blockquote_continuation
-        ):
-            # Blockquotes included: what ends and starts the pages, whatever
-            # its kind, must be blockquotes.
-            ending_element = self._last_paragraph_of_page(
-                top_level_chapter, page_number, blockquotes_included=True
-            )
-            if not isinstance(ending_element, BlockQuoteParagraph):
-                continue
-            starting_element = self._first_paragraph_of_page(
-                top_level_chapter, next_page_number, blockquotes_included=True
-            )
-            if not isinstance(starting_element, BlockQuoteParagraph):
-                continue
-            if (
-                not ending_element.get_sentences()
-                or not starting_element.get_sentences()
-            ):
-                continue
-            # A tail that does not continue the head means two distinct
-            # blockquotes.
-            if not self._continues(
-                self._without_footnote_reference(
-                    ending_element.get_sentences()[-1], page_number
-                ),
-                starting_element.get_sentences()[0],
-            ):
-                continue
-            self._merge_across_page_break(
-                ending_element, starting_element, page_number, next_page_number
-            )
 
-    # What follows is the same work on the flow of blocks (see Flow, and
-    # docs/design_flow.md): the flow given is left as it is, the flow that comes
-    # back holds the merged blocks.
-
-    def merge_blockquotes(self, flow: Flow) -> Flow:
-        """The flow in which the blockquotes that were cut by a page break are
-        whole (see reconstitute_blockquotes_spreading_over_two_pages). The block
-        that is merged into the one before it is gone with its id: a record
-        anchored to it is left as it is."""
+        The block that is merged into the one before it is gone with its id: a
+        record anchored to it is left as it is."""
         return self._merged_over_page_breaks(
             flow,
             self._page_requires_blockquote_continuation,
@@ -623,7 +274,9 @@ class ParagraphMerger:
         captions_included: bool = False,
     ) -> list[int]:
         """The indexes of the paragraphs lying on a page in the top level chapter
-        that the heading opens, in reading order (see _paragraphs_of_page)."""
+        that the heading opens, in reading order. The blockquotes and the captions
+        are no part of the text flow (see class documentation, and the rule
+        CaptionIsSetInACaptionFont) unless asked for."""
         indexes = []
         for index in range(heading_index + 1, len(blocks)):
             block = blocks[index]
@@ -680,9 +333,10 @@ class ParagraphMerger:
         cut_inside_a_sentence: bool = True,
     ) -> None:
         """Merge the two halves (paragraphs or blockquotes) of an element that was
-        cut by a page break, unless they do not share the same holder (see
-        _merge_across_page_break). The starting block goes, the ending block
-        keeps its id."""
+        cut by a page break, unless they do not share the same holder. When the
+        cut is not inside a sentence (a bullet item that starts the page) the
+        sentences stay apart, each on its own page. The starting block goes, the
+        ending block keeps its id."""
         ending, starting = blocks[ending_index], blocks[starting_index]
         # Assert that the page_layout of the two paragraphs do differ
         if ending.page_layout == starting.page_layout:
@@ -692,7 +346,7 @@ class ParagraphMerger:
         holders = Flow(tuple(blocks)).holder_indexes()
         # Rule MergeNeverCrossesAChapterOrSubChapter (its trap), see
         # docs/rules_implicit.md
-        boundary = self._chapter_rule.boundary_between_holders(
+        boundary = self._chapter_rule.boundary_between(
             None if holders[ending_index] is None else blocks[holders[ending_index]],
             (
                 None
@@ -723,8 +377,15 @@ class ParagraphMerger:
         del blocks[starting_index]
 
     def merge_captions(self, flow: Flow) -> Flow:
-        """The flow in which the captions that were cut by a page break are whole
-        (see reconstitute_captions_spreading_over_two_pages)."""
+        """The flow in which the captions that were cut by a page break are whole.
+
+        A caption is never merged with the running text (rule
+        CaptionIsSetInACaptionFont), but a caption can itself spread over two
+        pages: a caption ending a page on an unfinished sentence, immediately
+        followed by a caption starting the next page, is the two halves of a
+        single caption. The pages flagged with "paragraph_fits_on_page" are left
+        untouched.
+        """
         return self._merged_over_page_breaks(
             flow,
             self._page_requires_paragraph_continuation,
@@ -772,9 +433,20 @@ class ParagraphMerger:
         )
 
     def merge_paragraphs(self, flow: Flow) -> Flow:
-        """The flow in which the paragraphs that were cut by a page break are
-        whole (see reconstitute_paragraphs_spreading_over_two_pages). The page
-        breaks that the rules were asked about are added to page_breaks_seen."""
+        """The flow in which the paragraphs that were cut by a page break are whole.
+
+        When a page ends with an unfinished Paragraph then the next page begins
+        with the end of that Paragraph. In order to reconstitute such Paragraphs
+        that were split in two, we need to:
+        - find the last Paragraph of a page that is not annotated with the
+          "paragraph_fits_on_page" flag
+        - the next Paragraph holds the end of the original paragraph
+        - merge those two paragraphs into a single Paragraph
+        - when doing so make sure that the sentence that got split gets also
+          properly reconstituted
+
+        The page breaks that the rules were asked about are added to
+        page_breaks_seen."""
         return self._merged_over_page_breaks(
             flow,
             self._page_requires_paragraph_continuation,
@@ -816,7 +488,7 @@ class ParagraphMerger:
             and blocks[chapter_end].depth == 1
         ):
             chapter_end += 1
-        if self._text_flow_rule.lies_between_blocks(
+        if self._text_flow_rule.lies_between(
             blocks[heading_index + 1 : chapter_end], ending_block, starting_block
         ):
             return
@@ -844,16 +516,28 @@ class ParagraphMerger:
     def _a_list_separates_blocks(
         self, blocks: list[Block], ending_index: int, starting_index: int
     ) -> bool:
-        """As _a_list_separates, for two blocks."""
+        """Whether the paragraph that starts a page belongs to a list, or follows
+        the last item of one, so that it is no continuation of the paragraph that
+        ends the page before."""
         ending, starting = blocks[ending_index], blocks[starting_index]
+        # The item of a numbered list (e.g. an endnote) starting a page
+        # is not the end of the paragraph above, even when the sentence
+        # of that paragraph is not recognized as complete (e.g. because
+        # it ends with a closing quotation mark).
         if self._heuristic_starts_next_numbered_list_item_of_blocks(
             blocks, ending_index, starting
         ):
             return True
+        # The item of a list (it starts with a marker of the book, or it
+        # belongs to a list that the book declares) starting a page is not
+        # the end of the paragraph above, e.g. the last item of the list
+        # above when it bears no final punctuation.
         if self._implicit_lists.starts_an_item(
             starting.markdown_text, starting.page_layout.page_number
         ):
             return True
+        # Likewise, what starts the page that follows the last item of a
+        # list is no continuation of that item.
         if (
             self._implicit_lists.ends_a_list(
                 ending.markdown_text, ending.page_layout.page_number
@@ -866,8 +550,17 @@ class ParagraphMerger:
     def _heuristic_starts_next_numbered_list_item_of_blocks(
         self, blocks: list[Block], ending_index: int, starting: ParagraphBlock
     ) -> bool:
-        """As _heuristic_starts_next_numbered_list_item: the paragraphs that the
-        holder of the ending paragraph holds, up to it, are the list above."""
+        """Whether the paragraph starting a page is the next item of a numbered
+        list: the paragraphs that the holder of the ending paragraph holds, up to
+        it, are the list above.
+
+        Heuristic, see NumberedListAnnotator. Assumption: a paragraph that
+        begins with the number following the last item above is an item, not
+        the end of the paragraph cut by the page break. Failure mode: a
+        paragraph really cut right before such a number is left unmerged.
+        Disable: a document that does not hold the rule
+        NumberedItemStartingAPageIsNotAContinuation.
+        """
         # Rule NumberedItemStartingAPageIsNotAContinuation, see
         # docs/rules_configurable.md
         numbered_item_rule = self.structural_info.rule_if_holds(

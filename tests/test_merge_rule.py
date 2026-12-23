@@ -21,6 +21,7 @@ from pdf_to_markdown.typo_rules import (
     UnpunctuatedHeadContinues,
 )
 
+from .fixtures.flow_of import merged
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
 
 
@@ -176,8 +177,9 @@ def _merge(head_text, tail_text):
     chapter.add_sublevel(head)
     chapter.add_sublevel(tail)
     chapter.renumber_sublevels()
-    _merger().reconstitute_paragraphs_spreading_over_two_pages(chapter)
-    return chapter.get_sublevels()
+    return (
+        merged(_merger(), "merge_paragraphs", chapter).get_chapters()[0].get_sublevels()
+    )
 
 
 class TestParagraphsAcrossAPageBreak:

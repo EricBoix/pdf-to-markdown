@@ -31,6 +31,7 @@ from pdf_to_markdown import (
     TopLevelChapter,
 )
 
+from .fixtures.flow_of import merged
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
 
 FREE_FORM_PAGE = (
@@ -406,20 +407,34 @@ class TestTableInterruptsTheTextFlow:
         ending = self._paragraph(1, "Here is how the two models align:")
         starting = self._paragraph(2, "The new model's steps are included in mine.")
         chapter = self._chapter_with(ending, starting)
-        ParagraphMerger(
-            _MergerStructuralInfo()
-        ).reconstitute_paragraphs_spreading_over_two_pages(chapter)
-        assert chapter.get_sublevels() == [ending]
+        document = merged(
+            ParagraphMerger(_MergerStructuralInfo()), "merge_paragraphs", chapter
+        )
+        (remaining,) = document.get_chapters()[0].get_sublevels()
+        assert [sentence.text for sentence in remaining.get_sentences()] == [
+            "Here is how the two models align: The new model's steps are included "
+            "in mine."
+        ]
 
     def test_paragraph_is_not_glued_to_the_one_following_a_table(self):
         ending = self._paragraph(1, "Here is how the two models align:")
         table = Table(PageLayout(1, 1), "t", None, True, [["A", "B"]])
         starting = self._paragraph(2, "The new model's steps are included in mine.")
         chapter = self._chapter_with(ending, table, starting)
-        ParagraphMerger(
-            _MergerStructuralInfo()
-        ).reconstitute_paragraphs_spreading_over_two_pages(chapter)
-        assert chapter.get_sublevels() == [ending, table, starting]
+        document = merged(
+            ParagraphMerger(_MergerStructuralInfo()), "merge_paragraphs", chapter
+        )
+        assert [
+            type(sublevel) for sublevel in document.get_chapters()[0].get_sublevels()
+        ] == [Paragraph, Table, Paragraph]
+        assert [
+            sublevel.get_sentences()[0].text
+            for sublevel in document.get_chapters()[0].get_sublevels()
+            if isinstance(sublevel, Paragraph)
+        ] == [
+            "Here is how the two models align:",
+            "The new model's steps are included in mine.",
+        ]
 
 
 STAGES_FIRST_PAGE = "\n".join(

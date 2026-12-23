@@ -17,6 +17,7 @@ from pdf_to_markdown import (
     TopLevelChapter,
 )
 
+from .fixtures.flow_of import merged
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
 
 
@@ -55,10 +56,8 @@ def _merge_paragraphs(structural_info, pages, *paragraphs):
     for paragraph in paragraphs:
         chapter.add_sublevel(paragraph)
     chapter.renumber_sublevels()
-    ParagraphMerger(structural_info).reconstitute_paragraphs_spreading_over_two_pages(
-        chapter
-    )
-    return chapter.get_sublevels()
+    document = merged(ParagraphMerger(structural_info), "merge_paragraphs", chapter)
+    return document.get_chapters()[0].get_sublevels()
 
 
 def _sentence_pages(paragraph):
@@ -92,15 +91,15 @@ def test_merged_paragraph_keeps_the_page_of_each_sentence():
     remaining = _merge_paragraphs(
         _StructuralInfo(), (("iv", 3), ("v", 4)), first_half, second_half
     )
-    assert remaining == [first_half]
-    assert [sentence.text for sentence in first_half.get_sentences()] == [
+    (merged_paragraph,) = remaining
+    assert [sentence.text for sentence in merged_paragraph.get_sentences()] == [
         "Many minds work.",
         "The conscious mind lets them cooperate.",
         "It is calm.",
     ]
     # The sentence cut by the page break is attributed to the page where it
     # starts, the sentence that follows keeps the page it is printed on.
-    assert _sentence_pages(first_half) == [("iv", 3), ("iv", 3), ("v", 4)]
+    assert _sentence_pages(merged_paragraph) == [("iv", 3), ("iv", 3), ("v", 4)]
 
 
 def test_paragraph_merged_across_a_skipped_page_keeps_the_pdf_index_of_each_sentence():
@@ -110,5 +109,5 @@ def test_paragraph_merged_across_a_skipped_page_keeps_the_pdf_index_of_each_sent
     remaining = _merge_paragraphs(
         structural_info, (("iv", 3), ("v", 4), ("vi", 5)), first_half, second_half
     )
-    assert remaining == [first_half]
-    assert _sentence_pages(first_half) == [("iv", 3), ("vi", 5)]
+    (merged_paragraph,) = remaining
+    assert _sentence_pages(merged_paragraph) == [("iv", 3), ("vi", 5)]

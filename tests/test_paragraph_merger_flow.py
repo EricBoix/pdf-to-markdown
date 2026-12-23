@@ -28,7 +28,7 @@ from pdf_to_markdown import (
 from pdf_to_markdown.typo_rules import NumberedItemStartingAPageIsNotAContinuation
 
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
-from .fixtures.outline import _outline, _position
+from .fixtures.outline import _position
 
 
 class _StructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
@@ -217,25 +217,6 @@ def _line_ends_and_footnote_marks():
     return _document(_chapter("Chapter", (1, 2), ending, starting))
 
 
-# The scenarios, with the structural information they are merged under
-SCENARIOS = [
-    (_a_blockquote_cut_by_the_page, _StructuralInfo()),
-    (_a_complete_blockquote, _StructuralInfo()),
-    (_a_blockquote_then_running_text, _StructuralInfo()),
-    (_running_text_then_a_blockquote, _StructuralInfo()),
-    (_two_halves, _StructuralInfo({1: {"blockquote_fits_on_page": True}})),
-    (_two_halves, _StructuralInfo(new_chapter_pages=(2,))),
-    (_across_a_skipped_page, _StructuralInfo({2: {"drop_page": True}})),
-    (_over_three_pages, _StructuralInfo()),
-    (_in_two_sub_chapters, _StructuralInfo()),
-    (_in_a_chapter_and_in_a_sub_chapter, _StructuralInfo()),
-    (_in_the_same_sub_chapter, _StructuralInfo()),
-    (_with_empty_blockquotes, _StructuralInfo()),
-    (_two_chapters, _StructuralInfo()),
-    (_line_ends_and_footnote_marks, _StructuralInfo()),
-]
-
-
 def _anchored(document):
     """A record before and a record after each leaf of the document: the elements
     whose anchor survives the merge, and those that do not."""
@@ -270,41 +251,6 @@ def _warnings(caplog):
         for record in caplog.records
         if record.levelno >= logging.WARNING
     ]
-
-
-def _on_the_tree(make_document, structural_info, caplog):
-    document = make_document()
-    records = _anchored(document)
-    caplog.clear()
-    merger = ParagraphMerger(structural_info)
-    for chapter in document.get_chapters():
-        merger.reconstitute_blockquotes_spreading_over_two_pages(chapter)
-    return document, records, _warnings(caplog)
-
-
-def _on_the_flow(make_document, structural_info, caplog):
-    document = make_document()
-    records = _anchored(document)
-    caplog.clear()
-    flow = ParagraphMerger(structural_info).merge_blockquotes(
-        FlowReader.read(document, records)
-    )
-    return document, TreeBuilder.fill(document, flow), _warnings(caplog)
-
-
-@pytest.mark.parametrize("make_document, structural_info", SCENARIOS)
-def test_the_blockquotes_are_merged_as_on_the_tree(
-    make_document, structural_info, caplog
-):
-    old_document, old_records, old_warnings = _on_the_tree(
-        make_document, structural_info, caplog
-    )
-    new_document, new_records, new_warnings = _on_the_flow(
-        make_document, structural_info, caplog
-    )
-    assert _outline(new_document) == _outline(old_document)
-    assert _told(new_document, new_records) == _told(old_document, old_records)
-    assert new_warnings == old_warnings
 
 
 def test_the_flow_given_is_left_as_it_is():
@@ -426,43 +372,6 @@ def _captions_in_two_sub_chapters():
     second.page_layout = _layout(2)
     second.add_sublevel(_paragraph(CaptionParagraph, 2, "caption."))
     return _document(_chapter("Chapter", (1, 2), first, second))
-
-
-CAPTION_SCENARIOS = [
-    (_a_caption_cut_by_the_page, _StructuralInfo()),
-    (_a_complete_caption, _StructuralInfo()),
-    (_a_caption_then_running_text, _StructuralInfo()),
-    (_a_bullet_item_starts_the_page, _StructuralInfo()),
-    (_a_caption_and_a_blockquote, _StructuralInfo()),
-    (_captions_in_two_sub_chapters, _StructuralInfo()),
-    (
-        _a_caption_cut_by_the_page,
-        _StructuralInfo({1: {"paragraph_fits_on_page": True}}),
-    ),
-    (_a_caption_cut_by_the_page, _StructuralInfo(new_chapter_pages=(2,))),
-]
-
-
-@pytest.mark.parametrize("make_document, structural_info", CAPTION_SCENARIOS)
-def test_the_captions_are_merged_as_on_the_tree(make_document, structural_info, caplog):
-    old_document = make_document()
-    old_records = _anchored(old_document)
-    caplog.clear()
-    merger = ParagraphMerger(structural_info)
-    for chapter in old_document.get_chapters():
-        merger.reconstitute_captions_spreading_over_two_pages(chapter)
-    old_warnings = _warnings(caplog)
-
-    new_document = make_document()
-    records = _anchored(new_document)
-    caplog.clear()
-    flow = ParagraphMerger(structural_info).merge_captions(
-        FlowReader.read(new_document, records)
-    )
-    new_records = TreeBuilder.fill(new_document, flow)
-    assert _outline(new_document) == _outline(old_document)
-    assert _told(new_document, new_records) == _told(old_document, old_records)
-    assert _warnings(caplog) == old_warnings
 
 
 def test_a_bullet_item_starting_the_page_is_kept_apart_from_the_item_above():
@@ -627,31 +536,6 @@ def _two_chapters_of_text():
     )
 
 
-PARAGRAPH_SCENARIOS = [
-    (_a_paragraph_cut_by_the_page, _StructuralInfo()),
-    (_a_complete_paragraph, _StructuralInfo()),
-    (_a_box_and_running_text, _StructuralInfo()),
-    (_a_table_between, _StructuralInfo()),
-    (_a_numbered_item_starts_the_page, _StructuralInfo()),
-    (_a_numbered_item_starts_the_page, _NumberedStructuralInfo()),
-    (_no_paragraph_on_the_next_page, _StructuralInfo()),
-    (_no_paragraph_on_the_page, _StructuralInfo()),
-    (_an_empty_paragraph_ends_the_page, _StructuralInfo()),
-    (_an_empty_paragraph_starts_the_page, _StructuralInfo()),
-    (_paragraphs_in_two_sub_chapters, _StructuralInfo()),
-    (_paragraphs_in_a_chapter_and_a_sub_chapter, _StructuralInfo()),
-    (_a_sentence_with_line_ends, _StructuralInfo()),
-    (_over_three_pages_of_text, _StructuralInfo()),
-    (_over_three_pages_of_text, _StructuralInfo({2: {"drop_page": True}})),
-    (_two_chapters_of_text, _StructuralInfo()),
-    (
-        _a_paragraph_cut_by_the_page,
-        _StructuralInfo({1: {"paragraph_fits_on_page": True}}),
-    ),
-    (_a_paragraph_cut_by_the_page, _StructuralInfo(new_chapter_pages=(2,))),
-]
-
-
 def _seen(merger):
     return [
         (
@@ -665,30 +549,6 @@ def _seen(merger):
     ]
 
 
-@pytest.mark.parametrize("make_document, structural_info", PARAGRAPH_SCENARIOS)
-def test_the_paragraphs_are_merged_as_on_the_tree(
-    make_document, structural_info, caplog
-):
-    old_document = make_document()
-    old_records = _anchored(old_document)
-    caplog.clear()
-    old_merger = ParagraphMerger(structural_info)
-    for chapter in old_document.get_chapters():
-        old_merger.reconstitute_paragraphs_spreading_over_two_pages(chapter)
-    old_warnings = _warnings(caplog)
-
-    new_document = make_document()
-    records = _anchored(new_document)
-    caplog.clear()
-    new_merger = ParagraphMerger(structural_info)
-    flow = new_merger.merge_paragraphs(FlowReader.read(new_document, records))
-    new_records = TreeBuilder.fill(new_document, flow)
-    assert _outline(new_document) == _outline(old_document)
-    assert _told(new_document, new_records) == _told(old_document, old_records)
-    assert _warnings(caplog) == old_warnings
-    assert _seen(new_merger) == _seen(old_merger)
-
-
 def test_a_cut_paragraph_is_one_block_with_its_sentence_put_together():
     flow = FlowReader.read(_a_paragraph_cut_by_the_page())
     merged = ParagraphMerger(_StructuralInfo()).merge_paragraphs(flow)
@@ -698,3 +558,748 @@ def test_a_cut_paragraph_is_one_block_with_its_sentence_put_together():
         "It is calm and the mind is clear and deep.",
         "End.",
     ]
+
+
+def _left(level):
+    """What a level holds: the name of a level and what it holds, the class and
+    the sentences of a paragraph."""
+    left = []
+    for sublevel in level.get_sublevels() or []:
+        if hasattr(sublevel, "depth"):
+            left.append((sublevel.name, _left(sublevel)))
+        elif hasattr(sublevel, "get_sentences"):
+            left.append(
+                (
+                    type(sublevel).__name__,
+                    [sentence.text for sentence in sublevel.get_sentences() or []],
+                )
+            )
+        else:
+            left.append((type(sublevel).__name__,))
+    return left
+
+
+# (the scenario, the structural information it is merged under, what is
+# expected: what the document holds, where the anchors of the records (a record
+# before and a record after each leaf) stand in it ("gone" for a block that was
+# merged into the one before), the warnings, the page breaks that the rules were
+# asked about as (head, tail)). They were told by the version of the merges that
+# worked on the tree, before it was deleted.
+BLOCKQUOTE_SCENARIOS = [
+    (
+        _a_blockquote_cut_by_the_page,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("Paragraph", ["Before."]),
+                        (
+                            "BlockQuoteParagraph",
+                            [
+                                "Many minds work.",
+                                "The conscious mind lets them cooperate.",
+                                "End.",
+                            ],
+                        ),
+                        ("Paragraph", ["After."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), ("gone", "gone"), (3, 3)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _a_complete_blockquote,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("BlockQuoteParagraph", ["The mind is calm."]),
+                        ("BlockQuoteParagraph", ["Another quote follows."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _a_blockquote_then_running_text,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("BlockQuoteParagraph", ["An unfinished"]),
+                        ("Paragraph", ["running text."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _running_text_then_a_blockquote,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("Paragraph", ["An unfinished"]),
+                        ("BlockQuoteParagraph", ["quote."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _two_halves,
+        _StructuralInfo({1: {"blockquote_fits_on_page": True}}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("BlockQuoteParagraph", ["An unfinished"]),
+                        ("BlockQuoteParagraph", ["quote."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _two_halves,
+        _StructuralInfo({}, new_chapter_pages=(2,)),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("BlockQuoteParagraph", ["An unfinished"]),
+                        ("BlockQuoteParagraph", ["quote."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _across_a_skipped_page,
+        _StructuralInfo({2: {"drop_page": True}}),
+        (
+            [("Chapter", [("BlockQuoteParagraph", ["An unfinished quote."])])],
+            [(1, 1), ("gone", "gone")],
+            [],
+            [],
+        ),
+    ),
+    (
+        _over_three_pages,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("BlockQuoteParagraph", ["One two"]),
+                        ("BlockQuoteParagraph", ["three."]),
+                    ],
+                )
+            ],
+            [(1, 1), ("gone", "gone"), (2, 2)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _in_two_sub_chapters,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("First", [("BlockQuoteParagraph", ["An unfinished"])]),
+                        ("Second", [("BlockQuoteParagraph", ["quote."])]),
+                    ],
+                )
+            ],
+            [(2, 2), (4, 4)],
+            [
+                "The rule MergeNeverCrossesAChapterOrSubChapter forbids merging the paragraph ending page 1 (ends with: 'An unfinished') and the paragraph starting page 2 (starts with: 'quote.'), because they are "
+                "not siblings: their parents are respectively Section 'Second' (depth 2) and Section 'First' (depth 2)."
+            ],
+            [],
+        ),
+    ),
+    (
+        _in_a_chapter_and_in_a_sub_chapter,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("BlockQuoteParagraph", ["An unfinished"]),
+                        ("Sub", [("BlockQuoteParagraph", ["quote."])]),
+                    ],
+                )
+            ],
+            [(1, 1), (3, 3)],
+            [
+                "The rule MergeNeverCrossesAChapterOrSubChapter forbids merging the paragraph ending page 1 (ends with: 'An unfinished') and the paragraph starting page 2 (starts with: 'quote.'), because their "
+                "respective parents are of different types: which are respectively Section 'Sub' (depth 2) and Chapter 'Chapter' (depth 1)."
+            ],
+            [],
+        ),
+    ),
+    (
+        _in_the_same_sub_chapter,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [("Sub", [("BlockQuoteParagraph", ["An unfinished quote."])])],
+                )
+            ],
+            [(2, 2), ("gone", "gone")],
+            [],
+            [],
+        ),
+    ),
+    (
+        _with_empty_blockquotes,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [("BlockQuoteParagraph", []), ("BlockQuoteParagraph", ["quote."])],
+                )
+            ],
+            [(1, 1), (2, 2)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _two_chapters,
+        _StructuralInfo({}),
+        (
+            [
+                ("First", [("BlockQuoteParagraph", ["An unfinished"])]),
+                ("Second", [("BlockQuoteParagraph", ["quote."])]),
+            ],
+            [(1, 1), (3, 3)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _line_ends_and_footnote_marks,
+        _StructuralInfo({}),
+        (
+            [("Chapter", [("BlockQuoteParagraph", ["Many minds work as one"])])],
+            [(1, 1), ("gone", "gone")],
+            [],
+            [],
+        ),
+    ),
+]
+
+CAPTION_SCENARIOS = [
+    (
+        _a_caption_cut_by_the_page,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("Paragraph", ["Before."]),
+                        (
+                            "CaptionParagraph",
+                            [
+                                "Stage Three: the rabbit, representing subtle dullness.",
+                                "End.",
+                            ],
+                        ),
+                        ("Paragraph", ["After."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), ("gone", "gone"), (3, 3)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _a_complete_caption,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("CaptionParagraph", ["Figure 1. A caption."]),
+                        ("CaptionParagraph", ["Figure 2. Another caption."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _a_caption_then_running_text,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("CaptionParagraph", ["An unfinished caption"]),
+                        ("Paragraph", ["running text."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _a_bullet_item_starts_the_page,
+        _StructuralInfo({}),
+        (
+            [("Chapter", [("CaptionParagraph", ["• One item", "• Another item"])])],
+            [(1, 1), ("gone", "gone")],
+            [],
+            [],
+        ),
+    ),
+    (
+        _a_caption_and_a_blockquote,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("CaptionParagraph", ["An unfinished"]),
+                        ("BlockQuoteParagraph", ["quote."]),
+                        ("CaptionParagraph", ["caption."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), (3, 3)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _captions_in_two_sub_chapters,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("First", [("CaptionParagraph", ["An unfinished"])]),
+                        ("Second", [("CaptionParagraph", ["caption."])]),
+                    ],
+                )
+            ],
+            [(2, 2), (4, 4)],
+            [
+                "The rule MergeNeverCrossesAChapterOrSubChapter forbids merging the paragraph ending page 1 (ends with: 'An unfinished') and the paragraph starting page 2 (starts with: 'caption.'), because they "
+                "are not siblings: their parents are respectively Section 'Second' (depth 2) and Section 'First' (depth 2)."
+            ],
+            [],
+        ),
+    ),
+    (
+        _a_caption_cut_by_the_page,
+        _StructuralInfo({1: {"paragraph_fits_on_page": True}}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("Paragraph", ["Before."]),
+                        ("CaptionParagraph", ["Stage Three: the rabbit, representing"]),
+                        ("CaptionParagraph", ["subtle dullness.", "End."]),
+                        ("Paragraph", ["After."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), (3, 3), (4, 4)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _a_caption_cut_by_the_page,
+        _StructuralInfo({}, new_chapter_pages=(2,)),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("Paragraph", ["Before."]),
+                        ("CaptionParagraph", ["Stage Three: the rabbit, representing"]),
+                        ("CaptionParagraph", ["subtle dullness.", "End."]),
+                        ("Paragraph", ["After."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), (3, 3), (4, 4)],
+            [],
+            [],
+        ),
+    ),
+]
+
+PARAGRAPH_SCENARIOS = [
+    (
+        _a_paragraph_cut_by_the_page,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        (
+                            "Paragraph",
+                            [
+                                "Before.",
+                                "It is calm and the mind is clear and deep.",
+                                "End.",
+                            ],
+                        ),
+                        ("BlockQuoteParagraph", ["A complete quote."]),
+                        ("Paragraph", ["After."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), ("gone", "gone"), (3, 3)],
+            [],
+            [("It is calm and the mind is", "clear and deep.")],
+        ),
+    ),
+    (
+        _a_complete_paragraph,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [("Paragraph", ["It is calm."]), ("Paragraph", ["Another one."])],
+                )
+            ],
+            [(1, 1), (2, 2)],
+            [],
+            [("It is calm.", "Another one.")],
+        ),
+    ),
+    (
+        _a_box_and_running_text,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("BoxParagraph", ["An unfinished"]),
+                        ("Paragraph", ["running text."]),
+                        ("Paragraph", ["More."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), (3, 3)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _a_table_between,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("Paragraph", ["The figures align"]),
+                        ("Table", []),
+                        ("Paragraph", ["and comment the table."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), (3, 3)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _a_numbered_item_starts_the_page,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("Paragraph", ["1. First item"]),
+                        ("Paragraph", ["2. Second item, not finished 3. Third item"]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), ("gone", "gone")],
+            [],
+            [("2. Second item, not finished", "3. Third item")],
+        ),
+    ),
+    (
+        _a_numbered_item_starts_the_page,
+        _NumberedStructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("Paragraph", ["1. First item"]),
+                        ("Paragraph", ["2. Second item, not finished"]),
+                        ("Paragraph", ["3. Third item"]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), (3, 3)],
+            [],
+            [("2. Second item, not finished", "3. Third item")],
+        ),
+    ),
+    (
+        _no_paragraph_on_the_next_page,
+        _StructuralInfo({}),
+        (
+            [("Chapter", [("Paragraph", ["An unfinished"])])],
+            [(1, 1)],
+            [
+                "No paragraph with page number 2 found (needed to continue the paragraph of page 1)."
+            ],
+            [],
+        ),
+    ),
+    (
+        _no_paragraph_on_the_page,
+        _StructuralInfo({}),
+        ([("Chapter", [("Paragraph", ["running text."])])], [(1, 1)], [], []),
+    ),
+    (
+        _an_empty_paragraph_ends_the_page,
+        _StructuralInfo({}),
+        (
+            [("Chapter", [("Paragraph", []), ("Paragraph", ["running text."])])],
+            [(1, 1), (2, 2)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _an_empty_paragraph_starts_the_page,
+        _StructuralInfo({}),
+        (
+            [("Chapter", [("Paragraph", ["An unfinished"]), ("Paragraph", [])])],
+            [(1, 1), (2, 2)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _paragraphs_in_two_sub_chapters,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("First", [("Paragraph", ["An unfinished"])]),
+                        ("Second", [("Paragraph", ["paragraph."])]),
+                    ],
+                )
+            ],
+            [(2, 2), (4, 4)],
+            [
+                "The rule MergeNeverCrossesAChapterOrSubChapter forbids merging the paragraph ending page 1 (ends with: 'An unfinished') and the paragraph starting page 2 (starts with: 'paragraph.'), because they "
+                "are not siblings: their parents are respectively Section 'Second' (depth 2) and Section 'First' (depth 2)."
+            ],
+            [("An unfinished", "paragraph.")],
+        ),
+    ),
+    (
+        _paragraphs_in_a_chapter_and_a_sub_chapter,
+        _StructuralInfo({}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("Paragraph", ["An unfinished"]),
+                        ("Sub", [("Paragraph", ["paragraph."])]),
+                    ],
+                )
+            ],
+            [(1, 1), (3, 3)],
+            [
+                "The rule MergeNeverCrossesAChapterOrSubChapter forbids merging the paragraph ending page 1 (ends with: 'An unfinished') and the paragraph starting page 2 (starts with: 'paragraph.'), because "
+                "their respective parents are of different types: which are respectively Section 'Sub' (depth 2) and Chapter 'Chapter' (depth 1)."
+            ],
+            [("An unfinished", "paragraph.")],
+        ),
+    ),
+    (
+        _a_sentence_with_line_ends,
+        _StructuralInfo({}),
+        (
+            [("Chapter", [("Paragraph", ["Many minds work as one."])])],
+            [(1, 1), ("gone", "gone")],
+            [],
+            [("Many minds", "work as one.")],
+        ),
+    ),
+    (
+        _over_three_pages_of_text,
+        _StructuralInfo({}),
+        (
+            [("Chapter", [("Paragraph", ["One two"]), ("Paragraph", ["three."])])],
+            [(1, 1), ("gone", "gone"), (2, 2)],
+            [],
+            [("One", "two")],
+        ),
+    ),
+    (
+        _over_three_pages_of_text,
+        _StructuralInfo({2: {"drop_page": True}}),
+        (
+            [("Chapter", [("Paragraph", ["One three."]), ("Paragraph", ["two"])])],
+            [(1, 1), (2, 2), ("gone", "gone")],
+            [
+                "No paragraph with page number 3 found (needed to continue the paragraph of page 2)."
+            ],
+            [("One", "three.")],
+        ),
+    ),
+    (
+        _two_chapters_of_text,
+        _StructuralInfo({}),
+        (
+            [
+                ("First", [("Paragraph", ["An unfinished"])]),
+                ("Second", [("Paragraph", ["paragraph."])]),
+            ],
+            [(1, 1), (3, 3)],
+            [
+                "No paragraph with page number 4 found (needed to continue the paragraph of page 3)."
+            ],
+            [],
+        ),
+    ),
+    (
+        _a_paragraph_cut_by_the_page,
+        _StructuralInfo({1: {"paragraph_fits_on_page": True}}),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("Paragraph", ["Before.", "It is calm and the mind is"]),
+                        ("BlockQuoteParagraph", ["A complete quote."]),
+                        ("Paragraph", ["clear and deep.", "End."]),
+                        ("Paragraph", ["After."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), (3, 3), (4, 4)],
+            [],
+            [],
+        ),
+    ),
+    (
+        _a_paragraph_cut_by_the_page,
+        _StructuralInfo({}, new_chapter_pages=(2,)),
+        (
+            [
+                (
+                    "Chapter",
+                    [
+                        ("Paragraph", ["Before.", "It is calm and the mind is"]),
+                        ("BlockQuoteParagraph", ["A complete quote."]),
+                        ("Paragraph", ["clear and deep.", "End."]),
+                        ("Paragraph", ["After."]),
+                    ],
+                )
+            ],
+            [(1, 1), (2, 2), (3, 3), (4, 4)],
+            [],
+            [],
+        ),
+    ),
+]
+
+
+def _merged(make_document, structural_info, merge_name):
+    document = make_document()
+    records = _anchored(document)
+    merger = ParagraphMerger(structural_info)
+    flow = getattr(merger, merge_name)(FlowReader.read(document, records))
+    return document, TreeBuilder.fill(document, flow), merger
+
+
+def _evidence(merger):
+    return [
+        (page_break.head.text, page_break.tail.text)
+        for page_break in merger.page_breaks_seen
+    ]
+
+
+@pytest.mark.parametrize(
+    "scenarios, merge_name",
+    [
+        (BLOCKQUOTE_SCENARIOS, "merge_blockquotes"),
+        (CAPTION_SCENARIOS, "merge_captions"),
+        (PARAGRAPH_SCENARIOS, "merge_paragraphs"),
+    ],
+    ids=["blockquotes", "captions", "paragraphs"],
+)
+def test_the_blocks_cut_by_a_page_break_are_merged_as_expected(
+    scenarios, merge_name, caplog
+):
+    for make_document, structural_info, expected in scenarios:
+        caplog.clear()
+        document, records, merger = _merged(make_document, structural_info, merge_name)
+        assert (
+            _left(document),
+            _told(document, records),
+            _warnings(caplog),
+            _evidence(merger),
+        ) == expected, make_document.__name__

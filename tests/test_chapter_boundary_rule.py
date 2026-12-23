@@ -1,7 +1,11 @@
 """A paragraph is never merged with a paragraph of another chapter or sub-chapter."""
 
 from pdf_to_markdown import (
+    FlowSentence,
+    HeadingBlock,
     PageLayout,
+    ParagraphBlock,
+    ParagraphKind,
     Paragraph,
     ParagraphMerger,
     Sentence,
@@ -27,38 +31,32 @@ def _paragraph(owner, page_number, text):
     return paragraph
 
 
+def _heading(identifier, name, depth, label):
+    return HeadingBlock(identifier, name, depth, label, None)
+
+
+CHAPTER = _heading(0, "Chapter", 1, "Chapter")
+
+
 class TestBoundaryBetween:
     def test_nothing_prevents_two_paragraphs_of_the_same_level(self):
-        chapter = TopLevelChapter("Chapter")
         rule = MergeNeverCrossesAChapterOrSubChapter()
-        assert (
-            rule.boundary_between(
-                _paragraph(chapter, 0, "It is"), _paragraph(chapter, 1, "calm.")
-            )
-            is None
-        )
+        assert rule.boundary_between(CHAPTER, CHAPTER) is None
 
     def test_two_sub_chapters_are_a_boundary(self):
-        chapter = TopLevelChapter("Chapter")
-        first = MesoChapter("First")
-        second = MesoChapter("Second")
+        first = _heading(1, "First", 2, "SubChapter")
+        second = _heading(2, "Second", 2, "SubChapter")
         rule = MergeNeverCrossesAChapterOrSubChapter()
-        reason = rule.boundary_between(
-            _paragraph(first, 0, "It is"), _paragraph(second, 1, "calm.")
-        )
+        reason = rule.boundary_between(first, second)
         assert reason == (
             "they are not siblings: their parents are respectively "
             "SubChapter 'Second' (depth 2) and SubChapter 'First' (depth 2)."
         )
-        assert chapter is not None
 
     def test_a_chapter_and_a_sub_chapter_are_a_boundary(self):
-        chapter = TopLevelChapter("Chapter")
-        sub_chapter = MesoChapter("Sub")
+        sub_chapter = _heading(1, "Sub", 2, "SubChapter")
         rule = MergeNeverCrossesAChapterOrSubChapter()
-        reason = rule.boundary_between(
-            _paragraph(chapter, 0, "It is"), _paragraph(sub_chapter, 1, "calm.")
-        )
+        reason = rule.boundary_between(CHAPTER, sub_chapter)
         assert "different types" in reason
         assert "SubChapter 'Sub' (depth 2) and Chapter 'Chapter' (depth 1)" in reason
 
@@ -67,12 +65,10 @@ class TestBoundaryBetween:
     ):
         """Two meso chapters are of the same type whatever their depth: the reason
         is what tells them apart."""
-        sub_chapter = MesoChapter("Sub", depth=2, label="SubChapter")
-        section = MesoChapter("Section", depth=3, label="Section")
+        sub_chapter = _heading(1, "Sub", 2, "SubChapter")
+        section = _heading(2, "Section", 3, "Section")
         rule = MergeNeverCrossesAChapterOrSubChapter()
-        reason = rule.boundary_between(
-            _paragraph(sub_chapter, 0, "It is"), _paragraph(section, 1, "calm.")
-        )
+        reason = rule.boundary_between(sub_chapter, section)
         assert "they are not siblings" in reason
         assert "Section 'Section' (depth 3) and SubChapter 'Sub' (depth 2)" in reason
 
@@ -84,17 +80,30 @@ class TestBoundaryBetween:
 
 class TestMergerUsesTheRule:
     def test_the_refused_merge_is_reported_with_the_rule(self, caplog):
-        first = MesoChapter("First")
-        second = MesoChapter("Second")
-        ending = _paragraph(first, 0, "It is")
-        starting = _paragraph(second, 1, "calm.")
+        layout = PageLayout(1, 0)
+        blocks = [
+            CHAPTER,
+            _heading(1, "First", 2, "SubChapter"),
+            ParagraphBlock(
+                2, ParagraphKind.PARAGRAPH, (FlowSentence("It is", layout),), layout, 2
+            ),
+            _heading(3, "Second", 2, "SubChapter"),
+            ParagraphBlock(
+                4,
+                ParagraphKind.PARAGRAPH,
+                (FlowSentence("calm.", PageLayout(2, 1)),),
+                PageLayout(2, 1),
+                2,
+            ),
+        ]
         with caplog.at_level("WARNING", logger="pdf_to_markdown"):
-            ParagraphMerger(_StructuralInfo())._merge_across_page_break(
-                ending, starting, 0, 1
+            ParagraphMerger(_StructuralInfo())._merge_blocks_across_page_break(
+                blocks, 2, 4, 0, 1
             )
         assert "MergeNeverCrossesAChapterOrSubChapter forbids" in caplog.text
         assert "not siblings" in caplog.text
-        assert [sentence.text for sentence in ending.get_sentences()] == ["It is"]
+        assert [sentence.text for sentence in blocks[2].sentences] == ["It is"]
+        assert len(blocks) == 5
 
 
 class TestMergeOfLevelsOfDifferentOwners:

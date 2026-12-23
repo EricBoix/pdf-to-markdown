@@ -16,6 +16,8 @@ from pdf_to_markdown import (
     TopLevelChapter,
 )
 
+from .fixtures.flow_of import merged
+
 
 def _layout(page_number=1):
     return PageLayout(page_number, page_number)
@@ -104,7 +106,7 @@ def test_chapter_without_content_is_left_alone_by_the_merger(caplog):
         chapter.add_page(ExtractedPage(page_number, _layout(page_number), None))
     merger = ParagraphMerger(_StructuralInfo())
     with caplog.at_level("WARNING", logger="pdf_to_markdown"):
-        merger.reconstitute_paragraphs_spreading_over_two_pages(chapter)
-        merger.reconstitute_blockquotes_spreading_over_two_pages(chapter)
-    assert chapter.get_sublevels() is None
+        document = merged(merger, "merge_paragraphs", chapter)
+        document = merged(merger, "merge_blockquotes", document.get_chapters()[0])
+    assert document.get_chapters()[0].get_sublevels() is None
     assert "No paragraph with page number 2 found" in caplog.text

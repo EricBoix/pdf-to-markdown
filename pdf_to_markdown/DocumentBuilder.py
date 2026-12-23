@@ -142,69 +142,30 @@ class DocumentBuilder:
         self.break_document_into_chapters()
         self._for_each_top_level_chapter(self.break_level)
         self._font_block_marker.report_runs_never_read()
+        # The passes that reshape the document work on one flow of blocks (see
+        # Flow, and docs/design_flow.md): the document is read once, each pass
+        # gives the flow that the next one takes, and the tree is built once
+        # from what is left. The records that the passes make (the sections and
+        # the blockquotes dropped) are anchored to the ids of the blocks, and come
+        # back anchored to the elements that are built.
         # Dropping the sections first prevents a paragraph from being glued to
         # the text of a dropped section.
-        # (On the flow of blocks, see SectionDropper.drop: the document is read as
-        # a flow, and built again from what is left.)
-        self._section_records = TreeBuilder.fill(
-            self.document, self._section_dropper.drop(FlowReader.read(self.document))
-        )
+        flow = self._section_dropper.drop(FlowReader.read(self.document))
+        section_record_count = len(flow.page_records)
         # The blockquotes first: when a paragraph is merged the blockquotes
         # between its halves are moved, they must then be whole.
-        # (On the flow of blocks, see ParagraphMerger.merge_blockquotes: the
-        # records of the sections go through it, as for the deduplication of the
-        # blockquotes.)
-        self._section_records = TreeBuilder.fill(
-            self.document,
-            self._paragraph_merger.merge_blockquotes(
-                FlowReader.read(self.document, self._section_records)
-            ),
-        )
-        # (On the flow of blocks, see ParagraphMerger.merge_captions, the same way.)
-        self._section_records = TreeBuilder.fill(
-            self.document,
-            self._paragraph_merger.merge_captions(
-                FlowReader.read(self.document, self._section_records)
-            ),
-        )
-        # (On the flow of blocks, see ParagraphMerger.merge_paragraphs, the same
-        # way.)
-        self._section_records = TreeBuilder.fill(
-            self.document,
-            self._paragraph_merger.merge_paragraphs(
-                FlowReader.read(self.document, self._section_records)
-            ),
-        )
+        flow = self._paragraph_merger.merge_blockquotes(flow)
+        flow = self._paragraph_merger.merge_captions(flow)
+        flow = self._paragraph_merger.merge_paragraphs(flow)
         # Once the paragraphs spreading over two pages are reconstituted the
         # blockquotes repeating a paragraph can be told apart.
-        # (On the flow of blocks, see BlockquoteDeduplicator.drop: the records of
-        # the sections go through it, anchored to the ids of the blocks, and
-        # come back anchored to the elements that are built again.)
-        section_record_count = len(self._section_records)
-        records = TreeBuilder.fill(
-            self.document,
-            self._blockquote_deduplicator.drop(
-                FlowReader.read(self.document, self._section_records)
-            ),
-        )
-        self._section_records = records[:section_record_count]
-        self._blockquote_records = records[section_record_count:]
+        flow = self._blockquote_deduplicator.drop(flow)
         # One paragraph per item of the implicit lists (the paragraphs are final:
         # the page breaks are still to come).
-        # (On the flow of blocks, see ImplicitListItemArranger.arrange: the records
-        # of the sections and of the blockquotes go through it, as for the
-        # deduplication of the blockquotes.)
-        blockquote_record_count = len(self._blockquote_records)
-        records = TreeBuilder.fill(
-            self.document,
-            self._implicit_list_item_arranger.arrange(
-                FlowReader.read(
-                    self.document, [*self._blockquote_records, *self._section_records]
-                )
-            ),
-        )
-        self._blockquote_records = records[:blockquote_record_count]
-        self._section_records = records[blockquote_record_count:]
+        flow = self._implicit_list_item_arranger.arrange(flow)
+        records = TreeBuilder.fill(self.document, flow)
+        self._section_records = records[:section_record_count]
+        self._blockquote_records = records[section_record_count:]
         # Last, once the order of the text is final: the page breaks stand
         # between what is on different pages.
         self.document.page_plan = self._page_placer.place(

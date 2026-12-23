@@ -176,6 +176,15 @@ flow.
    with its equivalence test; the `PageBreakSeen` evidence moves to the return value.
    After this step the passes 5 to 10 of `design_stages.md` stand next to each
    other, and the round trips between them are removed: one flow, one tree.
+   DONE (2026-12-23): `ParagraphMerger.merge_blockquotes`, `merge_captions` and
+   `merge_paragraphs`, each validated on the books and committed alone before the
+   tree versions were deleted (equivalent on 14, 8 and 18 scenarios: trees,
+   anchors of the records, warnings, evidence). The scenarios are now explicit
+   expectations (`tests/test_paragraph_merger_flow.py`). The evidence still goes
+   to `ParagraphMerger.page_breaks_seen`, not to a return value. In
+   `DocumentBuilder.build_document` the document is read once, the six passes
+   (sections, three merges, blockquotes, implicit list items) are composed on
+   the flow, and the tree is built once.
 6. **`DroppedFootnoteMarkPlacer`** on the flow.
 7. **The blocks are made without a tree**: `LevelBreaker` (the splitting of the
    levels by their names, carried from a page to the next) produces headings and

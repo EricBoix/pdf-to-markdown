@@ -1,5 +1,4 @@
 from ..HeadingBlock import HeadingBlock
-from ..Model import DocumentHierarchicalLevel, Paragraph
 from .TypoRule import TypoRule
 
 
@@ -10,11 +9,11 @@ class MergeNeverCrossesAChapterOrSubChapter(TypoRule):
 
     Implicit rule: a design choice of pdf-to-markdown, always true.
 
-    Action sites: ParagraphMerger._page_breaks_to_mend (a page that is followed
+    Action sites: ParagraphMerger._page_breaks_between (a page that is followed
     by a page opening a chapter is not a page break to mend) and
-    ParagraphMerger._merge_across_page_break (two paragraphs that are not owned
-    by the same level are not merged). Trap: the second site reports the merge
-    that the typographic rules asked for and that this rule refused.
+    ParagraphMerger._merge_blocks_across_page_break (two paragraphs that are not
+    held by the same level are not merged). Trap: the second site reports the
+    merge that the typographic rules asked for and that this rule refused.
     """
 
     configurable = False
@@ -24,31 +23,11 @@ class MergeNeverCrossesAChapterOrSubChapter(TypoRule):
         return next_page_opens_a_chapter
 
     def boundary_between(
-        self, ending_paragraph: Paragraph, starting_paragraph: Paragraph
-    ) -> str | None:
-        """Why the two paragraphs cannot be merged (they do not stand in the same
-        chapter or sub-chapter), None when nothing prevents it."""
-        ending_owner = ending_paragraph.owning_hierarchical_level
-        starting_owner = starting_paragraph.owning_hierarchical_level
-        owners = (
-            f"{DocumentHierarchicalLevel.describe_owner(starting_owner)} and "
-            f"{DocumentHierarchicalLevel.describe_owner(ending_owner)}"
-        )
-        if type(starting_owner) is not type(ending_owner):
-            return (
-                "their respective parents are of different types: "
-                f"which are respectively {owners}."
-            )
-        if starting_owner != ending_owner:
-            # (Two meso chapters of different depths are of the same type.)
-            return f"they are not siblings: their parents are respectively {owners}."
-        return None
-
-    def boundary_between_holders(
         self, ending_holder: HeadingBlock | None, starting_holder: HeadingBlock | None
     ) -> str | None:
-        """As boundary_between, for two blocks of a flow, each told by the heading
-        that holds it (None for what the document itself holds)."""
+        """Why the two blocks cannot be merged (they do not stand in the same
+        chapter or sub-chapter), None when nothing prevents it. Each block is told
+        by the heading that holds it (None for what the document itself holds)."""
         owners = (
             f"{self._describe(starting_holder)} and {self._describe(ending_holder)}"
         )

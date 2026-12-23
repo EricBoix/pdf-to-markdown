@@ -22,6 +22,7 @@ from pdf_to_markdown import (
 )
 from pdf_to_markdown.typo_rules import FootnoteReferenceIsSetInASmallerSize
 
+from .fixtures.flow_of import merged
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
 
 BODY_SIZE = 144
@@ -91,10 +92,8 @@ def _merge(
         paragraph.renumber_sublevels()
         chapter.add_sublevel(paragraph)
     chapter.renumber_sublevels()
-    ParagraphMerger(
-        structural_info_class(), page_geometries=page_geometries
-    ).reconstitute_paragraphs_spreading_over_two_pages(chapter)
-    return chapter.get_sublevels()
+    merger = ParagraphMerger(structural_info_class(), page_geometries=page_geometries)
+    return merged(merger, "merge_paragraphs", chapter).get_chapters()[0].get_sublevels()
 
 
 class TestWithoutTheReference:

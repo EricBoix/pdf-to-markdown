@@ -770,3 +770,118 @@ class ParagraphMerger:
             next_page_number,
             cut_inside_a_sentence=not starts_with_a_bullet,
         )
+
+    def merge_paragraphs(self, flow: Flow) -> Flow:
+        """The flow in which the paragraphs that were cut by a page break are
+        whole (see reconstitute_paragraphs_spreading_over_two_pages). The page
+        breaks that the rules were asked about are added to page_breaks_seen."""
+        return self._merged_over_page_breaks(
+            flow,
+            self._page_requires_paragraph_continuation,
+            self._merge_paragraph_over_page_break,
+        )
+
+    def _merge_paragraph_over_page_break(
+        self,
+        blocks: list[Block],
+        heading_index: int,
+        page_number: int,
+        next_page_number: int,
+    ) -> None:
+        starting = self._indexes_of_page(blocks, heading_index, next_page_number, False)
+        if not starting:
+            # Only the search over the whole top level chapter failing is
+            # anomalous: sub chapters not holding the page is expected.
+            self._diagnostics.warn(
+                f"No paragraph with page number {next_page_number} found "
+                f"(needed to continue the paragraph of page {page_number})."
+            )
+            return
+        ending = self._indexes_of_page(blocks, heading_index, page_number, False)
+        if not ending:
+            return
+        ending_index, starting_index = ending[-1], starting[0]
+        ending_block, starting_block = blocks[ending_index], blocks[starting_index]
+        if not ending_block.sentences:
+            return
+        # Rule BoxIsATitledBlockInACaptionFont, see docs/rules_configurable.md
+        # A box starting a page does not continue the running text above it,
+        # nor does the running text starting a page continue a box.
+        if ending_block.kind is not starting_block.kind:
+            return
+        # Rule TableBetweenInterruptsTheTextFlow, see docs/rules_implicit.md
+        chapter_end = heading_index + 1
+        while chapter_end < len(blocks) and not (
+            isinstance(blocks[chapter_end], HeadingBlock)
+            and blocks[chapter_end].depth == 1
+        ):
+            chapter_end += 1
+        if self._text_flow_rule.lies_between_blocks(
+            blocks[heading_index + 1 : chapter_end], ending_block, starting_block
+        ):
+            return
+        # A tail that does not continue the head means there is nothing to
+        # continue: not merging is then correct, whatever the holders are.
+        if not starting_block.sentences:
+            return
+        head = self._without_footnote_reference(ending_block.sentences[-1], page_number)
+        tail = starting_block.sentences[0]
+        # Rule IndentedTailStartsParagraph, see docs/rules_configurable.md
+        page_first_line_indentation = self._first_line_indentation_of_the_tail_page(
+            tail
+        )
+        self.page_breaks_seen.append(
+            PageBreakSeen.of(head, tail, page_first_line_indentation)
+        )
+        if not self._continues(head, tail, page_first_line_indentation):
+            return
+        if self._a_list_separates_blocks(blocks, ending_index, starting_index):
+            return
+        self._merge_blocks_across_page_break(
+            blocks, ending_index, starting_index, page_number, next_page_number
+        )
+
+    def _a_list_separates_blocks(
+        self, blocks: list[Block], ending_index: int, starting_index: int
+    ) -> bool:
+        """As _a_list_separates, for two blocks."""
+        ending, starting = blocks[ending_index], blocks[starting_index]
+        if self._heuristic_starts_next_numbered_list_item_of_blocks(
+            blocks, ending_index, starting
+        ):
+            return True
+        if self._implicit_lists.starts_an_item(
+            starting.markdown_text, starting.page_layout.page_number
+        ):
+            return True
+        if (
+            self._implicit_lists.ends_a_list(
+                ending.markdown_text, ending.page_layout.page_number
+            )
+            and not starting.markdown_text[:1].islower()
+        ):
+            return True
+        return False
+
+    def _heuristic_starts_next_numbered_list_item_of_blocks(
+        self, blocks: list[Block], ending_index: int, starting: ParagraphBlock
+    ) -> bool:
+        """As _heuristic_starts_next_numbered_list_item: the paragraphs that the
+        holder of the ending paragraph holds, up to it, are the list above."""
+        # Rule NumberedItemStartingAPageIsNotAContinuation, see
+        # docs/rules_configurable.md
+        numbered_item_rule = self.structural_info.rule_if_holds(
+            NumberedItemStartingAPageIsNotAContinuation.name
+        )
+        if numbered_item_rule is None:
+            return False
+        holders = Flow(tuple(blocks)).holder_indexes()
+        sibling_texts = [
+            blocks[index].markdown_text
+            for index in range(ending_index + 1)
+            if holders[index] == holders[ending_index]
+            and isinstance(blocks[index], ParagraphBlock)
+        ]
+        return numbered_item_rule.starts_next_item(
+            sibling_texts, starting.markdown_text
+        )

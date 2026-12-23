@@ -1,4 +1,7 @@
+from ..Flow import Block
 from ..Model import Paragraph, Table, TopLevelChapter
+from ..ParagraphBlock import ParagraphBlock
+from ..TableBlock import TableBlock
 from .TypoRule import TypoRule
 
 
@@ -31,5 +34,22 @@ class TableBetweenInterruptsTheTextFlow(TypoRule):
             if leaf is ending_paragraph:
                 ending_paragraph_seen = True
             elif ending_paragraph_seen and isinstance(leaf, Table):
+                return True
+        return False
+
+    def lies_between_blocks(
+        self,
+        blocks: list[Block],
+        ending_paragraph: ParagraphBlock,
+        starting_paragraph: ParagraphBlock,
+    ) -> bool:
+        """As lies_between, for the blocks of a top level chapter of a flow."""
+        ending_paragraph_seen = False
+        for block in blocks:
+            if block.id == starting_paragraph.id:
+                return False
+            if block.id == ending_paragraph.id:
+                ending_paragraph_seen = True
+            elif ending_paragraph_seen and isinstance(block, TableBlock):
                 return True
         return False

@@ -167,8 +167,13 @@ class DocumentBuilder:
                 FlowReader.read(self.document, self._section_records)
             ),
         )
-        self._for_each_top_level_chapter(
-            self._paragraph_merger.reconstitute_paragraphs_spreading_over_two_pages
+        # (On the flow of blocks, see ParagraphMerger.merge_paragraphs, the same
+        # way.)
+        self._section_records = TreeBuilder.fill(
+            self.document,
+            self._paragraph_merger.merge_paragraphs(
+                FlowReader.read(self.document, self._section_records)
+            ),
         )
         # Once the paragraphs spreading over two pages are reconstituted the
         # blockquotes repeating a paragraph can be told apart.

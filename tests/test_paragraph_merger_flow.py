@@ -8,6 +8,7 @@ import pytest
 
 from pdf_to_markdown import (
     BlockQuoteParagraph,
+    BoxParagraph,
     CaptionParagraph,
     Document,
     ExtractedPage,
@@ -19,9 +20,12 @@ from pdf_to_markdown import (
     ParagraphMerger,
     Sentence,
     StructuralInfoBase,
+    Table,
     TopLevelChapter,
     TreeBuilder,
 )
+
+from pdf_to_markdown.typo_rules import NumberedItemStartingAPageIsNotAContinuation
 
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
 from .fixtures.outline import _outline, _position
@@ -467,4 +471,230 @@ def test_a_bullet_item_starting_the_page_is_kept_apart_from_the_item_above():
     assert [sentence.text for sentence in merged.blocks[1].sentences] == [
         "\u2022 One item",
         "\u2022 Another item",
+    ]
+
+
+class _NumberedStructuralInfo(_StructuralInfo):
+    valid_rules = _StructuralInfo.valid_rules | {
+        NumberedItemStartingAPageIsNotAContinuation.name
+    }
+
+
+def _a_paragraph_cut_by_the_page():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(Paragraph, 1, "Before.", "It is calm and the mind is"),
+            _paragraph(BlockQuoteParagraph, 1, "A complete quote."),
+            _paragraph(Paragraph, 2, "clear and deep.", "End."),
+            _paragraph(Paragraph, 2, "After."),
+        )
+    )
+
+
+def _a_complete_paragraph():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(Paragraph, 1, "It is calm."),
+            _paragraph(Paragraph, 2, "Another one."),
+        )
+    )
+
+
+def _a_box_and_running_text():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(BoxParagraph, 1, "An unfinished"),
+            _paragraph(Paragraph, 2, "running text."),
+            _paragraph(Paragraph, 2, "More."),
+        )
+    )
+
+
+def _a_table_between():
+    table = Table(_layout(1), "Table", "Caption", False, [["a", "b"]])
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(Paragraph, 1, "The figures align"),
+            table,
+            _paragraph(Paragraph, 2, "and comment the table."),
+        )
+    )
+
+
+def _a_numbered_item_starts_the_page():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(Paragraph, 1, "1. First item"),
+            _paragraph(Paragraph, 1, "2. Second item, not finished"),
+            _paragraph(Paragraph, 2, "3. Third item"),
+        )
+    )
+
+
+def _no_paragraph_on_the_next_page():
+    return _document(
+        _chapter("Chapter", (1, 2), _paragraph(Paragraph, 1, "An unfinished"))
+    )
+
+
+def _no_paragraph_on_the_page():
+    return _document(
+        _chapter("Chapter", (1, 2), _paragraph(Paragraph, 2, "running text."))
+    )
+
+
+def _an_empty_paragraph_ends_the_page():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(Paragraph, 1),
+            _paragraph(Paragraph, 2, "running text."),
+        )
+    )
+
+
+def _an_empty_paragraph_starts_the_page():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(Paragraph, 1, "An unfinished"),
+            _paragraph(Paragraph, 2),
+        )
+    )
+
+
+def _paragraphs_in_two_sub_chapters():
+    first = MesoChapter("First", depth=2, label="Section")
+    first.page_layout = _layout(1)
+    first.add_sublevel(_paragraph(Paragraph, 1, "An unfinished"))
+    second = MesoChapter("Second", depth=2, label="Section")
+    second.page_layout = _layout(2)
+    second.add_sublevel(_paragraph(Paragraph, 2, "paragraph."))
+    return _document(_chapter("Chapter", (1, 2), first, second))
+
+
+def _paragraphs_in_a_chapter_and_a_sub_chapter():
+    sub_chapter = MesoChapter("Sub", depth=2, label="Section")
+    sub_chapter.page_layout = _layout(2)
+    sub_chapter.add_sublevel(_paragraph(Paragraph, 2, "paragraph."))
+    return _document(
+        _chapter(
+            "Chapter", (1, 2), _paragraph(Paragraph, 1, "An unfinished"), sub_chapter
+        )
+    )
+
+
+def _a_sentence_with_line_ends():
+    ending = Paragraph(_layout(1))
+    ending_sentence = Sentence("Many minds", _layout(1), frozenset({1}))
+    ending_sentence.dropped_footnote_marks = ((2, "3"),)
+    ending.add_sublevel(ending_sentence)
+    starting = Paragraph(_layout(2))
+    starting_sentence = Sentence("work as one.", _layout(2), frozenset({1, 2}))
+    starting_sentence.dropped_footnote_marks = ((1, "4"),)
+    starting.add_sublevel(starting_sentence)
+    return _document(_chapter("Chapter", (1, 2), ending, starting))
+
+
+def _over_three_pages_of_text():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2, 3),
+            _paragraph(Paragraph, 1, "One"),
+            _paragraph(Paragraph, 2, "two"),
+            _paragraph(Paragraph, 3, "three."),
+        )
+    )
+
+
+def _two_chapters_of_text():
+    return _document(
+        _chapter("First", (1, 2), _paragraph(Paragraph, 2, "An unfinished")),
+        _chapter("Second", (3, 4), _paragraph(Paragraph, 3, "paragraph.")),
+    )
+
+
+PARAGRAPH_SCENARIOS = [
+    (_a_paragraph_cut_by_the_page, _StructuralInfo()),
+    (_a_complete_paragraph, _StructuralInfo()),
+    (_a_box_and_running_text, _StructuralInfo()),
+    (_a_table_between, _StructuralInfo()),
+    (_a_numbered_item_starts_the_page, _StructuralInfo()),
+    (_a_numbered_item_starts_the_page, _NumberedStructuralInfo()),
+    (_no_paragraph_on_the_next_page, _StructuralInfo()),
+    (_no_paragraph_on_the_page, _StructuralInfo()),
+    (_an_empty_paragraph_ends_the_page, _StructuralInfo()),
+    (_an_empty_paragraph_starts_the_page, _StructuralInfo()),
+    (_paragraphs_in_two_sub_chapters, _StructuralInfo()),
+    (_paragraphs_in_a_chapter_and_a_sub_chapter, _StructuralInfo()),
+    (_a_sentence_with_line_ends, _StructuralInfo()),
+    (_over_three_pages_of_text, _StructuralInfo()),
+    (_over_three_pages_of_text, _StructuralInfo({2: {"drop_page": True}})),
+    (_two_chapters_of_text, _StructuralInfo()),
+    (
+        _a_paragraph_cut_by_the_page,
+        _StructuralInfo({1: {"paragraph_fits_on_page": True}}),
+    ),
+    (_a_paragraph_cut_by_the_page, _StructuralInfo(new_chapter_pages=(2,))),
+]
+
+
+def _seen(merger):
+    return [
+        (
+            page_break.head.text,
+            page_break.head.page_layout,
+            page_break.tail.text,
+            page_break.tail.page_layout,
+            page_break.page_first_line_indentation,
+        )
+        for page_break in merger.page_breaks_seen
+    ]
+
+
+@pytest.mark.parametrize("make_document, structural_info", PARAGRAPH_SCENARIOS)
+def test_the_paragraphs_are_merged_as_on_the_tree(
+    make_document, structural_info, caplog
+):
+    old_document = make_document()
+    old_records = _anchored(old_document)
+    caplog.clear()
+    old_merger = ParagraphMerger(structural_info)
+    for chapter in old_document.get_chapters():
+        old_merger.reconstitute_paragraphs_spreading_over_two_pages(chapter)
+    old_warnings = _warnings(caplog)
+
+    new_document = make_document()
+    records = _anchored(new_document)
+    caplog.clear()
+    new_merger = ParagraphMerger(structural_info)
+    flow = new_merger.merge_paragraphs(FlowReader.read(new_document, records))
+    new_records = TreeBuilder.fill(new_document, flow)
+    assert _outline(new_document) == _outline(old_document)
+    assert _told(new_document, new_records) == _told(old_document, old_records)
+    assert _warnings(caplog) == old_warnings
+    assert _seen(new_merger) == _seen(old_merger)
+
+
+def test_a_cut_paragraph_is_one_block_with_its_sentence_put_together():
+    flow = FlowReader.read(_a_paragraph_cut_by_the_page())
+    merged = ParagraphMerger(_StructuralInfo()).merge_paragraphs(flow)
+    assert [block.id for block in merged.blocks] == [0, 1, 2, 4]
+    assert [sentence.text for sentence in merged.blocks[1].sentences] == [
+        "Before.",
+        "It is calm and the mind is clear and deep.",
+        "End.",
     ]

@@ -1,7 +1,9 @@
 """The flow of blocks that the tests of the merges of ParagraphMerger give to it,
 and the document that they read it back as."""
 
-from pdf_to_markdown import Document, FlowReader, TreeBuilder
+from pdf_to_markdown import Document, TreeBuilder
+
+from .flow_reader import FlowReader
 
 
 def a_document_of(*chapters):

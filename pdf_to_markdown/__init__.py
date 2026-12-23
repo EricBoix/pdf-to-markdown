@@ -124,7 +124,6 @@ from .BlockMaker import BlockMaker
 from .BlockSequence import BlockSequence
 from .ChapterPages import ChapterPages
 from .DocumentBlockBreaker import DocumentBlockBreaker
-from .FlowReader import FlowReader
 from .TreeBuilder import TreeBuilder
 from .PageLayout import PageLayout
 from .Errors import ConverterError

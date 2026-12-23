@@ -55,12 +55,6 @@ class TestSentence:
         sentence = Sentence("Hello world.", self._layout())
         assert sentence.text == "Hello world."
 
-    def test_append_joins_with_space(self):
-        sentence = Sentence("First part", self._layout())
-        other = Sentence("second part.", self._layout())
-        sentence.append(other)
-        assert sentence.text == "First part second part."
-
 
 class TestDocumentHierarchicalLevel:
     def _chapter_with_doc(self):
@@ -85,39 +79,6 @@ class TestDocumentHierarchicalLevel:
         chapter.renumber_sublevels()
         for index, sublevel in enumerate(chapter.get_sublevels(), start=1):
             assert sublevel.number == index
-
-    def test_remove_sublevel_decreases_count(self):
-        chapter = self._chapter_with_doc()
-        para = self._para()
-        chapter.add_sublevel(para)
-        assert len(chapter.get_sublevels()) == 1
-        chapter.remove_sublevel(para)
-        assert chapter.get_sublevels() is None or len(chapter.get_sublevels()) == 0
-
-    def test_remove_absent_sublevel_raises(self):
-        chapter = self._chapter_with_doc()
-        para = self._para()
-        chapter.add_sublevel(para)
-        other = self._para()
-        with pytest.raises(ValueError):
-            chapter.remove_sublevel(other)
-
-    def test_merge_combines_sentences_and_removes_other(self):
-        chapter = self._chapter_with_doc()
-        layout_0 = PageLayout(1, 0)
-        layout_1 = PageLayout(2, 1)
-        para1 = Paragraph(layout_0)
-        para2 = Paragraph(layout_1)
-        chapter.add_sublevel(para1)
-        chapter.add_sublevel(para2)
-        para1.add_sublevel(Sentence("First.", layout_0))
-        para2.add_sublevel(Sentence("Second.", layout_1))
-
-        para1.merge(para2)
-
-        assert len(para1.get_sentences()) == 2
-        assert len(chapter.get_sublevels()) == 1
-        assert chapter.get_sublevels()[0] is para1
 
 
 class TestParagraphToMarkdown:

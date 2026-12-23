@@ -11,7 +11,6 @@ from pdf_to_markdown import (
     BlockquoteDeduplicator,
     Document,
     ExtractedPage,
-    FlowReader,
     PageLayout,
     Paragraph,
     ParagraphAndBlockquoteSplitter,
@@ -29,6 +28,7 @@ from pdf_to_markdown.typo_rules import (
     NumberedItemStartingAPageIsNotAContinuation,
 )
 
+from .fixtures.flow_reader import FlowReader
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
 from .fixtures.flow_of import merged
 

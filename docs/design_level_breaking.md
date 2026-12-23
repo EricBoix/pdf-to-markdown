@@ -183,3 +183,19 @@ one commit by the user.
   handed to the breaker is the index of its heading in the sequence, no new
   value; 7d is not done yet (`DocumentBreaker` still builds `TopLevelChapter`
   objects that hold the pages).
+- **After 7d and step 8: the vestigial code** (2026-12-23). `FlowReader`, which
+  no code of the package called any more, became a test aid
+  (`tests/fixtures/flow_reader.py`). Deleted as dead (no caller in the package or
+  the books; their own tests went with them): in `Model.py`, `Sentence.append`
+  (`FlowSentence.followed_by` replaced it), `DocumentHierarchicalLevel.merge`,
+  `remove_sublevel`, `describe`, `describe_owner`, `leaves_in_reading_order`
+  (the tests that need it have a helper in `tests/fixtures/outline.py`),
+  `get_text_with_layout`, `set_name`, `append_text`, `has_page_number`,
+  `get_first_sublevel_of_given_page`, `Document.get_chapter_name`, the aliases
+  `remove_sentence`, `remove_chapter`, `renumber_chapters`, and the scaffolding
+  attribute `text` of the levels; `PageBreakSeen.of` (the sentences of a page
+  break are values: no copy), `FirstLineIndentationReader.declares_indent`, and
+  the unused imports of `Model.py` and `Splitter.py`. The records of the sections
+  and of the blockquotes are locals of `build_document`, no longer attributes.
+  `LevelIsOnItsPrintedPage.contradicted_by` takes the two layouts, the version
+  that took a level is gone.

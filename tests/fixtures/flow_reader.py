@@ -1,29 +1,33 @@
 from collections.abc import Sequence
 
-from .Flow import Block, Flow
-from .FlowSentence import FlowSentence
-from .HeadingBlock import HeadingBlock
-from .Model import (
+from pdf_to_markdown import (
+    Block,
+    Flow,
+    FlowSentence,
+    HeadingBlock,
     BlockQuoteParagraph,
     BoxParagraph,
     CaptionParagraph,
-    ChapterLevel,
-    DocumentHierarchicalLevel,
+    PageRecord,
     Paragraph,
+    ParagraphBlock,
+    ParagraphKind,
     Table,
+    TableBlock,
     TopLevelChapter,
 )
-from .PageRecord import PageRecord
-from .ParagraphBlock import ParagraphBlock, ParagraphKind
-from .TableBlock import TableBlock
+from pdf_to_markdown.Model import ChapterLevel, DocumentHierarchicalLevel
 
 
 class FlowReader:
     """Reads a built document as a flow (see Flow): the blocks of its levels, in
     reading order, and the page records, anchored by the ids of the blocks.
 
-    The document is left as it is. With TreeBuilder, it lets one pass at a time be
-    moved onto the flow: the tree that goes in is the one that comes out.
+    A test aid: the tests of the passes that work on a flow build the documents
+    they start from as trees (a few paragraphs by hand) and read them with it. No
+    code of the package does: the blocks are made without a tree (see
+    BlockBreaker). The document is left as it is; with TreeBuilder, the tree that
+    goes in is the one that comes out.
     """
 
     # The classes of paragraphs, most specific first

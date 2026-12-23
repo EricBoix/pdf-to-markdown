@@ -7,7 +7,6 @@ from pdf_to_markdown import (
     BlockQuoteParagraph,
     BlockquoteDeduplicator,
     Document,
-    FlowReader,
     PagePlacer,
     PageLayout,
     Paragraph,
@@ -15,6 +14,8 @@ from pdf_to_markdown import (
     TopLevelChapter,
     TreeBuilder,
 )
+
+from .fixtures.flow_reader import FlowReader
 from pdf_to_markdown import MarkdownWriter
 from pdf_to_markdown.typo_rules import BlockquoteRepeatingParagraphIsDropped
 

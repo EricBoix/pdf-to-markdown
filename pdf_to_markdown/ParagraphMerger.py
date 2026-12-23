@@ -503,7 +503,7 @@ class ParagraphMerger:
             tail
         )
         self.page_breaks_seen.append(
-            PageBreakSeen.of(head, tail, page_first_line_indentation)
+            PageBreakSeen(head, tail, page_first_line_indentation)
         )
         if not self._continues(head, tail, page_first_line_indentation):
             return

@@ -7,7 +7,6 @@ from pdf_to_markdown import (
     Document,
     DroppedFootnoteMark,
     DroppedFootnoteMarkPlacer,
-    FlowReader,
     GeometryBuilder,
     GeometryDeclaration,
     LineAligner,
@@ -19,6 +18,8 @@ from pdf_to_markdown import (
     TopLevelChapter,
     TreeBuilder,
 )
+
+from .fixtures.flow_reader import FlowReader
 from pdf_to_markdown.typo_rules import FootnoteMarkIsDropped
 
 BODY_SIZE = 100

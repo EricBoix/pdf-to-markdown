@@ -3,6 +3,7 @@
 from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
+    FlowSentence,
     MarkdownWriter,
     PageLayout,
     Paragraph,
@@ -69,11 +70,12 @@ class TestSentenceBreaker:
 
 
 class TestSentence:
-    def test_appending_a_sentence_shifts_its_line_ends(self):
-        head = Sentence("one two", PAGE, frozenset({0}))
-        head.append(Sentence("three four", PAGE, frozenset({1})))
-        assert head.text == "one two three four"
-        assert head.line_end_after_words == frozenset({0, 3})
+    def test_following_a_sentence_shifts_its_line_ends(self):
+        head = FlowSentence("one two", PAGE, frozenset({0}))
+        joined = head.followed_by(FlowSentence("three four", PAGE, frozenset({1})))
+        assert joined.text == "one two three four"
+        assert joined.line_end_after_words == frozenset({0, 3})
+        assert head.text == "one two"
 
 
 class TestMarkdownWriter:

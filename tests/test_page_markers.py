@@ -187,16 +187,6 @@ class TestPagePlacer:
         chapter.renumber_sublevels()
         assert [leaf.number for leaf in chapter.get_sublevels()] == [1, 2]
 
-    def test_leaves_in_reading_order_are_the_paragraphs_and_tables_only(self):
-        chapter = _chapter(
-            _paragraph(("First.", PAGE_IV)), _paragraph(("Second.", PAGE_V))
-        )
-        _document(chapter)
-        assert [type(leaf).__name__ for leaf in chapter.leaves_in_reading_order()] == [
-            "Paragraph",
-            "Paragraph",
-        ]
-
     def test_level_without_a_known_page_gets_no_page_comment(self):
         chapter = _chapter(_paragraph(("First.", PAGE_IV)), layout=None)
         document = _document(chapter)

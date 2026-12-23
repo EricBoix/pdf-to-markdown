@@ -32,10 +32,10 @@ from pdf_to_markdown import (
     TopLevelChapter,
     ConversionSettings,
     Numbering,
-    FlowReader,
     TreeBuilder,
 )
 
+from .fixtures.flow_reader import FlowReader
 from .fixtures.fixture_geometry import geometry_registry_of
 
 DASH_AND_PARENTHESIS = (r"- ", r"\d+\) ")

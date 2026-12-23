@@ -9,7 +9,6 @@ from pdf_to_markdown import (
     BoxParagraph,
     CaptionParagraph,
     Document,
-    FlowReader,
     ImplicitListAnnotator,
     ImplicitListEnumeratedDeclaration,
     ImplicitListGluedItemsDeclaration,
@@ -25,6 +24,7 @@ from pdf_to_markdown import (
     TreeBuilder,
 )
 
+from .fixtures.flow_reader import FlowReader
 from .fixtures.outline import _position
 
 PAGE_ONE = PageLayout(1, 0)

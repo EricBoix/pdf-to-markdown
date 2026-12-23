@@ -12,10 +12,18 @@ the pass and has to be, before the pass is moved.
 
 ## The passes, in the order they run
 
-Before the passes: `ConverterBase.__init__` sets fields of `document.settings`,
-builds the `DocumentBuilder` (which holds the registries and the passes), sets
-`document.settings.page_geometries` and calls `build_document()`. The
-construction thus runs inside the constructor.
+Before the passes: `ConverterBase.__init__` sets the writing settings of the
+document and builds the `DocumentBuilder` (which holds the registries and the
+passes) with its complete, frozen `ConversionSettings`. It builds nothing:
+`get_document()` calls `build_document()`, once (step 8 of item 2; it used to
+run inside the constructor).
+
+Since item 2 the stages are: pages into `ChapterPages` (2), the levels broken
+into the blocks of a flow (3, `DocumentBlockBreaker`), the passes 5 to 10 and
+13, 14 on that flow (`Flow` to `Flow`), then one tree built from it
+(`TreeBuilder`), then the page plan (11), the list annotation (12) and the
+numbering. The rows below describe each pass as it was charted before they
+moved; the notes under each tell what was done.
 
 1. **Text extraction** (`TextExtractor.extract_all`).
    - Reads the pdf. Gives the text of each page, folded to ASCII, with its

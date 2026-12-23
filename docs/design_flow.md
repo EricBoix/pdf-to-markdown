@@ -204,7 +204,10 @@ flow.
    flows are equal on every book, then the switch: `build_document` takes the
    flow from `DocumentBlockBreaker`, `LevelBreaker` and the `break_*` handlers
    of `DocumentBuilder` are deleted. See `design_level_breaking.md`. What is left
-   of `FlowReader`: the tests, and nothing in the pipeline.
+   of `FlowReader`: the tests, and nothing in the pipeline. Then 7d
+   (`DocumentBreaker` returns `ChapterPages`, no document is built before the
+   end) and step 8 (building leaves the constructor, `get_document()` builds
+   once).
 
 ## What is left to decide
 

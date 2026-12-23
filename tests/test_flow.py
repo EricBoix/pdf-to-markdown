@@ -11,7 +11,6 @@ from pdf_to_markdown import (
     CaptionParagraph,
     Document,
     Flow,
-    FlowReader,
     HeadingBlock,
     MarkdownWriter,
     MesoChapter,
@@ -28,6 +27,7 @@ from pdf_to_markdown import (
     TreeBuilder,
 )
 
+from .fixtures.flow_reader import FlowReader
 from .fixtures.outline import _outline
 
 PAGE_ONE = PageLayout(1, 0)

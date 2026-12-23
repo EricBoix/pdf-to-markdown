@@ -5,7 +5,6 @@ import pytest
 from pdf_to_markdown import (
     ConverterError,
     Document,
-    FlowReader,
     SectionDropper,
     MesoChapter,
     PageLayout,
@@ -14,6 +13,7 @@ from pdf_to_markdown import (
     TreeBuilder,
 )
 
+from .fixtures.flow_reader import FlowReader
 from .fixtures.fixture_structural_info import (
     FixtureConverter,
     FixtureStructuralInfo,

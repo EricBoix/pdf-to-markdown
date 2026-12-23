@@ -12,7 +12,6 @@ from pdf_to_markdown import (
     CaptionParagraph,
     Document,
     ExtractedPage,
-    FlowReader,
     MesoChapter,
     PageLayout,
     PageRecord,
@@ -27,8 +26,10 @@ from pdf_to_markdown import (
 
 from pdf_to_markdown.typo_rules import NumberedItemStartingAPageIsNotAContinuation
 
+from .fixtures.flow_reader import FlowReader
+from .fixtures.flow_of import merged
 from .fixtures.fixture_structural_info import DeclaresTheMergeRules
-from .fixtures.outline import _position
+from .fixtures.outline import _position, leaves_in_reading_order
 
 
 class _StructuralInfo(DeclaresTheMergeRules, StructuralInfoBase):
@@ -223,7 +224,7 @@ def _anchored(document):
     leaves = [
         leaf
         for chapter in document.get_chapters()
-        for leaf in chapter.leaves_in_reading_order()
+        for leaf in leaves_in_reading_order(chapter)
     ]
     return [
         PageRecord.dropped_element(_layout(0), "note", leaf, leaf) for leaf in leaves
@@ -1303,3 +1304,24 @@ def test_the_blocks_cut_by_a_page_break_are_merged_as_expected(
             _warnings(caplog),
             _evidence(merger),
         ) == expected, make_document.__name__
+
+
+class _EmptyChapterStructuralInfo(StructuralInfoBase):
+    total_page_number = 2
+    pages_info = {}
+
+
+def test_chapter_without_content_is_left_alone_by_the_merger(caplog):
+    # The walkers of the merger used to fail on a chapter that holds no
+    # sublevel at all ('NoneType' object is not iterable).
+    chapter = TopLevelChapter("Chapter")
+    for page_number in (1, 2):
+        chapter.add_page(
+            ExtractedPage(page_number, PageLayout(page_number, page_number), None)
+        )
+    merger = ParagraphMerger(_EmptyChapterStructuralInfo())
+    with caplog.at_level("WARNING", logger="pdf_to_markdown"):
+        document = merged(merger, "merge_paragraphs", chapter)
+        document = merged(merger, "merge_blockquotes", document.get_chapters()[0])
+    assert document.get_chapters()[0].get_sublevels() is None
+    assert "No paragraph with page number 2 found" in caplog.text

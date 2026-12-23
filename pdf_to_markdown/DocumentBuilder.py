@@ -79,10 +79,6 @@ class DocumentBuilder:
         self._section_dropper = SectionDropper(
             structural_info, diagnostics=self._diagnostics
         )
-        # The records of the sections dropped (the markdown tells where)
-        self._section_records: list[PageRecord] = []
-        # The records of the blockquotes dropped
-        self._blockquote_records: list[PageRecord] = []
         self._blockquote_deduplicator = BlockquoteDeduplicator(
             rule=structural_info.rule_if_holds(
                 BlockquoteRepeatingParagraphIsDropped.name
@@ -157,16 +153,18 @@ class DocumentBuilder:
             flow, self._dropped_footnote_marks
         )
         records = TreeBuilder.fill(self.document, flow)
-        self._section_records = records[:section_record_count]
-        self._blockquote_records = records[section_record_count:]
+        # The records of the sections dropped (the markdown tells where), and of
+        # the blockquotes dropped
+        section_records = records[:section_record_count]
+        blockquote_records = records[section_record_count:]
         # Last, once the order of the text is final: the page breaks stand
         # between what is on different pages.
         self.document.page_plan = self._page_placer.place(
             self.document,
             [
                 *self._left_out_page_records(),
-                *self._blockquote_records,
-                *self._section_records,
+                *blockquote_records,
+                *section_records,
                 *self._page_notes_of_the_pages_kept(),
             ],
         )

@@ -8,7 +8,6 @@ import pytest
 from pdf_to_markdown import (
     ConverterError,
     Document,
-    FlowReader,
     MesoChapter,
     PageLayout,
     Paragraph,
@@ -18,6 +17,7 @@ from pdf_to_markdown import (
     TreeBuilder,
 )
 
+from .fixtures.flow_reader import FlowReader
 from .fixtures.outline import _outline, _position
 
 

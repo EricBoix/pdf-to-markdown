@@ -61,3 +61,13 @@ def _position(document, element):
 
     walk(document)
     return None if element is None else elements.index(element)
+
+
+def leaves_in_reading_order(level):
+    """The paragraphs and tables under a level, whatever their depth, in reading
+    order."""
+    for sublevel in level.get_sublevels() or []:
+        if isinstance(sublevel, (Paragraph, Table)):
+            yield sublevel
+        else:
+            yield from leaves_in_reading_order(sublevel)

@@ -17,8 +17,7 @@ from .TableBlock import TableBlock
 
 
 class TreeBuilder:
-    """Builds the tree of a document from a flow (see Flow), the other end of
-    FlowReader: the levels, paragraphs, sentences and tables that the blocks
+    """Builds the tree of a document from a flow (see Flow), the levels, paragraphs, sentences and tables that the blocks
     stand for, in the hierarchy that their depths tell.
 
     The numbers and the placements of the lists are not part of a flow: they are
@@ -82,7 +81,6 @@ class TreeBuilder:
                 )
                 sentence.dropped_footnote_marks = flow_sentence.dropped_footnote_marks
                 paragraph.add_sublevel(sentence)
-            paragraph.text = " ".join(sentence.text for sentence in block.sentences)
             paragraph.is_one_printed_line = block.is_one_printed_line
             return paragraph
         if isinstance(block, TableBlock):

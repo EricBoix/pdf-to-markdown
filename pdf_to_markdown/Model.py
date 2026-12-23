@@ -2,7 +2,6 @@ from abc import ABC
 from typing import Generic, TypeVar
 import logging
 
-from .Errors import ConverterError
 from .NumberedListAnnotator import NumberedListPlacement
 from .ImplicitListAnnotator import ImplicitListPlacement
 from .DroppedFootnoteMark import DroppedFootnoteMark
@@ -77,20 +76,6 @@ class Sentence(Numbered, Parent):
         # debug comments are on (see DroppedFootnoteMarkPlacer).
         self.dropped_footnote_marks: tuple[tuple[int, str], ...] = ()
 
-    def append(self, other: "Sentence") -> None:
-        """
-        Append text to the current sentence.
-        """
-        words_before = len(self.text.split())
-        self.text += " " + other.text
-        self.line_end_after_words |= frozenset(
-            words_before + word for word in other.line_end_after_words
-        )
-        self.dropped_footnote_marks += tuple(
-            (words_before + word_count, label)
-            for word_count, label in other.dropped_footnote_marks
-        )
-
     def words_with_notes(self) -> list[str]:
         """The words of the text (as str.split(" ") cuts them), the comment of each
         footnote mark dropped (see DroppedFootnoteMark.comment_of) written after
@@ -140,23 +125,11 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
             self._logger.warning(
                 "DocumentHierarchicalLevel created with no given name."
             )
-        # The text capturing this level as extracted from the original document.
-        # Note that this text is only used in order to construct this model
-        # during the hierarchical breakdown. Eventually all the text content
-        # will end up (copied) in the Sentence (leaves of the hierarchy) or
-        # intermediate level titles (e.g. chapter title)
-        self.text: str = None
         # The optional sub-hierarchical levels of this one
         self.sublevels: list[T | L] | None = None
         # The page where this Hierarchical level is encountered within the
         # original document
         self.page_layout: PageLayout | None = None
-
-    def get_text_with_layout(self) -> list:
-        # Used to get some (artificial) genericity with DocumentHierarchicalRoot
-        # where the original document text is stored in pages that have both
-        # a text and a layout_page attribute.
-        return [self]
 
     def add_sublevel(self, sublevel: T | L) -> None:
         if not self.sublevels:
@@ -164,54 +137,15 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
         self.sublevels.append(sublevel)
         sublevel.set_owning_hierarchical_level(self)
 
-    def remove_sublevel(self, sublevel: T | L) -> None:
-        """
-        Remove a sublevel from this hierarchical level.
-        """
-        if self.sublevels and sublevel in self.sublevels:
-            self.sublevels.remove(sublevel)
-        else:
-            raise ValueError("Sublevel not found.")
-
     def get_sublevels(self) -> list[T | L] | None:
         """The elements of the document that this level holds. None when it has
         no sublevel at all."""
         return self.sublevels
 
-    def leaves_in_reading_order(self):
-        """The paragraphs (the blockquotes among them) and tables under this
-        level, whatever their depth, in reading order.
-
-        A level with no sublevel has no leaf.
-        """
-        for sublevel in self.get_sublevels() or []:
-            if isinstance(sublevel, (Paragraph, Table)):
-                yield sublevel
-            elif isinstance(sublevel, DocumentHierarchicalLevel):
-                yield from sublevel.leaves_in_reading_order()
-            else:
-                raise ConverterError(
-                    f"{type(sublevel).__name__} found among the sublevels of "
-                    f"{self.name!r}: expected a level or a leaf (a Paragraph or a "
-                    "Table)."
-                )
-
-    def set_name(self, name: str) -> None:
-        self.name = name
-
-    def append_text(self, text: str) -> None:
-        if self.text:
-            self.text += text
-        else:
-            self.text = text
-
     def renumber_sublevels(self) -> None:
         if self.sublevels:
             for index, sublevel in enumerate(self.sublevels, start=1):
                 sublevel.set_number(index)
-
-    def has_page_number(self, page_number) -> bool:
-        return self.page_layout.page_number == page_number
 
     def _get_document_reference_long_of_owned_level(self, reference_start: str) -> str:
         """The reference within the document of a level that is owned by another
@@ -234,66 +168,6 @@ class DocumentHierarchicalLevel(ABC, Generic[T, L], Numbered, Parent):
             + str(page_num)
             + ")"
         )
-
-    def get_first_sublevel_of_given_page(self, page_number) -> T | L | None:
-        for sublevel in self.sublevels:
-            if sublevel.page_layout.page_number == page_number:
-                return sublevel
-        self._logger.warning(
-            f"unable to find the first sublevel of page number {page_number} in hierarchy {self.name}"
-        )
-        return None
-
-    def describe(self) -> str:
-        """What the messages call this level (the chapters tell their label and
-        their depth in the hierarchy of the book)."""
-        return f"{type(self).__name__} {self.name!r}"
-
-    @staticmethod
-    def describe_owner(owner: "DocumentHierarchicalLevel | None") -> str:
-        """What the messages call the level that owns something."""
-        return "no level" if owner is None else owner.describe()
-
-    def merge(self, other: "DocumentHierarchicalLevel") -> None:
-        """
-        Concatenate another DocumentHierarchicalLevel to this one and dispose
-        of the other. This method assumes that this instance and the other DocumentHierarchicalLevel both share the same hierarchical parent.
-        """
-        if type(self) is not type(other):
-            raise ConverterError("Cannot merge two different types.")
-        if self.owning_hierarchical_level != other.owning_hierarchical_level:
-            if type(self.owning_hierarchical_level) is not type(
-                other.owning_hierarchical_level
-            ):
-                # We should inquire further but we are probably in the case
-                # where:
-                #  - self and other are both paragraphs
-                #  - type(parent(self)) is a TopLevelChapter
-                #  - type(parent(other)) is a MesoChapter (that belongs
-                #    to the same TopLevelChapter)
-                # Although the paragraphs follow themselves, they do not share
-                # the same parent (but the same grand-parent).
-                self._logger.warning(
-                    f"Choosing not to merge {self} and {other}, because"
-                )
-                self._logger.warning(
-                    f"their respective parent are of different types, that"
-                )
-                self._logger.warning(
-                    f"are {self.describe_owner(self.owning_hierarchical_level)} and {self.describe_owner(other.owning_hierarchical_level)}."
-                )
-                return
-            else:
-                self._logger.warning(
-                    f"Choosing not to merge {self} from page {self.page_layout.page_number} and {other} from page {other.page_layout.page_number}, because they are not siblings: their parents are {self.describe_owner(self.owning_hierarchical_level)} and {self.describe_owner(other.owning_hierarchical_level)}."
-                )
-                return
-        if self.owning_hierarchical_level is None:
-            raise ConverterError(
-                "DocumentHierarchicalLevel has no owning hierarchical level."
-            )
-        self.sublevels.extend(other.sublevels)
-        self.owning_hierarchical_level.remove_sublevel(other)
 
     def implicit_list_entries(self) -> "list[tuple | None]":
         """What the ImplicitListAnnotator is told about each sublevel: the (text,
@@ -337,7 +211,6 @@ class Paragraph(DocumentHierarchicalLevel[None, "ParagraphLeaf"]):
         # ImplicitListAnnotator). Set by the BlockMaker.
         self.is_one_printed_line = False
 
-    remove_sentence = DocumentHierarchicalLevel.remove_sublevel
     get_sentences = DocumentHierarchicalLevel.get_sublevels
 
     def get_document_reference_long(self) -> str:
@@ -424,8 +297,6 @@ class Table(Numbered, Parent):
         # the first row is the one of the headings.
         self.rows = rows
         self.page_layout = layout
-        # A table has no text of its own, refer to Paragraph.text.
-        self.text = None
         # Set by the owning level when converting to markdown (a table lying
         # between two items of a numbered list belongs to the item above it)
         self.numbered_list_placement = NumberedListPlacement()
@@ -459,13 +330,8 @@ class ChapterLevel(DocumentHierarchicalLevel[T, ChapterLeaf]):
             self.label + " " + str(self._number)
         )
 
-    def describe(self) -> str:
-        return f"{self.label} {self.name!r} (depth {self.depth})"
-
     add_chapter = DocumentHierarchicalLevel.add_sublevel
-    remove_chapter = DocumentHierarchicalLevel.remove_sublevel
     get_chapters = DocumentHierarchicalLevel.get_sublevels
-    renumber_chapters = DocumentHierarchicalLevel.renumber_sublevels
 
 
 class TopLevelChapter(ChapterLevel[T]):
@@ -491,9 +357,6 @@ class TopLevelChapter(ChapterLevel[T]):
         if not self.pages:
             self.page_layout = page.page_layout
         self.pages.append(page)
-
-    def get_text_with_layout(self) -> list:
-        return self.pages
 
 
 class MesoChapter(ChapterLevel[T]):

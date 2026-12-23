@@ -8,7 +8,6 @@ from pdf_to_markdown import (
     BlockquoteDeduplicator,
     BoxParagraph,
     Document,
-    FlowReader,
     MesoChapter,
     PageLayout,
     Paragraph,
@@ -18,6 +17,7 @@ from pdf_to_markdown import (
 )
 from pdf_to_markdown.typo_rules import BlockquoteRepeatingParagraphIsDropped
 
+from .fixtures.flow_reader import FlowReader
 from .fixtures.outline import _position
 
 

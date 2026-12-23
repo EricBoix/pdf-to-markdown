@@ -20,7 +20,7 @@ class FlowSentence:
 
     def followed_by(self, other: "FlowSentence") -> "FlowSentence":
         """The sentence that a page break cut in two, put together again: this
-        one, then the other, as Sentence.append does (the words of the other come
+        one, then the other (the words of the other come
         after the words of this one: so do their line ends and footnote marks)."""
         words_before = len(self.text.split())
         return FlowSentence(

@@ -1,4 +1,3 @@
-from ..Model import DocumentHierarchicalLevel
 from ..PageLayout import PageLayout
 from .TypoRule import TypoRule
 
@@ -27,19 +26,13 @@ class LevelIsOnItsPrintedPage(TypoRule):
         return name_layout
 
     def contradicted_by(
-        self, level: DocumentHierarchicalLevel, name_layout: PageLayout | None
-    ) -> bool:
-        """Whether the level is not on the page where its name is printed.
-
-        A trap, not a decision. It only runs where the rule acts: it cannot see
-        a level that other code put on a wrong page."""
-        return self.page_contradicts(level.page_layout, name_layout)
-
-    def page_contradicts(
         self, level_layout: PageLayout, name_layout: PageLayout | None
     ) -> bool:
         """Whether a level on the page level_layout is not on the page where its
-        name is printed (see contradicted_by)."""
+        name is printed.
+
+        A trap, not a decision. It only runs where the rule acts: it cannot see
+        a level that other code put on a wrong page."""
         if name_layout is None:
             return False
         return level_layout.page_number != name_layout.page_number

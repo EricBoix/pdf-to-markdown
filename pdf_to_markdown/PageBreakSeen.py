@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from .Model import Sentence
+from .FlowSentence import FlowSentence
 from .PageFirstLineIndentation import PageFirstLineIndentation
 
 
@@ -11,25 +11,11 @@ class PageBreakSeen:
     sentence of the page (tail), as ParagraphMerger asked the typographic rules
     about them. It is what a rule is evaluated on (see RuleRecommendation).
 
-    The sentences are copies, taken when the rules were asked: the merge that
-    follows glues the tail to the head and would change what the rules read."""
+    The sentences are values (see FlowSentence): the merge that follows makes a
+    new sentence of the two, it changes neither."""
 
-    head: Sentence
-    tail: Sentence
+    head: FlowSentence
+    tail: FlowSentence
     # The indentation of the first printed line of the page of the tail (None
     # when it was not asked for, see ParagraphMerger)
     page_first_line_indentation: PageFirstLineIndentation | None = None
-
-    @classmethod
-    def of(
-        cls,
-        head: Sentence,
-        tail: Sentence,
-        page_first_line_indentation: PageFirstLineIndentation | None = None,
-    ) -> "PageBreakSeen":
-        """The page break between a head and a tail, with copies of both."""
-        return cls(
-            Sentence(head.text, head.page_layout),
-            Sentence(tail.text, tail.page_layout),
-            page_first_line_indentation,
-        )

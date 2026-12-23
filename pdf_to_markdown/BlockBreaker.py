@@ -238,7 +238,7 @@ class BlockBreaker:
         # is on the page of its name.
         page_layout = self._level_page_rule.page_of_level(name_layout, new_layout)
         self._sequence.set_layout(new_sublevel, page_layout)
-        if self._level_page_rule.page_contradicts(page_layout, name_layout):
+        if self._level_page_rule.contradicted_by(page_layout, name_layout):
             self._diagnostics.warn(
                 f"The rule {self._level_page_rule.name} does not hold for "
                 f"{self._describe(new_sublevel)}: it is not on the page of its name."

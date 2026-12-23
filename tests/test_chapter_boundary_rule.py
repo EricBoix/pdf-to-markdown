@@ -106,35 +106,5 @@ class TestMergerUsesTheRule:
         assert len(blocks) == 5
 
 
-class TestMergeOfLevelsOfDifferentOwners:
-    """DocumentHierarchicalLevel.merge refuses to merge what the same level does
-    not own, and says which levels own them."""
-
-    def test_the_owners_of_different_types_are_told(self, caplog):
-        chapter = TopLevelChapter("Chapter")
-        sub_chapter = MesoChapter("Sub")
-        first = _paragraph(chapter, 0, "It is")
-        second = _paragraph(sub_chapter, 1, "calm.")
-        with caplog.at_level("WARNING", logger="pdf_to_markdown"):
-            first.merge(second)
-        assert "different types" in caplog.text
-        assert "Chapter 'Chapter' (depth 1) and SubChapter 'Sub' (depth 2)" in (
-            caplog.text.replace("\n", " ")
-        )
-
-    def test_the_owners_of_the_same_type_are_told_with_their_depths(self, caplog):
-        sub_chapter = MesoChapter("Sub", depth=2, label="SubChapter")
-        section = MesoChapter("Section", depth=3, label="Section")
-        first = _paragraph(sub_chapter, 0, "It is")
-        second = _paragraph(section, 1, "calm.")
-        with caplog.at_level("WARNING", logger="pdf_to_markdown"):
-            first.merge(second)
-        assert "not siblings" in caplog.text
-        assert "SubChapter 'Sub' (depth 2) and Section 'Section' (depth 3)" in (
-            caplog.text
-        )
-        assert [sentence.text for sentence in first.get_sentences()] == ["It is"]
-
-
 def test_the_rule_is_implicit_a_document_never_declares_it():
     assert MergeNeverCrossesAChapterOrSubChapter.configurable is False

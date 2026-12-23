@@ -46,16 +46,6 @@ class FirstLineIndentationReader:
         body_x = [span.x_pt for span in line.spans if span.role is SpanRole.BODY]
         return min(body_x) if body_x else None
 
-    def declares_indent(self, page_number: int) -> bool:
-        """Whether the geometry of the book declares, for the page, how far a
-        first line sticks out to be indented."""
-        return (
-            self._structural_info.geometry_declaration(
-                page_number
-            ).first_line_indent_in_points
-            > 0
-        )
-
     def first_line_indentation(
         self, page_number: int, tail_text: str
     ) -> PageFirstLineIndentation:

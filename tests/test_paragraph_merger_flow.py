@@ -8,6 +8,7 @@ import pytest
 
 from pdf_to_markdown import (
     BlockQuoteParagraph,
+    CaptionParagraph,
     Document,
     ExtractedPage,
     FlowReader,
@@ -353,3 +354,117 @@ def test_blockquotes_of_two_holders_are_not_merged_and_the_rule_says_why(
     merged = ParagraphMerger(_StructuralInfo()).merge_blockquotes(flow)
     assert merged.blocks == flow.blocks
     assert [message.endswith(reason) for message in _warnings(caplog)] == [True]
+
+
+def _a_caption_cut_by_the_page():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(Paragraph, 1, "Before."),
+            _paragraph(CaptionParagraph, 1, "Stage Three: the rabbit, representing"),
+            _paragraph(CaptionParagraph, 2, "subtle dullness.", "End."),
+            _paragraph(Paragraph, 2, "After."),
+        )
+    )
+
+
+def _a_complete_caption():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(CaptionParagraph, 1, "Figure 1. A caption."),
+            _paragraph(CaptionParagraph, 2, "Figure 2. Another caption."),
+        )
+    )
+
+
+def _a_caption_then_running_text():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(CaptionParagraph, 1, "An unfinished caption"),
+            _paragraph(Paragraph, 2, "running text."),
+        )
+    )
+
+
+def _a_bullet_item_starts_the_page():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(CaptionParagraph, 1, "\u2022 One item"),
+            _paragraph(CaptionParagraph, 2, "\u2022 Another item"),
+        )
+    )
+
+
+def _a_caption_and_a_blockquote():
+    return _document(
+        _chapter(
+            "Chapter",
+            (1, 2),
+            _paragraph(CaptionParagraph, 1, "An unfinished"),
+            _paragraph(BlockQuoteParagraph, 2, "quote."),
+            _paragraph(CaptionParagraph, 2, "caption."),
+        )
+    )
+
+
+def _captions_in_two_sub_chapters():
+    first = MesoChapter("First", depth=2, label="Section")
+    first.page_layout = _layout(1)
+    first.add_sublevel(_paragraph(CaptionParagraph, 1, "An unfinished"))
+    second = MesoChapter("Second", depth=2, label="Section")
+    second.page_layout = _layout(2)
+    second.add_sublevel(_paragraph(CaptionParagraph, 2, "caption."))
+    return _document(_chapter("Chapter", (1, 2), first, second))
+
+
+CAPTION_SCENARIOS = [
+    (_a_caption_cut_by_the_page, _StructuralInfo()),
+    (_a_complete_caption, _StructuralInfo()),
+    (_a_caption_then_running_text, _StructuralInfo()),
+    (_a_bullet_item_starts_the_page, _StructuralInfo()),
+    (_a_caption_and_a_blockquote, _StructuralInfo()),
+    (_captions_in_two_sub_chapters, _StructuralInfo()),
+    (
+        _a_caption_cut_by_the_page,
+        _StructuralInfo({1: {"paragraph_fits_on_page": True}}),
+    ),
+    (_a_caption_cut_by_the_page, _StructuralInfo(new_chapter_pages=(2,))),
+]
+
+
+@pytest.mark.parametrize("make_document, structural_info", CAPTION_SCENARIOS)
+def test_the_captions_are_merged_as_on_the_tree(make_document, structural_info, caplog):
+    old_document = make_document()
+    old_records = _anchored(old_document)
+    caplog.clear()
+    merger = ParagraphMerger(structural_info)
+    for chapter in old_document.get_chapters():
+        merger.reconstitute_captions_spreading_over_two_pages(chapter)
+    old_warnings = _warnings(caplog)
+
+    new_document = make_document()
+    records = _anchored(new_document)
+    caplog.clear()
+    flow = ParagraphMerger(structural_info).merge_captions(
+        FlowReader.read(new_document, records)
+    )
+    new_records = TreeBuilder.fill(new_document, flow)
+    assert _outline(new_document) == _outline(old_document)
+    assert _told(new_document, new_records) == _told(old_document, old_records)
+    assert _warnings(caplog) == old_warnings
+
+
+def test_a_bullet_item_starting_the_page_is_kept_apart_from_the_item_above():
+    flow = FlowReader.read(_a_bullet_item_starts_the_page())
+    merged = ParagraphMerger(_StructuralInfo()).merge_captions(flow)
+    assert [sentence.text for sentence in merged.blocks[1].sentences] == [
+        "\u2022 One item",
+        "\u2022 Another item",
+    ]

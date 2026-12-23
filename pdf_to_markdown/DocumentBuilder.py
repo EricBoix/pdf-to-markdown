@@ -160,8 +160,12 @@ class DocumentBuilder:
                 FlowReader.read(self.document, self._section_records)
             ),
         )
-        self._for_each_top_level_chapter(
-            self._paragraph_merger.reconstitute_captions_spreading_over_two_pages
+        # (On the flow of blocks, see ParagraphMerger.merge_captions, the same way.)
+        self._section_records = TreeBuilder.fill(
+            self.document,
+            self._paragraph_merger.merge_captions(
+                FlowReader.read(self.document, self._section_records)
+            ),
         )
         self._for_each_top_level_chapter(
             self._paragraph_merger.reconstitute_paragraphs_spreading_over_two_pages

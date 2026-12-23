@@ -721,3 +721,52 @@ class ParagraphMerger:
             sentences = ending.sentences + starting.sentences
         blocks[ending_index] = replace(ending, sentences=sentences)
         del blocks[starting_index]
+
+    def merge_captions(self, flow: Flow) -> Flow:
+        """The flow in which the captions that were cut by a page break are whole
+        (see reconstitute_captions_spreading_over_two_pages)."""
+        return self._merged_over_page_breaks(
+            flow,
+            self._page_requires_paragraph_continuation,
+            self._merge_caption_over_page_break,
+        )
+
+    def _merge_caption_over_page_break(
+        self,
+        blocks: list[Block],
+        heading_index: int,
+        page_number: int,
+        next_page_number: int,
+    ) -> None:
+        # Blockquotes and captions included: what ends and starts the pages,
+        # whatever its kind, must be captions.
+        ending = self._indexes_of_page(blocks, heading_index, page_number, True, True)
+        starting = self._indexes_of_page(
+            blocks, heading_index, next_page_number, True, True
+        )
+        if not ending or not starting:
+            return
+        ending_block, starting_block = blocks[ending[-1]], blocks[starting[0]]
+        if (
+            ending_block.kind is not ParagraphKind.CAPTION
+            or starting_block.kind is not ParagraphKind.CAPTION
+        ):
+            return
+        if not ending_block.sentences or not starting_block.sentences:
+            return
+        # A tail that does not continue the head means two distinct captions,
+        # unless it is an item of the list of bullets that the caption holds.
+        starts_with_a_bullet = starting_block.sentences[0].text.startswith("•")
+        if not starts_with_a_bullet and not self._continues(
+            self._without_footnote_reference(ending_block.sentences[-1], page_number),
+            starting_block.sentences[0],
+        ):
+            return
+        self._merge_blocks_across_page_break(
+            blocks,
+            ending[-1],
+            starting[0],
+            page_number,
+            next_page_number,
+            cut_inside_a_sentence=not starts_with_a_bullet,
+        )

@@ -85,3 +85,27 @@ class TestParagraphToMarkdown:
 
         assert "First sentence." in md.file_data_text
         assert "Second sentence." in md.file_data_text
+
+
+def test_the_model_imports_values_only():
+    """The model is data: what it imports is plain values (the placements of the
+    lists, the layout of a page, the plan of the page comments, the writing
+    settings, the positional reference), never the machinery that builds or
+    writes a document."""
+    import ast
+    from pathlib import Path
+
+    source = Path(__file__).parent.parent / "pdf_to_markdown" / "Model.py"
+    imported = {
+        node.module
+        for node in ast.walk(ast.parse(source.read_text()))
+        if isinstance(node, ast.ImportFrom) and node.level == 1
+    }
+    assert imported == {
+        "NumberedListPlacement",
+        "ImplicitListPlacement",
+        "PageLayout",
+        "PagePlan",
+        "PositionalReference",
+        "WritingSettings",
+    }

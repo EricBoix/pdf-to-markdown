@@ -19,17 +19,10 @@ from .Document import Document
 from .MarkdownWriter import MarkdownWriter
 from .ConversionSettings import ConversionSettings
 from .WritingSettings import WritingSettings
-from .NumberedListAnnotator import (
-    NumberedListAnnotator,
-    NumberedListPlacement,
-    NumberedListRole,
-)
-from .ImplicitListAnnotator import (
-    ImplicitListAnnotator,
-    ImplicitListSpan,
-    ImplicitListPlacement,
-    ImplicitListRole,
-)
+from .NumberedListAnnotator import NumberedListAnnotator
+from .NumberedListPlacement import NumberedListPlacement, NumberedListRole
+from .ImplicitListAnnotator import ImplicitListAnnotator, ImplicitListSpan
+from .ImplicitListPlacement import ImplicitListPlacement, ImplicitListRole
 from .ImplicitListDeclaration import ImplicitListDeclaration
 from .ImplicitListDeclarationBase import ImplicitListDeclarationBase
 from .ImplicitListEnumeratedDeclaration import ImplicitListEnumeratedDeclaration

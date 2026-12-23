@@ -3,8 +3,10 @@ import logging
 from mdutils.mdutils import MdUtils
 
 from .DebugComments import DebugComments
+from .DroppedFootnoteMark import DroppedFootnoteMark
 from .Errors import ConverterError
-from .ImplicitListAnnotator import ImplicitListAnnotator, ImplicitListRole
+from .ImplicitListAnnotator import ImplicitListAnnotator
+from .ImplicitListPlacement import ImplicitListRole
 from .LineWrapper import LineWrapper
 from .Model import (
     BlockQuoteParagraph,
@@ -12,7 +14,8 @@ from .Model import (
     Paragraph,
     Table,
 )
-from .NumberedListAnnotator import NumberedListAnnotator, NumberedListRole
+from .NumberedListAnnotator import NumberedListAnnotator
+from .NumberedListPlacement import NumberedListRole
 from .PagePlan import PageComment, PagePlan
 from .TableRegistry import SpanningCellText
 from .typo_rules import VerseLineEndsAreKept
@@ -252,12 +255,29 @@ class MarkdownWriter:
                 wrapped_parts.append(inside_prefix + comments[position])
         return "\n".join(wrapped_parts)
 
+    @staticmethod
+    def words_with_notes(sentence) -> list[str]:
+        """The words of the text of the sentence (as str.split(" ") cuts them), the
+        comment of each footnote mark dropped (see DroppedFootnoteMark.comment_of)
+        written after the word it follows, glued to it, or before the first word.
+        The count of the words is that of the text: the indexes of the words are
+        unchanged."""
+        words = sentence.text.split(" ")
+        for word_count, label in sentence.dropped_footnote_marks:
+            comment = LineWrapper.unbreakable(DroppedFootnoteMark.comment_of(label))
+            if word_count <= 0:
+                words[0] = comment + LineWrapper.unbreakable(" ") + words[0]
+            else:
+                last_word = min(word_count, len(words)) - 1
+                words[last_word] += LineWrapper.unbreakable(" ") + comment
+        return words
+
     def _text_of(self, sentence) -> str:
         """The text of the sentence as it is written: with the comments of the
         footnote marks that were dropped from it when the page markers are asked
-        for (see Sentence.words_with_notes)."""
+        for (see words_with_notes)."""
         if self._page_markers:
-            return " ".join(sentence.words_with_notes())
+            return " ".join(self.words_with_notes(sentence))
         return sentence.text
 
     def _verse_lines(
@@ -283,7 +303,7 @@ class MarkdownWriter:
                 comments.append(page_comment.comment)
                 stretches.append([[]])
             words = (
-                sentence.words_with_notes()
+                self.words_with_notes(sentence)
                 if self._page_markers
                 else sentence.text.split(" ")
             )

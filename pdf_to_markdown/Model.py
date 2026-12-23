@@ -2,10 +2,8 @@ from abc import ABC
 from typing import Generic, TypeVar
 import logging
 
-from .NumberedListAnnotator import NumberedListPlacement
-from .ImplicitListAnnotator import ImplicitListPlacement
-from .DroppedFootnoteMark import DroppedFootnoteMark
-from .LineWrapper import LineWrapper
+from .NumberedListPlacement import NumberedListPlacement
+from .ImplicitListPlacement import ImplicitListPlacement
 from .PageLayout import PageLayout
 from .PagePlan import PagePlan
 from .PositionalReference import PositionalReference
@@ -74,21 +72,6 @@ class Sentence(Referenced, Parent):
         # the text, what it said). They are written as html comments when the
         # debug comments are on (see DroppedFootnoteMarkPlacer).
         self.dropped_footnote_marks: tuple[tuple[int, str], ...] = ()
-
-    def words_with_notes(self) -> list[str]:
-        """The words of the text (as str.split(" ") cuts them), the comment of each
-        footnote mark dropped (see DroppedFootnoteMark.comment_of) written after
-        the word it follows, glued to it, or before the first word. The count of
-        the words is that of the text: the indexes of the words are unchanged."""
-        words = self.text.split(" ")
-        for word_count, label in self.dropped_footnote_marks:
-            comment = LineWrapper.unbreakable(DroppedFootnoteMark.comment_of(label))
-            if word_count <= 0:
-                words[0] = comment + LineWrapper.unbreakable(" ") + words[0]
-            else:
-                last_word = min(word_count, len(words)) - 1
-                words[last_word] += LineWrapper.unbreakable(" ") + comment
-        return words
 
 
 class DocumentHierarchicalLevel(ABC, Generic[T, L], Referenced, Parent):

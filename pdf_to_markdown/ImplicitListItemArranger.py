@@ -3,11 +3,8 @@ from itertools import count
 
 from .Flow import Block, Flow
 from .HeadingBlock import HeadingBlock
-from .ImplicitListAnnotator import (
-    ImplicitListAnnotator,
-    ImplicitListRole,
-    ImplicitListSpan,
-)
+from .ImplicitListAnnotator import ImplicitListAnnotator, ImplicitListSpan
+from .ImplicitListPlacement import ImplicitListRole
 from .ParagraphBlock import ParagraphBlock, ParagraphKind
 
 

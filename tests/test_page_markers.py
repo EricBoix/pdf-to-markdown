@@ -23,8 +23,8 @@ from pdf_to_markdown import (
     ConversionSettings,
 )
 from pdf_to_markdown.typo_rules import ReadingOrderIsLineOrder
-from pdf_to_markdown.NumberedListAnnotator import (
-    NumberedListAnnotator,
+from pdf_to_markdown.NumberedListAnnotator import NumberedListAnnotator
+from pdf_to_markdown.NumberedListPlacement import (
     NumberedListPlacement,
     NumberedListRole,
 )

@@ -233,5 +233,5 @@ class TestTheNoteIsWrittenWithTheDebugComments:
     def test_a_mark_before_the_first_word_is_written_before_it(self):
         sentence = Sentence("Word here.", PageLayout(1, 0))
         sentence.dropped_footnote_marks = ((0, "7"),)
-        assert sentence.words_with_notes()[0].startswith("<!--")
+        assert MarkdownWriter.words_with_notes(sentence)[0].startswith("<!--")
         assert sentence.text == "Word here."

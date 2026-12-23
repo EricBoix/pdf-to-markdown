@@ -207,3 +207,26 @@ reference changes.
   before its sub-chapters) is the reading order there. If a book interleaves, the
   references stay unique but their order is the structural one, not the reading
   order; the writer would not depend on it.
+
+## What was done
+
+- **3a** (2026-12-23): `PositionalReference`, the value, its text form
+  (`3.2:5.1`), `parse`, the order; it imports nothing from the package (a test
+  checks it).
+- **3b and 3c**: `Numbering.apply` computes the references per kind
+  (`Numbered` became `Referenced`, a single `reference`); the integer numbers and
+  `renumber_sublevels` are gone; `ReferenceFormatter.describe` replaces the four
+  `get_document_reference_long` methods. Checked on the five PDF books with an
+  independent count: 35,217 references, none wrong.
+- **3d**: the placements of the lists and `words_with_notes` left the model, which
+  imports six modules, all values (a test checks it).
+- **3e**: `MarkdownToDocument` gives the references that the converter gives for
+  the same structure (`tests/test_markdown_to_document.py`); its limit is
+  recorded by a test: it knows a title and chapters (headings of level 1 and 2),
+  a heading of level 3 opens no level and its text is not kept.
+- Found on the way: `Traces.PrintDocument.paragraphs` printed an attribute that
+  item 2 had deleted; fixed and tested.
+
+Left of item 3: `design_positional_referencing.md` (base 1, the per-kind rule,
+the stability rule, the text form), which is a public contract and needs the
+user's explicit go ahead.

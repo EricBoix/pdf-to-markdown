@@ -12,19 +12,46 @@ downstream, but they are always defined as sets of sentences.
 
 ## The positional reference
 
-A sentence is referenced uniquely by its position:
+A sentence is referenced uniquely by its position, in the book:
 
 ```text
-book / chapter / sub-chapter / section / paragraph_number / sentence_number
+chapter . sub-chapter . section ... : paragraph . sentence
 ```
 
-- The reference depends on the structure of the book only, not on the page
-  layout of the PDF.
-- Pages are provenance (where the sentence comes from in the PDF). They are
-  data next to the reference and never replace it.
-- To be settled and then written here: whether the numbers start at 0 or 1,
-  and whether a reference stays stable when a book is converted again after a
-  rule change.
+written, for example, `3.2:5.1` (sentence 1 of paragraph 5 of the sub-chapter 2
+of chapter 3). The object that defines it is `PositionalReference`
+(`pdf_to_markdown/PositionalReference.py`); nothing else defines, formats, parses
+or counts a reference.
+
+- A reference names a sub-chapter (`3.2`), a paragraph (`3.2:5`) or a sentence
+  (`3.2:5.1`); the empty text names the document. The text is made of digits, `.`
+  and `:` only: it is safe in a URL path and in an html comment. One reference
+  has one text (no leading zero), and `parse` refuses any other.
+- **Numbers start at 1**, and are counted per kind within the level that holds
+  the element: the sub-chapters of a level among themselves; its paragraphs and
+  its tables share one counter (a table takes a number and can be referenced);
+  the sentences of a paragraph among themselves. Blockquotes, boxes and captions
+  are paragraphs. Page markers and the comments of the converter are no element
+  and take no number. A paragraph before the first sub-chapter of a level does
+  not shift the number of that sub-chapter.
+- The reference depends on the structure of the book only, not on the page layout
+  of the PDF.
+- Pages are provenance (where the sentence comes from in the PDF). They are data
+  next to the reference and never replace it, nor take part in its equality.
+- The numbers are computed once, by one pass over the finished document
+  (`Numbering.apply`), never as a side effect of the passes that build it. A
+  document read back from Markdown (`MarkdownToDocument`) is numbered by the same
+  pass: the same structure gives the same references.
+- **Stability.** A reference is stable for the same book converted again with the
+  same rules. When a rule of the conversion changes, the doc-steward accepts or
+  rejects the consequences (a change of the text, of the references, or both),
+  possibly reverting the rule. The review artifact is the difference of the golden
+  Markdown files, which shows the text and the references side by side. The
+  object needs no stability mechanism of its own.
+
+The Markdown output does not write the references yet: they are computed and
+checked, and are written as comments by the annotated profile of the output (see
+the plan of the output profiles).
 
 ## Markdown is the pivot language
 
@@ -32,7 +59,8 @@ The Markdown output is a human-readable pivot language:
 
 - It carries the structure (levels, paragraphs, sentences), so the positional
   references can be recomputed from it (`MarkdownToDocument`).
-- It can be ported back to the PDF.
+- It can be rendered to a PDF, with loss (a new document made from the semantic
+  content, not a round trip).
 - It can be displayed with the referenced sentences highlighted.
 
 ## Consumers

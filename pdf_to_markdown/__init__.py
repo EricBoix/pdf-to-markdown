@@ -122,6 +122,7 @@ from .TableBlock import TableBlock
 from .Flow import Block, Flow
 from .BlockMaker import BlockMaker
 from .BlockSequence import BlockSequence
+from .ChapterPages import ChapterPages
 from .DocumentBlockBreaker import DocumentBlockBreaker
 from .FlowReader import FlowReader
 from .TreeBuilder import TreeBuilder

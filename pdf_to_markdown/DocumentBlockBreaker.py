@@ -1,6 +1,9 @@
+from typing import Sequence
+
 from .BlockBreaker import BlockBreaker, BlockBreakingContext
 from .BlockMaker import BlockMaker
 from .BlockSequence import BlockSequence
+from .ChapterPages import ChapterPages
 from .DiagnosticsReporter import DiagnosticsReporter
 from .Flow import Flow
 from .FontBlockMarker import FontBlockMarker
@@ -46,10 +49,10 @@ class DocumentBlockBreaker:
             font_block_marker=font_block_marker,
         )
 
-    def break_chapters(self, chapters) -> Flow:
-        """The flow of the top level chapters (the levels that DocumentBreaker
-        made: a name, a label, a layout and the pages that constitute them), in
-        order."""
+    def break_chapters(self, chapters: Sequence[ChapterPages]) -> Flow:
+        """The flow of the top level chapters (see ChapterPages: what
+        DocumentBreaker found, a name, a label, a layout and the pages that
+        constitute them), in order."""
         for chapter in chapters:
             index = self._sequence.open_heading(
                 chapter.name,

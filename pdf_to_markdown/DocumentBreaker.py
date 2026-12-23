@@ -1,8 +1,10 @@
 from pypdf import PdfReader
 
+from dataclasses import dataclass, field
+
+from .ChapterPages import ChapterPages
 from .ConverterNote import ConverterNote
 from .ExtractedPage import ExtractedPage
-from .Model import TopLevelChapter
 from .PageLayout import PageLayout
 from .PageNote import PageNote
 from .TableExtractor import TableExtractor
@@ -23,7 +25,8 @@ from .typo_rules import (
 class DocumentBreaker:
     """
     Breaks a PDF document into chapters by iterating over pages.
-    Handles PDF reading, text extraction, and chapter breaking.
+    Handles PDF reading, text extraction, and chapter breaking (the chapters it
+    finds are values, see ChapterPages: no document is built here).
 
     The tables cut out of the pages are kept in the given table registry, the
     geometry of the pages in the given page geometry registry.
@@ -32,13 +35,11 @@ class DocumentBreaker:
     def __init__(
         self,
         pdf_filename,
-        document,
         structural_info,
         table_registry: TableRegistry,
         diagnostics: DiagnosticsReporter | None = None,
         page_geometries: PageGeometryRegistry | None = None,
     ) -> None:
-        self.document = document
         self.structural_info = structural_info
         self._diagnostics = DiagnosticsReporter.default_if_none(diagnostics)
         self.chapter_splitter = structural_info.get_chapter_splitter()
@@ -140,7 +141,10 @@ class DocumentBreaker:
             extracted_page.text, key_point_pattern
         )
 
-    def break_document_into_chapters(self) -> None:
+    def break_document_into_chapters(self) -> list[ChapterPages]:
+        """The top level chapters of the document, each with the pages that
+        constitute it, in order."""
+        chapters: list[DocumentBreaker._OpenChapter] = []
         current_chapter = None
         # The page number of the page that opened the current chapter (the
         # page layout of a chapter is only known once its first page is added)
@@ -171,6 +175,7 @@ class DocumentBreaker:
                 # thus create it (a Chapter object) as such and define this new
                 # Chapter as the current_chapter:
                 current_chapter = self._open_chapter(new_extracted_page)
+                chapters.append(current_chapter)
                 current_chapter_page_number = new_extracted_page.page_number
 
             # We are back to the default flow of treatment
@@ -180,8 +185,17 @@ class DocumentBreaker:
             new_extracted_page.chapter_name = current_chapter.name
             new_extracted_page.chapter_page_number = current_chapter_page_number
             self._treat_page_text(new_extracted_page, page_opens_a_chapter)
-            current_chapter.add_page(new_extracted_page)
+            current_chapter.pages.append(new_extracted_page)
         self.table_extractor.check_all_tables_closed()
+        return [
+            ChapterPages(
+                chapter.name,
+                chapter.label,
+                chapter.pages[0].page_layout,
+                tuple(chapter.pages),
+            )
+            for chapter in chapters
+        ]
 
     def _repair_illumination(
         self, new_extracted_page: ExtractedPage, page_opens_a_chapter: bool
@@ -225,8 +239,16 @@ class DocumentBreaker:
         )
         return new_extracted_page
 
-    def _open_chapter(self, new_extracted_page: ExtractedPage) -> TopLevelChapter:
-        """The new chapter that the given page opens, added to the document."""
+    @dataclass
+    class _OpenChapter:
+        """A top level chapter whose pages are still being found."""
+
+        name: str
+        label: str
+        pages: list[ExtractedPage] = field(default_factory=list)
+
+    def _open_chapter(self, new_extracted_page: ExtractedPage) -> "_OpenChapter":
+        """The new chapter that the given page opens."""
         new_chapter_name = self.chapter_splitter.get_chapter_name(new_extracted_page)
         if new_chapter_name is None:
             raise ConverterError(
@@ -246,11 +268,9 @@ class DocumentBreaker:
             self._name_rule,
             self.structural_info.character_folding_rules(),
         )
-        new_chapter = TopLevelChapter(
-            sanitized_new_chapter_name,
-            label=self.structural_info.level_names[0],
+        new_chapter = self._OpenChapter(
+            sanitized_new_chapter_name, self.structural_info.level_names[0]
         )
-        self.document.add_chapter(new_chapter)
         # Remove chapter name from page text
         self.chapter_splitter.extract_chapter_name(new_extracted_page, new_chapter_name)
         # The first line of the page text is not the first line of the

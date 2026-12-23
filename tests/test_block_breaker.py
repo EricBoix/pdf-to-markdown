@@ -8,6 +8,7 @@ import pytest
 
 from pdf_to_markdown import (
     BlockSequence,
+    ChapterPages,
     ConversionSettings,
     ConverterError,
     Document,
@@ -22,7 +23,6 @@ from pdf_to_markdown import (
     ParagraphKind,
     SinglePatternSplitter,
     StructuralInfoBase,
-    TopLevelChapter,
 )
 
 BLOCKQUOTE_PATTERN = r"(?:\A|\n\n)((?: {4}\S(?:(?! {5})[^\n])*(?:\n|\Z))+)(?=\n|\Z)"
@@ -73,16 +73,17 @@ def _chapters(*chapters_pages):
     chapters = []
     page_number = 0
     for name, texts in chapters_pages:
-        chapter = TopLevelChapter(name)
+        pages = []
         for text in texts:
             page = ExtractedPage(
                 page_number, PageLayout(str(page_number + 1), page_number), None
             )
             page.set_text(text)
-            chapter.add_page(page)
+            pages.append(page)
             page_number += 1
-        chapter.page_layout = chapter.pages[0].page_layout
-        chapters.append(chapter)
+        chapters.append(
+            ChapterPages(name, "Chapter", pages[0].page_layout, tuple(pages))
+        )
     return chapters
 
 

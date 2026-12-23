@@ -9,6 +9,7 @@ from .StructuralInfoBase import StructuralInfoBase
 from .DiagnosticsReporter import DiagnosticsReporter
 from .DroppedFootnoteMark import DroppedFootnoteMark
 from .DroppedFootnoteMarkPlacer import DroppedFootnoteMarkPlacer
+from .ChapterPages import ChapterPages
 from .DocumentBreaker import DocumentBreaker
 from .Errors import ConverterError
 from .ParagraphMerger import ParagraphMerger
@@ -113,7 +114,7 @@ class DocumentBuilder:
 
     def build_document(self) -> None:
         """Build the Document object out of converter extracted chapters."""
-        self.break_document_into_chapters()
+        chapters = self.break_document_into_chapters()
         # The levels are broken into the blocks of a flow (see Flow): no tree
         # stands before the end.
         flow = DocumentBlockBreaker(
@@ -122,7 +123,7 @@ class DocumentBuilder:
             self._table_registry,
             self._font_block_marker,
             diagnostics=self._diagnostics,
-        ).break_chapters(self.document.get_chapters())
+        ).break_chapters(chapters)
         self._font_block_marker.report_runs_never_read()
         # The passes that reshape the document work on one flow of blocks (see
         # Flow, and docs/design_flow.md): the document is read once, each pass
@@ -201,19 +202,21 @@ class DocumentBuilder:
             if self.structural_info.page_is_dropped(page_number)
         ]
 
-    def break_document_into_chapters(self) -> None:
-        """Break the pages of the pdf document into top level chapters."""
+    def break_document_into_chapters(self) -> list[ChapterPages]:
+        """Break the pages of the pdf document into top level chapters (see
+        ChapterPages): the document holds none of them before the end of the
+        build."""
         document_breaker = DocumentBreaker(
             self.pdf_filename,
-            self.document,
             self.structural_info,
             self._table_registry,
             diagnostics=self._diagnostics,
             page_geometries=self._page_geometries,
         )
-        document_breaker.break_document_into_chapters()
+        chapters = document_breaker.break_document_into_chapters()
         self._dropped_footnote_marks = document_breaker.dropped_footnote_marks
         self._page_notes = document_breaker.page_notes
+        return chapters
 
     def _page_notes_of_the_pages_kept(self) -> list[PageRecord]:
         """The record of what was dropped from the pages that stay in the

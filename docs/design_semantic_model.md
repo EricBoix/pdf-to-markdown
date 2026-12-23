@@ -124,12 +124,8 @@ cannot be written. `renumber_sublevels` and its calls in the tests disappear
 
 ### The text form, the numbering rule
 
-Two points that the constraints do not settle (see "To decide"): the rule that
-counts (as today, or per kind), and the form of the text (it must be safe in a
-URL path and in an html comment, parseable, and name a sentence, a paragraph and
-a sub-chapter alike). With a shared counter the form has to tell a paragraph
-from a sub-chapter: `3.2/5.1` (levels, then paragraph and sentence) says it by
-position, and is one candidate.
+Decided, see "Decided" below: the numbers are per kind and the text form is
+`3.2:5.1` (the levels, `:`, the paragraph and the sentence).
 
 ### One formatter for the human readable strings
 
@@ -167,26 +163,47 @@ output is unchanged until item 4), and one commit by the user.
 - **3e. `MarkdownToDocument`** is checked against the one pass; its limit (no
   sub-chapters) is recorded, not changed.
 
-## To decide
+## Decided (2026-12-23, after the measure on the corpus)
 
-1. **The rule that counts.** As today (one counter for the sublevels of a holder,
-   sub-chapters, paragraphs and tables together), or per kind (sub-chapters among
-   sub-chapters, paragraphs and tables among the leaves of their holder). The
-   first is the contract the plan names and what the model does; the second is
-   closer to what a reader and the splitters call a paragraph number, and makes
-   the number of a sub-chapter independent of the paragraphs that precede it.
-   *Recommendation*: measure first. A tool of `metrology/` that reads the
-   converted books and lists the holders where the two rules differ (a chapter
-   with paragraphs before its first sub-chapter, a table among paragraphs); decide
-   on that list, with the user, before 3b freezes anything.
-2. **The text form.** Candidate `3.2/5.1` (levels, `/`, paragraph, `.`,
-   sentence; a sub-chapter `3.2`, a paragraph `3.2/5`). To be settled with 1,
-   since a per-kind rule would allow a simpler form.
-3. **Tables.** Do they take a number (today: yes, as siblings), and may a
-   reference name one? The plan says tables take a number and page breaks do not.
-4. **Blockquotes, boxes, captions.** They are paragraphs of the model, hence
-   numbered. The splitters may exclude blockquotes. A decision for the review of
-   item 5, not for this item.
-5. **`design_positional_referencing.md`** says the base "is to be settled": it has
-   to say base 1 and the stability rule of the plan. It is a public contract: it
-   needs the user's explicit go ahead.
+Measured on the five PDF books with a throwaway tool (not kept in any
+repository): with today's rule, the sub-chapters of a holder that has
+paragraphs before its first sub-chapter are numbered after those paragraphs.
+That affects 0 % of the sentences of Four_Hundred_Stanzas (no such holder),
+56 % of Mastering, 58 % of Collecting_Gold_Dust, 80 % of The_Mind_Illuminated
+and 85 % of Zen_Flesh_Zen_Bones (the story "1. A Cup of Tea" of "101 ZEN
+STORIES" is section 13 of its chapter, because 12 introductory paragraphs come
+first). Nothing writes the numbers into the Markdown today, so no published
+reference changes.
+
+1. **The rule that counts: per kind.** The sub-chapters of a holder are numbered
+   among themselves; its paragraphs and its tables share one counter (its
+   leaves); the sentences are numbered within their paragraph. It is what a
+   reader counts, and what the splitters count (the paragraph number restarts at
+   each header). The shared counter of today goes.
+2. **Blockquotes, boxes, captions** are paragraphs: numbered. Excluding the
+   blockquotes would leave 375 sentences of The_Mind_Illuminated without a
+   reference, against "the sentence is the atom".
+3. **Tables take a number**, the one of the leaf counter, and a reference can name
+   one. Page breaks and comments take none.
+4. **The text form**: `3.2:5.1`. The levels (`3.2`: sub-chapter 2 of chapter 3),
+   then `:`, then the paragraph and the sentence (`5.1`); `3.2:5` is a paragraph,
+   `3.2` a sub-chapter, `:5.1` a sentence of the paragraph 5 held by the document
+   itself, the empty text the document. A separator is needed, because with
+   per-kind counters `3.2.1` could be a sub-chapter or a sentence. It is `:` and
+   not `/` (the first proposal): the reference is a segment of a URL path
+   (`/docs/{name}/references/{reference}/range`), where `/` would split it. Digits,
+   `.` and `:` are safe in a URL path, in an html comment, and need no escaping.
+   It is one constant of the class if the user prefers another.
+
+## Still to decide
+
+- **`design_positional_referencing.md`** says the base "is to be settled": it has
+  to say base 1, the per-kind rule, and the stability rule of the plan. It is a
+  public contract: it needs the user's explicit go ahead, and is not touched by
+  this item before.
+- **Interleaving.** A holder that has paragraphs between its sub-chapters: the
+  measure showed only introductory paragraphs in the examples it kept (the first
+  six holders of each book), so the order of the references (a level's own leaves
+  before its sub-chapters) is the reading order there. If a book interleaves, the
+  references stay unique but their order is the structural one, not the reading
+  order; the writer would not depend on it.

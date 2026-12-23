@@ -126,6 +126,7 @@ from .ChapterPages import ChapterPages
 from .DocumentBlockBreaker import DocumentBlockBreaker
 from .TreeBuilder import TreeBuilder
 from .PageLayout import PageLayout
+from .PositionalReference import PositionalReference, ReferenceKind
 from .Errors import ConverterError
 from .Traces import PrintDocument, PrintRawPages
 

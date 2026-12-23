@@ -1,6 +1,7 @@
 from .ConversionSettings import ConversionSettings
 from .DiagnosticsReporter import DiagnosticsReporter
 from .DocumentBuilder import DocumentBuilder
+from .Errors import ConverterError
 from .PageGeometryRegistry import PageGeometryRegistry
 from .typo_rules import (
     NumberedItemStartingAPageIsNotAContinuation,
@@ -41,7 +42,30 @@ class ConverterBase(DocumentBuilder):
         DocumentBuilder.__init__(
             self, pdf_filename, document, structural_info, settings, diagnostics
         )
-        self.build_document()
+        # The construction of a converter reads nothing: the document is built
+        # when it is asked for (see get_document)
+        self._build_started = False
+        self._build_finished = False
 
     def get_document(self):
+        """The document, built by the first call (once: the next ones give the
+        same document). Whatever is wrong with the pdf, the structural
+        information or the rules surfaces here, as a ConverterError. A document
+        whose build failed is not built again on what was left of that build."""
+        if not self._build_started:
+            self._build_started = True
+            self.build_document()
+            self._build_finished = True
+        elif not self._build_finished:
+            raise ConverterError(
+                "The build of the document failed earlier: a converter builds "
+                "its document once."
+            )
         return self.document
+
+    def page_breaks_seen(self):
+        """The page breaks where the typographic rules were asked whether a page
+        continues the paragraph of the page before (the document is built first,
+        see get_document)."""
+        self.get_document()
+        return DocumentBuilder.page_breaks_seen(self)

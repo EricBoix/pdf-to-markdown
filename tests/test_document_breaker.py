@@ -38,7 +38,7 @@ def pdf_path(tmp_path):
 
 def _convert(pdf_path, structural_info) -> Document:
     document = Document("Fixture Document")
-    FixtureConverter(str(pdf_path), document, structural_info)
+    FixtureConverter(str(pdf_path), document, structural_info).get_document()
     return document
 
 

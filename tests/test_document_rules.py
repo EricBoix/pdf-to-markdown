@@ -67,11 +67,11 @@ class TestDocumentRules:
 
     def test_a_held_rule_acts_on_the_document_once_it_is_built(self, pdf_path):
         document = Document("Fixture")
-        FixtureConverter(pdf_path, document, _Holding())
+        FixtureConverter(pdf_path, document, _Holding()).get_document()
         texts = _texts_of(document)
         assert texts and all(text == text.upper() for text in texts)
 
     def test_a_rule_that_the_document_does_not_declare_does_not_act(self, pdf_path):
         document = Document("Fixture")
-        FixtureConverter(pdf_path, document, _NotDeclaring())
+        FixtureConverter(pdf_path, document, _NotDeclaring()).get_document()
         assert any(text != text.upper() for text in _texts_of(document))

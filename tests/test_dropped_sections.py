@@ -42,7 +42,7 @@ def _drop(document, structural_info):
 
 def _build_document(pdf_path, structural_info) -> Document:
     document = Document("Fixture Document")
-    FixtureConverter(str(pdf_path), document, structural_info)
+    FixtureConverter(str(pdf_path), document, structural_info).get_document()
     return document
 
 

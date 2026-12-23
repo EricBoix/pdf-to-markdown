@@ -79,7 +79,7 @@ def build_fixture_document(pdf_path: str) -> Document:
     """Run the full pipeline on the fixture PDF and return the Document."""
     document = Document("Fixture Document")
     structural_info = FixtureStructuralInfo()
-    FixtureConverter(pdf_path, document, structural_info)
+    FixtureConverter(pdf_path, document, structural_info).get_document()
     return document
 
 
@@ -115,7 +115,7 @@ def build_top_level_chapter_fixture_document(pdf_path: str) -> Document:
     """Run the full pipeline on the top level chapter fixture PDF."""
     document = Document("Fixture Document")
     structural_info = TopLevelChapterFixtureStructuralInfo()
-    TopLevelChapterFixtureConverter(pdf_path, document, structural_info)
+    TopLevelChapterFixtureConverter(pdf_path, document, structural_info).get_document()
     return document
 
 
@@ -156,5 +156,5 @@ def build_section_fixture_document(pdf_path: str) -> Document:
     """Run the full pipeline on the section fixture PDF."""
     document = Document("Fixture Document")
     structural_info = SectionFixtureStructuralInfo()
-    SectionFixtureConverter(pdf_path, document, structural_info)
+    SectionFixtureConverter(pdf_path, document, structural_info).get_document()
     return document

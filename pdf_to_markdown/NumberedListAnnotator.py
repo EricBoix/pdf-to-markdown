@@ -3,7 +3,6 @@ import re
 from dataclasses import dataclass, field
 
 from .ConverterNote import ConverterNote
-from .DebugComments import DebugComments
 from .NumberedListPlacement import NumberedListPlacement, NumberedListRole
 
 
@@ -326,12 +325,7 @@ class NumberedListAnnotator:
         return placement.indentation
 
     @classmethod
-    def annotate_failure(cls, text: str) -> str:
-        """Append the converter note to an item that fits in no list."""
-        return text + cls.failure_suffix()
-
-    @classmethod
     def failure_suffix(cls) -> str:
-        """What annotate_failure appends to the text: the converter note, when
-        the debug comments are on (see DebugComments)."""
-        return f" {cls.FAILURE_NOTE}" if DebugComments.enabled() else ""
+        """What is appended to the text of an item that fits in no list: the
+        converter note (written in the annotated markdown, see OutputProfile)."""
+        return f" {cls.FAILURE_NOTE}"

@@ -71,30 +71,61 @@ assume (see "The invariant").
   (its first sentence tells it).
 - Only the annotated profile writes them.
 
-### The invariant
+### How the profiles are made, and the invariant
 
-`clean` is the annotated file without its comments, and `markers` is the
-annotated file without the other ones. The position table that
-`jejune_docs_server` derives (item 5) relies on it. A comment inside a paragraph
-that stands on a line of its own (a page marker) leaves a line break behind when
-removed: the rule that removes a comment is therefore part of the contract, one
-function (`OutputProfile.strip`, next to the writer), and a test writes every
-book's document in the three profiles and checks that stripping the annotated
-file gives the clean one and the markers one. Without that test the profiles are
-three files that happen to look alike.
+**The writer writes the annotated markdown, always; the other profiles are made
+from it by one rule.** `Document.to_markdown(filepath, profile)` writes every
+comment (`MarkdownWriter`), then `OutputProfile.strip` (the class
+`CommentStripper`) takes away the comments that the profile does not hold. So
+`clean` is the annotated file without its comments, and `markers` is the annotated
+file without the other ones, by construction, and the position table that
+`jejune_docs_server` derives (item 5) can rely on it.
+
+It was not the first design. The writer first filtered the comments by profile,
+and the check on the five PDF books showed that the three files then did not
+differ by comments only:
+
+- a book that wraps its lines wraps each text between two comments on its own, so
+  the markers file and the clean file break their lines at other places;
+- the layout of a marker depended on the other comments of its slot (a marker
+  followed by a note stood at another column than a marker alone);
+- a marker line between two lines of a paragraph, removed, leaves a line break
+  where the clean file has a space, and cannot tell a space from a verse line end.
+
+A rule applied to one file cannot reconcile files that were written by different
+paths. Written once, stripped by one rule, they cannot differ.
+
+The rule (`CommentStripper`), each case checked on the books:
+
+- a comment inside a line goes with the space that precedes it (at the start of
+  a line, with the one that follows it);
+- a line that held comments and nothing else goes; when a blank line preceded it,
+  that blank line goes too, unless a kept comment follows;
+- the two lines of a paragraph that such a line parted are joined by a space,
+  unless the second one starts something of its own (an item of a list, a header,
+  a table row), or one of the two is a comment that the profile keeps.
+
+What the derived files are, measured on the five PDF books: the same words and
+the same paragraphs as the files that the filtering writer made. The line
+structure differs from the old env-off output where a paragraph crosses a page
+(the annotated file breaks the line at the page change, and the rule leaves it
+broken or joins it by the cases above). The annotated file is today's, byte for
+byte (the corpus validation).
 
 ## The work, in steps
 
 Each step ends with `uv run --extra dev pytest` and the skill
 validate-converters.
 
-- **4a. The profile in the package, no file changes.** `OutputProfile` (a value:
-  which comments are written), `Document.to_markdown(filepath, profile)`; the
-  writer asks the profile instead of `page_markers` and `DebugComments`;
-  `PageComment` says whether it is a marker or a note (the profile `markers`
-  needs it). The variable stays, read in one place, as the default profile
-  (`annotated` when set, else `clean`), so that no converter, no test and no
-  reference changes. The invariant test is written here, with `markers`.
+- **4a. The profiles in the package, no change of the annotated file.** DONE
+  (2026-12-23). `OutputProfile`, `Document.to_markdown(filepath, profile)`,
+  `CommentStripper`; the writer writes every comment and the profile is
+  applied to what it wrote. The variable stays, read in one place, as the
+  default profile (`annotated` when set, else `clean`), so that no converter,
+  no test and no reference changes: the six converters are unchanged.
+  `Document.knows_pages` and the `page_markers` boolean are gone;
+  `DebugComments.only_if_enabled` stays for the converter of a book that uses
+  it, until 4c.
 - **4b. The reference comments.** The annotated profile writes format D. The
   annotated reference of each book changes: the steward of each book regenerates
   its reference (never done from here). The corpus validation shows `changed` for

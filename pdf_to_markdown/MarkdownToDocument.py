@@ -154,9 +154,8 @@ class MarkdownToDocument:
         title = self._extract_text(inlines, reading.footnotes)
         if level == 1:
             reading.document = Document(title)
-            # The source is a markdown: it has no pages (the layouts
-            # are dummies), hence no page markers.
-            reading.document.knows_pages = False
+            # The source is a markdown: it has no pages (the layouts are
+            # dummies), hence an empty page plan and no page marker.
         elif level == 2:
             if reading.current_chapter is not None:
                 reading.document.add_chapter(reading.current_chapter)

@@ -6,6 +6,7 @@ import pytest
 from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
+    OutputProfile,
     BlockQuoteParagraph,
     BoxParagraph,
     CaptionParagraph,
@@ -91,7 +92,7 @@ class _Book:
 def _markdown(document, records):
     document.page_plan = PagePlacer().place(document, records)
     md_file = MdUtils(file_name="unused")
-    MarkdownWriter(md_file, True, page_plan=document.page_plan).write_sublevels(
+    MarkdownWriter(md_file, page_plan=document.page_plan).write_sublevels(
         document.get_chapters(), 2, document
     )
     return md_file.file_data_text

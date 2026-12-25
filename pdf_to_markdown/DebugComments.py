@@ -25,5 +25,7 @@ class DebugComments:
 
     @classmethod
     def only_if_enabled(cls, comment: str) -> str:
-        """The comment when the debug comments are on, else nothing."""
+        """The comment when the debug comments are on, else nothing. Kept for the
+        converters of the books that write a comment of their own (see
+        OutputProfile, which replaces this switch): it goes with them."""
         return comment if cls.enabled() else ""

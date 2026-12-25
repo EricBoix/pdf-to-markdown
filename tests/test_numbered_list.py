@@ -201,13 +201,9 @@ class TestHeuristicsSwitch:
 
 
 class TestFailureNote:
-    def test_original_number_kept_without_note_by_default(self):
-        assert NumberedListAnnotator.annotate_failure("4. Review") == "4. Review"
-
-    def test_original_number_kept_and_note_appended(self, monkeypatch):
-        monkeypatch.setenv(DebugComments.ENV_VAR, "1")
-        assert NumberedListAnnotator.annotate_failure("4. Review") == (
-            "4. Review <!-- Converter note: failing on ordered list -->"
+    def test_the_note_is_the_converter_note_of_a_list_that_failed(self):
+        assert NumberedListAnnotator.failure_suffix() == (
+            " <!-- Converter note: failing on ordered list -->"
         )
 
 

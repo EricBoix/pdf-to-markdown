@@ -324,10 +324,6 @@ class DocumentHierarchicalRoot:
         self.publication_info = publication_info
         # What the writing of the markdown needs (set by ConverterBase)
         self.settings = WritingSettings()
-        # Whether the layouts of the levels hold real pages (False for a
-        # document read from a markdown, see MarkdownToDocument): the page
-        # markers are then not written unless explicitly asked for.
-        self.knows_pages = True
         # Where the comments of the pages stand among the elements (set by the
         # builder of the document, see PagePlacer): the document holds elements
         # only. Empty for a document read from a markdown.

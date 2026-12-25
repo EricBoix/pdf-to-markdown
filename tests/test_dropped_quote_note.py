@@ -4,6 +4,7 @@ markdown, where it stood."""
 from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
+    OutputProfile,
     BlockQuoteParagraph,
     BlockquoteDeduplicator,
     Document,
@@ -41,10 +42,19 @@ def _markdown_lines(*paragraphs, page_markers=True):
     records = TreeBuilder.fill(document, deduplicator.drop(FlowReader.read(document)))
     document.page_plan = PagePlacer().place(document, records)
     md_file = MdUtils(file_name="unused")
-    MarkdownWriter(md_file, page_markers, page_plan=document.page_plan).write_sublevels(
-        document.get_chapters(), 2, document
+    MarkdownWriter(
+        md_file,
+        page_plan=document.page_plan,
+    ).write_sublevels(document.get_chapters(), 2, document)
+    return (
+        (
+            (OutputProfile.ANNOTATED if page_markers else OutputProfile.CLEAN).strip(
+                md_file.file_data_text
+            )
+        )
+        .strip("\n")
+        .split("\n")
     )
-    return md_file.file_data_text.strip("\n").split("\n")
 
 
 def _note_lines(lines):

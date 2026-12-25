@@ -9,6 +9,7 @@ import pytest
 from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
+    OutputProfile,
     CaptionParagraph,
     ConverterError,
     Document,
@@ -656,9 +657,13 @@ def markdown(paragraphs, declarations=(), page_markers=True, maximum_line_length
     ).annotate(document)
     md_file = MdUtils(file_name="unused")
     MarkdownWriter(
-        md_file, page_markers, maximum_line_length, document.page_plan
+        md_file,
+        maximum_line_length,
+        document.page_plan,
     ).write_level(chapter, 2)
-    return md_file.file_data_text
+    return (OutputProfile.ANNOTATED if page_markers else OutputProfile.CLEAN).strip(
+        md_file.file_data_text
+    )
 
 
 class TestMarkdown:
@@ -952,13 +957,11 @@ class TestItemArranger:
             )
         ).annotate(document)
         md_file = MdUtils(file_name="unused")
-        MarkdownWriter(md_file, False, page_plan=document.page_plan).write_level(
-            chapter, 2
-        )
+        MarkdownWriter(md_file, page_plan=document.page_plan).write_level(chapter, 2)
         assert (
             "Intro.\n\n- Ann Smith is a teacher. She writes.\n"
             "- Bob Jones is a doctor. He runs.\n- Cy Brown is a cook.\n\nOutro."
-        ) in md_file.file_data_text
+        ) in OutputProfile.CLEAN.strip(md_file.file_data_text)
 
     def test_the_paragraphs_that_continue_an_item_are_merged_into_it(self):
         chapter = TopLevelChapter("Chapter")

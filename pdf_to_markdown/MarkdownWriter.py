@@ -2,7 +2,6 @@ import logging
 
 from mdutils.mdutils import MdUtils
 
-from .DebugComments import DebugComments
 from .DroppedFootnoteMark import DroppedFootnoteMark
 from .Errors import ConverterError
 from .ImplicitListAnnotator import ImplicitListAnnotator
@@ -28,11 +27,14 @@ class MarkdownWriter:
     The model holds the document, this class writes it: the lists must have been
     annotated first (see ListAnnotationPass).
 
-    When page_markers is set, the comments of the page plan (see PagePlan) are
-    written, as page markers (see PageMarker) and notes: they are skipped
-    otherwise. The same switch
-    writes, where the rule FootnoteMarkIsDropped dropped a footnote mark, the
-    comment that tells it (see DroppedFootnoteMark.comment_of).
+    It writes every comment of the converter (the annotated markdown, see
+    OutputProfile): the page markers and the notes of the page plan (see PagePlan,
+    PageMarker), where the rule FootnoteMarkIsDropped dropped a footnote mark the
+    comment that tells it (see DroppedFootnoteMark.comment_of), the note of a
+    numbered list that failed and the markdownlint guards. The markdown of the
+    other profiles is made from it (see OutputProfile.strip), so that the
+    three differ by comments only, and the layout of a comment never depends on
+    which comments are kept.
     """
 
     # Trailing punctuation characters that markdownlint rule MD026 rejects in
@@ -50,12 +52,10 @@ class MarkdownWriter:
     def __init__(
         self,
         md_file: MdUtils,
-        page_markers: bool = False,
         maximum_line_length: int | None = None,
         page_plan: PagePlan | None = None,
     ) -> None:
         self._md_file = md_file
-        self._page_markers = page_markers
         # Where the comments of the pages stand (see PagePlacer)
         self._page_plan = page_plan or PagePlan()
         # See LineWrapper (None: the lines of the paragraphs are never broken)
@@ -68,15 +68,13 @@ class MarkdownWriter:
         if name.endswith(tuple(cls.HEADER_TRAILING_PUNCTUATION)):
             # The punctuation legitimately comes from the original document:
             # silence markdownlint (MD026) for this very line only.
-            header += DebugComments.only_if_enabled(cls.MARKDOWNLINT_DISABLE_MD026)
+            header += cls.MARKDOWNLINT_DISABLE_MD026
         return header
 
     def _page_comments_before(self, container, index: int) -> list[PageComment]:
         """The comments of the page plan that stand before the element of the
         container at the index (after its last element for the index of its
-        number of elements): none when the page markers are not asked for."""
-        if not self._page_markers:
-            return []
+        number of elements)."""
         return self._page_plan.before(container, index)
 
     def write_sublevels(self, sublevels: list, level, container=None) -> None:
@@ -98,7 +96,7 @@ class MarkdownWriter:
                     else sublevel
                 )
                 self.write_page_comment(page_comment, following, previous_is_a_comment)
-                previous_is_a_comment = self._page_markers
+                previous_is_a_comment = True
             if sublevel is None:
                 continue
             previous_is_a_comment = False
@@ -276,9 +274,7 @@ class MarkdownWriter:
         """The text of the sentence as it is written: with the comments of the
         footnote marks that were dropped from it when the page markers are asked
         for (see words_with_notes)."""
-        if self._page_markers:
-            return " ".join(self.words_with_notes(sentence))
-        return sentence.text
+        return " ".join(self.words_with_notes(sentence))
 
     def _verse_lines(
         self,
@@ -302,11 +298,7 @@ class MarkdownWriter:
             for page_comment in self._page_comments_before(paragraph, index):
                 comments.append(page_comment.comment)
                 stretches.append([[]])
-            words = (
-                self.words_with_notes(sentence)
-                if self._page_markers
-                else sentence.text.split(" ")
-            )
+            words = self.words_with_notes(sentence)
             for word_index, word in enumerate(words):
                 stretches[-1][-1].append(word)
                 if word_index in sentence.line_end_after_words:
@@ -417,8 +409,6 @@ class MarkdownWriter:
         - a level: like its header, whatever precedes it (a level ends with a
           newline): never two blank lines (markdownlint rule MD012).
         """
-        if not self._page_markers:
-            return
         tight = (
             isinstance(following, Paragraph) and following.implicit_list_placement.tight
         )

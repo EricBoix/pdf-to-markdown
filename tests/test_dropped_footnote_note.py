@@ -4,6 +4,7 @@ the markdown written with the debug comments, where it stood."""
 from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
+    OutputProfile,
     Document,
     DroppedFootnoteMark,
     DroppedFootnoteMarkPlacer,
@@ -62,10 +63,12 @@ def _place(document, marks):
 
 def _markdown(document, page_markers):
     md_file = MdUtils(file_name="unused")
-    MarkdownWriter(md_file, page_markers).write_sublevels(
-        document.get_chapters(), 2, document
-    )
-    return md_file.file_data_text.strip("\n")
+    MarkdownWriter(md_file).write_sublevels(document.get_chapters(), 2, document)
+    return (
+        (OutputProfile.ANNOTATED if page_markers else OutputProfile.CLEAN).strip(
+            md_file.file_data_text
+        )
+    ).strip("\n")
 
 
 class TestTheRuleRecordsTheMarksItDrops:

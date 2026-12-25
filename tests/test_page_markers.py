@@ -6,6 +6,7 @@ import pytest
 from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
+    OutputProfile,
     Numbering,
     BlockQuoteParagraph,
     ConverterError,
@@ -70,11 +71,18 @@ def _lines(chapter, page_markers=True, maximum_line_length=None):
     md_file = MdUtils(file_name="unused")
     MarkdownWriter(
         md_file,
-        page_markers,
         document.settings.maximum_line_length,
         document.page_plan,
     ).write_sublevels(document.get_chapters(), 2, document)
-    return md_file.file_data_text.strip("\n").split("\n")
+    return (
+        (
+            (OutputProfile.ANNOTATED if page_markers else OutputProfile.CLEAN).strip(
+                md_file.file_data_text
+            )
+        )
+        .strip("\n")
+        .split("\n")
+    )
 
 
 def _kinds(plan, container):
@@ -350,9 +358,7 @@ class TestMarkersOfTheLevelsAndTheLeaves:
         document = Document("Test")
         document.add_chapter(chapter())
         md_file = MdUtils(file_name="unused")
-        MarkdownWriter(md_file, False).write_sublevels(
-            document.get_chapters(), 2, document
-        )
+        MarkdownWriter(md_file).write_sublevels(document.get_chapters(), 2, document)
         assert with_page_breaks == md_file.file_data_text.strip("\n").split("\n")
 
     def test_marker_inside_a_paragraph_is_a_line_of_its_own(self):
@@ -607,7 +613,7 @@ class TestDocumentToMarkdown:
 
     def test_markers_are_written_when_asked_for(self, tmp_path):
         path = tmp_path / "with_markers.md"
-        self._document().to_markdown(str(path), page_markers=True)
+        self._document().to_markdown(str(path), OutputProfile.ANNOTATED)
         assert "<!-- page reader=iv pdf=4 -->" in path.read_text()
 
     def test_markers_are_not_written_by_default(self, tmp_path):
@@ -621,26 +627,22 @@ class TestDocumentToMarkdown:
         self._document().to_markdown(str(path))
         assert "<!-- page reader=iv pdf=4 -->" in path.read_text()
 
-    def test_a_document_without_pages_gets_no_markers_from_the_debug_comments(
-        self, tmp_path, monkeypatch
-    ):
-        monkeypatch.setenv("PDF_TO_MARKDOWN_DEBUG_COMMENTS", "1")
-        document = self._document()
-        document.knows_pages = False
-        path = tmp_path / "no_pages.md"
-        document.to_markdown(str(path))
-        assert "<!--" not in path.read_text()
-
     def test_a_document_without_page_breaks_gets_no_markers(self, tmp_path):
         document = Document("Test")
         document.add_chapter(_chapter(_paragraph(("Only sentence.", PAGE_IV))))
         path = tmp_path / "no_page_breaks.md"
-        document.to_markdown(str(path), page_markers=True)
+        document.to_markdown(str(path), OutputProfile.ANNOTATED)
         assert "<!--" not in path.read_text()
 
-    def test_a_document_read_from_markdown_knows_no_pages(self, tmp_path):
+    def test_a_document_read_from_markdown_has_no_page_to_mark(
+        self, tmp_path, monkeypatch
+    ):
         from pdf_to_markdown import MarkdownToDocument
 
+        monkeypatch.setenv("PDF_TO_MARKDOWN_DEBUG_COMMENTS", "1")
         source = tmp_path / "source.md"
         source.write_text("# Title\n\n## Chapter\n\nFirst sentence. Second one.\n")
-        assert MarkdownToDocument(str(source)).get_document().knows_pages is False
+        document = MarkdownToDocument(str(source)).get_document()
+        path = tmp_path / "read_back.md"
+        document.to_markdown(str(path))
+        assert "<!--" not in path.read_text()

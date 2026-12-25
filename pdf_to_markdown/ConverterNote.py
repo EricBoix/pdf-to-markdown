@@ -13,8 +13,8 @@ class ConverterNote:
     a list), its note reads the same way, so that the human or the tool reading
     the markdown finds them all with one pattern.
 
-    The note is only a text: the places that write it decide when (the comments
-    are off by default, see DebugComments) and where it stands (in place of a page
+    The note is only a text: the places that write it decide when (the annotated
+    profile writes them, see OutputProfile) and where it stands (in place of a page
     marker, between two elements, within a sentence).
     """
 

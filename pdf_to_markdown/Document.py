@@ -1,6 +1,6 @@
 from mdutils.mdutils import MdUtils
 
-from .DebugComments import DebugComments
+from .OutputProfile import OutputProfile
 from .MarkdownWriter import MarkdownWriter
 from .Model import (
     ChapterLeaf,
@@ -31,26 +31,28 @@ class Document(
     def to_markdown(
         self,
         filepath: str,
-        page_markers: bool | None = None,
+        profile: OutputProfile | None = None,
     ) -> None:
         """
         Generate a markdown file representing the document.
 
-        :param page_markers: write the page markers (see PageMarker) of the page
-            plan of the document (see PagePlacer), where the page changes. None
-            leaves the choice to the debug comments (see DebugComments), and to
-            whether the document knows its pages. Meant for the documents
-            extracted from a pdf: the pages of the other ones are not known (and
-            have no page break).
+        :param profile: which comments the markdown carries (see OutputProfile).
+            None leaves the choice to the environment (see OutputProfile.default).
+            The markdown is written with every comment, then made the one of the
+            profile (see OutputProfile.strip). A document read from a markdown has
+            no page plan: it has no page marker to write, whatever the profile.
         """
         md_file = MdUtils(
             file_name=filepath, title=self.title, title_header_style="atx"
         )
-        if page_markers is None:
-            page_markers = DebugComments.enabled() and self.knows_pages
         MarkdownWriter(
-            md_file, page_markers, self.settings.maximum_line_length, self.page_plan
+            md_file,
+            self.settings.maximum_line_length,
+            self.page_plan,
         ).write_sublevels(self.get_chapters() or [], 2, self)
+        md_file.file_data_text = (profile or OutputProfile.default()).strip(
+            md_file.file_data_text
+        )
         # Appending a "table a content" makes the Markdown to Pdf conversion
         # fail. This is because (well inquire on that) converting the table of
         # contents requires converting markdown links (things of the form

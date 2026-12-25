@@ -84,6 +84,7 @@ from .Part import Part, PartKind
 from .ConverterNote import ConverterNote
 from .PageNote import PageNote
 from .DebugComments import DebugComments
+from .OutputProfile import OutputProfile
 from .PageMarker import PageMarker
 from .TableDeclaration import TableDeclaration
 from .TableExtractor import TableExtractor

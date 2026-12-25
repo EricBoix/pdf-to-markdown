@@ -6,6 +6,7 @@ import logging
 from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
+    OutputProfile,
     Document,
     DocumentBuilder,
     PageComment,
@@ -48,10 +49,19 @@ def _lines(leaves, left_out_pages, page_markers=True, diagnostics=None):
         [PageRecord.left_out_page(layout, note) for layout, note in left_out_pages],
     )
     md_file = MdUtils(file_name="unused")
-    MarkdownWriter(md_file, page_markers, page_plan=document.page_plan).write_sublevels(
-        document.get_chapters(), 2, document
+    MarkdownWriter(
+        md_file,
+        page_plan=document.page_plan,
+    ).write_sublevels(document.get_chapters(), 2, document)
+    return (
+        (
+            (OutputProfile.ANNOTATED if page_markers else OutputProfile.CLEAN).strip(
+                md_file.file_data_text
+            )
+        )
+        .strip("\n")
+        .split("\n")
     )
-    return md_file.file_data_text.strip("\n").split("\n")
 
 
 class TestNoteComment:
@@ -178,7 +188,7 @@ class TestPageNotes:
             [PageRecord.page_note(layout, note) for layout, note in page_notes],
         )
         md_file = MdUtils(file_name="unused")
-        MarkdownWriter(md_file, True, page_plan=document.page_plan).write_sublevels(
+        MarkdownWriter(md_file, page_plan=document.page_plan).write_sublevels(
             document.get_chapters(), 2, document
         )
         return md_file.file_data_text.strip("\n").split("\n")

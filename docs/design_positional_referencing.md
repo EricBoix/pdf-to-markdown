@@ -49,16 +49,21 @@ or counts a reference.
   Markdown files, which shows the text and the references side by side. The
   object needs no stability mechanism of its own.
 
-The Markdown output does not write the references yet: they are computed and
-checked, and are written as comments by the annotated profile of the output (see
-the plan of the output profiles).
+The annotated profile of the Markdown output writes the references as html
+comments (`<!-- ref 3.2:5.1 -->`, see `ReferenceComment`): after each sentence,
+after the header line of each sub-chapter, and on a line of its own before each
+table; a paragraph has none, its first sentence tells it. The `clean` and
+`markers` profiles are the same file without those comments (see
+`design_output_profiles.md`). The reference is the one the converter wrote:
+nothing downstream counts it again.
 
 ## Markdown is the pivot language
 
 The Markdown output is a human-readable pivot language:
 
 - It carries the structure (levels, paragraphs, sentences), so the positional
-  references can be recomputed from it (`MarkdownToDocument`).
+  references can be recomputed from it (`MarkdownToDocument`); the annotated
+  profile also carries them as comments, and the two must agree.
 - It can be rendered to a PDF, with loss (a new document made from the semantic
   content, not a round trip).
 - It can be displayed with the referenced sentences highlighted.
@@ -67,9 +72,13 @@ The Markdown output is a human-readable pivot language:
 
 - `jejune_chunk_splitters`: splits by headers, paragraphs or sentences
   (`split_by_headers.py`, `split_by_paragraphs.py`,
-  `split_by_sentences.py`), and keeps the references.
-- `jejune_markdown_browser`: displays the Markdown and highlights referenced
-  sentences.
+  `split_by_sentences.py`), and keeps the references: it reads them from the
+  comments of the annotated Markdown and does not count them itself.
+- `jejune_docs_server`: derives from the annotated and the clean Markdown where
+  each reference stands in the clean one, and serves it
+  (`/docs/{name}/references/{reference}/range`).
+- `jejune_markdown_browser`: displays the clean Markdown and highlights
+  referenced sentences, at the range that the docs server gives for a reference.
 - The rest of the downstream chain: cites and retrieves sentences by
   reference.
 

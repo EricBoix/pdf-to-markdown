@@ -112,23 +112,30 @@ def test_the_same_file_read_twice_gives_the_same_references(tmp_path):
     )
 
 
-class TestWhatItDoesNotReadYet:
-    """The limit of MarkdownToDocument, recorded: it knows two levels (a title for
-    the document, a heading of level 2 for a chapter). It is not in the scope of the
-    references to read the deeper headings."""
+class TestTheDeeperHeaders:
+    """MarkdownToDocument reads a header of every level: level 1 is the title of
+    the document, level 2 a chapter, level 3 a sub-chapter, and so on. It used to
+    know two levels only (a limit that these tests recorded), so that it could not
+    give the references of a book that has three."""
 
-    def test_a_heading_of_level_3_opens_no_level(self, tmp_path):
+    def test_a_heading_of_level_3_opens_a_sub_chapter(self, tmp_path):
         document = _read(
             tmp_path, "# T\n\n## C\n\nBefore.\n\n### Deeper\n\nAfter the heading.\n"
         )
         (chapter,) = document.get_chapters()
-        # No sub-chapter: the paragraphs stay leaves of the chapter, the heading
-        # text is not kept
-        assert [leaf.reference.text for leaf in chapter.get_sublevels()] == [
-            "1:1",
-            "1:2",
-        ]
-        assert [leaf.get_markdown_text() for leaf in chapter.get_sublevels()] == [
-            "Before.",
+        before, deeper = chapter.get_sublevels()
+        assert before.reference.text == "1:1"
+        assert (deeper.name, deeper.reference.text) == ("Deeper", "1.1")
+        (after,) = deeper.get_sublevels()
+        assert (after.get_markdown_text(), after.reference.text) == (
             "After the heading.",
-        ]
+            "1.1:1",
+        )
+
+    def test_a_level_that_the_markdown_skips_is_held_by_the_nearest_shallower(
+        self, tmp_path
+    ):
+        document = _read(tmp_path, "# T\n\n## C\n\n#### Deep\n\nText.\n")
+        (chapter,) = document.get_chapters()
+        (deep,) = chapter.get_sublevels()
+        assert (deep.name, deep.reference.text) == ("Deep", "1.1")

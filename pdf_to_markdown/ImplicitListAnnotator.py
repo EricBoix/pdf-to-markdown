@@ -215,8 +215,20 @@ class ImplicitListAnnotator:
             comment_indentation=(
                 previous_item.content_indentation if previous_item else 0
             ),
+            marker_rewrite=self._marker_rewrite(text, page_number),
         )
         return placement, placement
+
+    def _marker_rewrite(self, text: str, page_number: int) -> "tuple[str, str] | None":
+        """How the marker that starts a text is written (see
+        ImplicitListMarkerBasedDeclaration.marker_form), None when it is written
+        as it is."""
+        for declaration in self._marker_based_declarations:
+            if declaration.covers(page_number):
+                rewrite = declaration.marker_rewrite_of(text)
+                if rewrite is not None:
+                    return rewrite
+        return None
 
     def _goes_on_with_the_item_above(
         self, text: str, page_number: int, declaration: ImplicitListSpan

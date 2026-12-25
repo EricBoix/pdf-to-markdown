@@ -1,4 +1,5 @@
 import logging
+import re
 
 from mdutils.mdutils import MdUtils
 
@@ -227,6 +228,11 @@ class MarkdownWriter:
             )
         if implicit_placement.added_marker and segments[0]:
             segments[0][0] = implicit_placement.added_marker + segments[0][0]
+        if implicit_placement.marker_rewrite and segments[0]:
+            # The marker of the item is written in the form that its declaration
+            # gives ("1) text" is written "1. text")
+            pattern, replacement = implicit_placement.marker_rewrite
+            segments[0][0] = re.sub(pattern, replacement, segments[0][0], count=1)
         if placement.letter_number and segments[0]:
             # The letter of a lettered item is written as a number
             # (The letter may be a sentence of its own: no space then, the

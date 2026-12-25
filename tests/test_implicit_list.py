@@ -24,11 +24,13 @@ from pdf_to_markdown import (
     ImplicitListPlacement,
     ImplicitListRole,
     ListAnnotationPass,
+    MarkdownToDocument,
     MarkdownWriter,
     PagePlacer,
     PageGeometryRegistry,
     PageLayout,
     Paragraph,
+    ReferenceDisagreement,
     Sentence,
     TopLevelChapter,
     ConversionSettings,
@@ -1057,3 +1059,106 @@ class TestItemArranger:
             "Cy three. More about Cy.",
             "Cy last",
         ]
+
+
+class TestMarkerForm:
+    """A marker that pandoc does not read as a list ("1) ") is written in the form
+    that its declaration gives ("1. "): the markdown then says where the items
+    are, whoever reads it."""
+
+    PARENTHESIS_AS_FULL_STOP = (r"(\d+)\) ", r"\1. ")
+
+    def numbered_items(self):
+        return ImplicitListMarkerBasedDeclaration(
+            "numbered items",
+            DASH_AND_PARENTHESIS,
+            marker_form=self.PARENTHESIS_AS_FULL_STOP,
+        )
+
+    def test_a_marker_that_has_a_form_is_told_to_the_placement(self):
+        entries = [("- bullet", 0), ("1) one", 0), ("9) text", 0), ("Prose.", 0)]
+        placements = ImplicitListAnnotator([self.numbered_items()]).heuristic_annotate(
+            entries
+        )
+        assert [placement.marker_rewrite for placement in placements] == [
+            None,
+            self.PARENTHESIS_AS_FULL_STOP,
+            self.PARENTHESIS_AS_FULL_STOP,
+            None,
+        ]
+
+    def test_a_declaration_with_no_form_leaves_the_marker_as_it_is(self):
+        placements = ImplicitListAnnotator([markers()]).heuristic_annotate(
+            [("1) one", 0)]
+        )
+        assert placements[0].marker_rewrite is None
+
+    def test_a_form_that_is_no_regular_expression_is_refused(self):
+        with pytest.raises(ConverterError, match="form of the marker"):
+            ImplicitListMarkerBasedDeclaration("bad", ["1\\) "], marker_form=("(", ""))
+
+    def test_the_items_are_written_with_the_form_of_their_marker(self):
+        text = markdown(
+            [
+                paragraph("Seven factors:", PAGE_ONE),
+                paragraph("1) mindfulness", PAGE_ONE),
+                paragraph("2) investigation", PAGE_ONE),
+                paragraph("- a bullet", PAGE_ONE),
+            ],
+            declarations=[self.numbered_items()],
+            page_markers=False,
+        )
+        assert "1. mindfulness\n2. investigation\n- a bullet" in text
+        assert "1)" not in text
+
+    def test_an_item_of_several_sentences_keeps_them_all(self):
+        item = Paragraph(PAGE_ONE)
+        for sentence in ("1) It says this.", "It also says that."):
+            item.add_sublevel(Sentence(sentence, PAGE_ONE))
+        text = markdown(
+            [item], declarations=[self.numbered_items()], page_markers=False
+        )
+        assert "1. It says this. It also says that." in text
+
+    def test_a_paragraph_that_is_no_item_keeps_its_parenthesis(self):
+        text = markdown(
+            [paragraph("Prose.", PAGE_ONE), paragraph("Then 9) is a text.", PAGE_ONE)],
+            declarations=[self.numbered_items()],
+            page_markers=False,
+        )
+        assert "Then 9) is a text." in text
+
+    def test_markdown_written_so_is_read_back_by_the_markdown_alone(self, tmp_path):
+        # The markdown tells where the items are: the reader needs nothing but
+        # the markdown (and the references that it asserts) to number them
+        paragraphs = [paragraph("Seven factors:", PAGE_ONE)] + [
+            paragraph(f"{number}) {word}", PAGE_ONE)
+            for number, word in enumerate(("mindfulness", "investigation", "energy"), 1)
+        ]
+        source = tmp_path / "written.md"
+        source.write_text(
+            "# Test\n\n" + numbered_markdown(paragraphs, self.numbered_items())
+        )
+        try:
+            MarkdownToDocument(str(source)).get_document()
+        except ReferenceDisagreement as disagreement:  # pragma: no cover
+            pytest.fail(str(disagreement))
+
+
+def numbered_markdown(paragraphs, declaration):
+    """The annotated markdown of paragraphs, numbered as the converter does."""
+    chapter = TopLevelChapter("Chapter")
+    chapter.page_layout = PAGE_ONE
+    for item in paragraphs:
+        chapter.add_sublevel(item)
+    chapter = arranged(chapter, [declaration])
+    document = Document("Test")
+    document.add_chapter(chapter)
+    document.page_plan = PagePlacer().place(document)
+    ListAnnotationPass(
+        ConversionSettings(implicit_list_declarations=[declaration])
+    ).annotate(document)
+    Numbering.apply(document)
+    md_file = MdUtils(file_name="unused")
+    MarkdownWriter(md_file, None, document.page_plan).write_level(chapter, 2)
+    return md_file.file_data_text

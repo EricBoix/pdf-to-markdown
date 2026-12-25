@@ -124,4 +124,5 @@ from .PositionalReference import PositionalReference, ReferenceKind
 from .Errors import ConverterError
 from .Traces import PrintDocument, PrintRawPages
 
+from .ReferenceDisagreement import ReferenceDisagreement
 from .MarkdownToDocument import MarkdownToDocument

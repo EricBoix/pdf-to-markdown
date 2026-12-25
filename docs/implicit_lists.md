@@ -39,6 +39,25 @@ part of the text of the item and is written as it is, preceded by the bullet of
 a markdown list unless it is a marker of markdown already (a dash, a number
 and a parenthesis or a full stop): `(A) text` is written `- (A) text`.
 
+`marker_form=(pattern, replacement)`, optional, gives the form in which the marker
+is written in the markdown (a regular expression and its replacement, applied
+once to the beginning of the text of an item). Use it for a marker that not every
+reader of markdown knows as one: pandoc reads `1) text` as a list only with an
+extension that also reads `l. text` as one, while CommonMark reads it as a list.
+The book that numbers its items with a parenthesis writes them with a full stop:
+
+```python
+ImplicitListMarkerBasedDeclaration(
+    warning_message="Bulleted and numbered lists",
+    marker_patterns=(r"- ", r"\d+\) "),
+    marker_form=(r"(\d+)\) ", r"\1. "),
+)
+```
+
+`1) mindfulness` is then written `1. mindfulness`. The text of the item in the
+model is not changed, nor the number of its sentences: only what is written.
+The replacement must give a marker of markdown of the same width.
+
 What bounds the list depends on `indented_lines`:
 
 - `indented_lines=False` (the default): each paragraph that starts with a marker

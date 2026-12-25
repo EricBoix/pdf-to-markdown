@@ -36,6 +36,10 @@ class ImplicitListPlacement:
     # item and the previous one: it belongs to the previous item, otherwise it
     # would end the list.
     comment_indentation: int = 0
+    # How the marker of the item is written (see
+    # ImplicitListMarkerBasedDeclaration.marker_form): a regular expression and its
+    # replacement, applied once to the beginning of the text of the item
+    marker_rewrite: tuple[str, str] | None = None
     # The item is lettered (see ImplicitListLetteredDeclaration): the list that
     # it is nested in, a numbered one, places it (see NumberedListAnnotator).
     lettered: bool = False

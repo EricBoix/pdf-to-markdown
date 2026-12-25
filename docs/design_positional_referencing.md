@@ -62,8 +62,10 @@ nothing downstream counts it again.
 The Markdown output is a human-readable pivot language:
 
 - It carries the structure (levels, paragraphs, sentences), so the positional
-  references can be recomputed from it (`MarkdownToDocument`); the annotated
-  profile also carries them as comments, and the two must agree.
+  references can be recomputed from it (`MarkdownToDocument`, which reads two
+  levels of headings today: for a deeper book the references are the ones that
+  the annotated profile carries as comments, written by the converter, and
+  nothing recomputes them yet).
 - It can be rendered to a PDF, with loss (a new document made from the semantic
   content, not a round trip).
 - It can be displayed with the referenced sentences highlighted.

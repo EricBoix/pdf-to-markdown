@@ -83,7 +83,6 @@ from .Splitter import (
 from .Part import Part, PartKind
 from .ConverterNote import ConverterNote
 from .PageNote import PageNote
-from .DebugComments import DebugComments
 from .OutputProfile import OutputProfile
 from .PageMarker import PageMarker
 from .TableDeclaration import TableDeclaration
@@ -120,6 +119,7 @@ from .ChapterPages import ChapterPages
 from .DocumentBlockBreaker import DocumentBlockBreaker
 from .TreeBuilder import TreeBuilder
 from .PageLayout import PageLayout
+from .ReferenceComment import ReferenceComment
 from .PositionalReference import PositionalReference, ReferenceKind
 from .Errors import ConverterError
 from .Traces import PrintDocument, PrintRawPages

@@ -76,8 +76,9 @@ of each page that the book drops with `drop_page`
 reads the same way (see `ConverterNote`): what the converter dropped from a page
 (a running header, rotated text such as the title of an axis), a section
 (`dropped_sections`), a blockquote that repeated a paragraph, a page. Setting
-`PDF_TO_MARKDOWN_DEBUG_COMMENTS=1` switches them all on without changing the
-converter (`jejune convert run --with-debug-comments` sets it).
+The output profile (`clean`, `markers` or `annotated`, see `OutputProfile`) tells
+which ones the markdown carries; the annotated one holds them all. A converter
+chooses it with its `--profile` option.
 
 - A sentence belongs to the page where it starts. Between blocks a marker is a
   paragraph of its own; within a paragraph it is on a line of its own (one

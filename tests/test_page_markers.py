@@ -616,16 +616,10 @@ class TestDocumentToMarkdown:
         self._document().to_markdown(str(path), OutputProfile.ANNOTATED)
         assert "<!-- page reader=iv pdf=4 -->" in path.read_text()
 
-    def test_markers_are_not_written_by_default(self, tmp_path):
+    def test_markers_are_not_written_by_the_clean_profile(self, tmp_path):
         path = tmp_path / "without_markers.md"
-        self._document().to_markdown(str(path))
+        self._document().to_markdown(str(path), OutputProfile.CLEAN)
         assert "<!--" not in path.read_text()
-
-    def test_debug_comments_switch_the_markers_on(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("PDF_TO_MARKDOWN_DEBUG_COMMENTS", "1")
-        path = tmp_path / "debug_comments.md"
-        self._document().to_markdown(str(path))
-        assert "<!-- page reader=iv pdf=4 -->" in path.read_text()
 
     def test_a_document_without_page_breaks_gets_no_markers(self, tmp_path):
         document = Document("Test")
@@ -634,15 +628,12 @@ class TestDocumentToMarkdown:
         document.to_markdown(str(path), OutputProfile.ANNOTATED)
         assert "<!--" not in path.read_text()
 
-    def test_a_document_read_from_markdown_has_no_page_to_mark(
-        self, tmp_path, monkeypatch
-    ):
+    def test_a_document_read_from_markdown_has_no_page_to_mark(self, tmp_path):
         from pdf_to_markdown import MarkdownToDocument
 
-        monkeypatch.setenv("PDF_TO_MARKDOWN_DEBUG_COMMENTS", "1")
         source = tmp_path / "source.md"
         source.write_text("# Title\n\n## Chapter\n\nFirst sentence. Second one.\n")
         document = MarkdownToDocument(str(source)).get_document()
         path = tmp_path / "read_back.md"
-        document.to_markdown(str(path))
-        assert "<!--" not in path.read_text()
+        document.to_markdown(str(path), OutputProfile.ANNOTATED)
+        assert "<!-- page" not in path.read_text()

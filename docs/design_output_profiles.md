@@ -126,16 +126,29 @@ validate-converters.
   `Document.knows_pages` and the `page_markers` boolean are gone;
   `DebugComments.only_if_enabled` stays for the converter of a book that uses
   it, until 4c.
-- **4b. The reference comments.** The annotated profile writes format D. The
+- **4b. The reference comments.** DONE in the package (2026-12-25). The writer
+  writes format D (`ReferenceComment`, which only puts the text of a
+  `PositionalReference` in a comment and reads it back); the strip rule removes
+  it from `clean` and `markers` with no new case. `Sentence` now calls
+  `Referenced.__init__` (it had no `reference` before the numbering pass). The
   annotated reference of each book changes: the steward of each book regenerates
   its reference (never done from here). The corpus validation shows `changed` for
-  every book until then, which is the intended consequence.
-- **4c. The converters choose a profile.** `main.py` of each book gets a
-  `--profile` option and names its files `<radical>_-_local_converter_<profile>.md`;
-  `test_main.py` compares the annotated one; the variable and `page_markers` go
-  (`DebugComments` with them). `jejune_cli` replaces `with_debug_comments` by the
-  profile. This is the breaking change, in the repositories of the books and of
-  `jejune_cli`.
+  every PDF book until then, which is the intended consequence.
+- **4c. The converters choose a profile.** DONE for the package and the six PDF
+  and markdown books (2026-12-25), not for `jejune_cli`. `main.py` of each book
+  has `--profile` (default `annotated`) and names its file
+  `<radical>_-_local_converter_<profile>.md`; `test_main.py` compares the
+  annotated one, and the reference of each book was renamed (`git mv`) to
+  `..._-_local_converter_annotated.md`, its content unchanged until the steward
+  regenerates it. Here, the variable, `DebugComments` and `OutputProfile.default`
+  are gone and `Document.to_markdown` requires its profile. The Sanitizer of The
+  Mind Illuminated writes its note unconditionally (the profile strips it).
+  Cleaned afterwards (same day): `manifest.yaml` of each book (`markdown_file`
+  and `chunk_file` entries), the chunk files (`git mv`, content unchanged until
+  regenerated), the Readmes of the books, and `jejune_cli`, where
+  `--with-debug-comments` is replaced by `--profile` on `convert run` and
+  `converters run` and the tests and validation have no such option. The
+  variable `PDF_TO_MARKDOWN_DEBUG_COMMENTS` is not set any more.
 - **4d. The catalog and the consumers.** The manifest of each book holds two
   Markdown entries (annotated, clean) in place of `markdown_file`;
   `jejune_docs_server` serves each; the browser is pointed at the clean one; the

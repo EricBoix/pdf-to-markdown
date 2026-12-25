@@ -335,11 +335,10 @@ steward of the book, who updates the reference of the conversion.
 - **Record:** each mark dropped is recorded with its label and the letters
   around it (`DroppedFootnoteMark`). Once the document is built, the
   `DroppedFootnoteMarkPlacer` finds each one among the sentences and keeps it in
-  `Sentence.dropped_footnote_marks`. With the debug comments on
-  (`jejune convert run --with-debug-comments`, or
-  `PDF_TO_MARKDOWN_DEBUG_COMMENTS=1`), the markdown tells where the mark stood:
+  `Sentence.dropped_footnote_marks`. In the annotated profile
+  (`--profile annotated`), the markdown tells where the mark stood:
   `<!-- Converter note: footnote 3 dropped -->` right after the word it
-  followed. Without them the markdown is unchanged.
+  followed. The other profiles leave the markdown unchanged.
 - **Code:** `typo_rules/FootnoteMarkIsDropped.py`, of the kind
   `TypoRuleForGeometry`; action site `TextExtractor.extract_all`, once the
   geometry of the page is read and aligned with its text.

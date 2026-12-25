@@ -1,7 +1,6 @@
 from enum import Enum
 
 from .CommentStripper import CommentStripper
-from .DebugComments import DebugComments
 
 
 class OutputProfile(Enum):
@@ -30,13 +29,6 @@ class OutputProfile(Enum):
     def writes_notes(self) -> bool:
         """Whether the converter notes (and the markdownlint guards) are written."""
         return self is OutputProfile.ANNOTATED
-
-    @classmethod
-    def default(cls) -> "OutputProfile":
-        """The profile of a document written without being told one: annotated when
-        the environment asks for the debug comments (see DebugComments), clean
-        otherwise. The one place that reads that environment variable."""
-        return cls.ANNOTATED if DebugComments.enabled() else cls.CLEAN
 
     def strip(self, markdown: str) -> str:
         """The markdown that this profile writes, made from the one of a richer

@@ -16,6 +16,7 @@ from .Model import (
 from .NumberedListAnnotator import NumberedListAnnotator
 from .NumberedListPlacement import NumberedListRole
 from .PagePlan import PageComment, PagePlan
+from .ReferenceComment import ReferenceComment
 from .TableRegistry import SpanningCellText
 from .typo_rules import VerseLineEndsAreKept
 
@@ -122,6 +123,8 @@ class MarkdownWriter:
         # get two blank lines instead of one. Hence we write the (atx) header
         # ourselves, without its trailing newline.
         header = self.get_header_line(level_to_write.name, level)
+        if level_to_write.reference is not None:
+            header += " " + ReferenceComment.of(level_to_write.reference)
         self._write_after_blank_line(header)
         if level_to_write.get_sublevels() and not isinstance(
             level_to_write.get_sublevels()[0], (Paragraph, Table)
@@ -228,7 +231,7 @@ class MarkdownWriter:
             # The letter of a lettered item is written as a number
             # (The letter may be a sentence of its own: no space then, the
             # sentences are joined with one)
-            rest = segments[0][0][2:].lstrip()
+            rest = LineWrapper.lstrip(segments[0][0][2:])
             segments[0][0] = f"{placement.letter_number}." + (
                 " " + rest if rest else ""
             )
@@ -257,9 +260,10 @@ class MarkdownWriter:
     def words_with_notes(sentence) -> list[str]:
         """The words of the text of the sentence (as str.split(" ") cuts them), the
         comment of each footnote mark dropped (see DroppedFootnoteMark.comment_of)
-        written after the word it follows, glued to it, or before the first word.
-        The count of the words is that of the text: the indexes of the words are
-        unchanged."""
+        written after the word it follows, glued to it, or before the first word,
+        then the comment of the reference of the sentence (when it has one), glued
+        to its last word. The count of the words is that of the text: the indexes
+        of the words are unchanged."""
         words = sentence.text.split(" ")
         for word_count, label in sentence.dropped_footnote_marks:
             comment = LineWrapper.unbreakable(DroppedFootnoteMark.comment_of(label))
@@ -268,6 +272,10 @@ class MarkdownWriter:
             else:
                 last_word = min(word_count, len(words)) - 1
                 words[last_word] += LineWrapper.unbreakable(" ") + comment
+        if sentence.reference is not None:
+            words[-1] += LineWrapper.unbreakable(
+                " " + ReferenceComment.of(sentence.reference)
+            )
         return words
 
     def _text_of(self, sentence) -> str:
@@ -312,7 +320,7 @@ class MarkdownWriter:
                 implicit_placement.added_marker + written_stretches[0][0]
             )
         if placement.letter_number and written_stretches[0]:
-            rest = written_stretches[0][0][2:].lstrip()
+            rest = LineWrapper.lstrip(written_stretches[0][0][2:])
             written_stretches[0][0] = f"{placement.letter_number}." + (
                 " " + rest if rest else ""
             )
@@ -346,6 +354,10 @@ class MarkdownWriter:
             self._logger.warning(f"Useless table {table.name!r} with no rows.")
             return
         indentation = " " * table.numbered_list_placement.indentation
+        if table.reference is not None:
+            self._md_file.new_paragraph(
+                indentation + ReferenceComment.of(table.reference)
+            )
         if table.has_column_headings and table.caption:
             # A line above the table (not emphasized, which would trigger the
             # markdownlint rule MD036).

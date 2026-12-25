@@ -27,6 +27,11 @@ class LineWrapper:
         return text.replace(cls._UNBREAKABLE_SPACE, " ")
 
     @classmethod
+    def lstrip(cls, text: str) -> str:
+        """The text without the spaces that start it, the unbreakable ones too."""
+        return text.lstrip(" " + cls._UNBREAKABLE_SPACE)
+
+    @classmethod
     def wrap(
         cls,
         text: str,

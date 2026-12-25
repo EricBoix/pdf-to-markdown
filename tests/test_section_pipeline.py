@@ -9,7 +9,7 @@ a later page names, or after a section name that ends a page.
 
 import pytest
 
-from pdf_to_markdown import MesoChapter, Paragraph, TopLevelChapter
+from pdf_to_markdown import MesoChapter, OutputProfile, Paragraph, TopLevelChapter
 
 from .fixtures.fixture_structural_info import build_section_fixture_document
 from .fixtures.generate_pdf import make_section_fixture_pdf
@@ -111,7 +111,7 @@ def test_the_levels_that_end_together_leave_a_single_blank_line(
     their newlines must not stack (markdownlint rule MD012), and each level is
     written one header level deeper than the one that holds it."""
     markdown_path = tmp_path / "section_fixture.md"
-    section_document.to_markdown(str(markdown_path))
+    section_document.to_markdown(str(markdown_path), OutputProfile.CLEAN)
     markdown = markdown_path.read_text()
     assert "\n\n\n" not in markdown
     headers = [line for line in markdown.split("\n") if line.startswith("#")]

@@ -31,8 +31,8 @@ class FootnoteMarkIsDropped(TypoRuleForGeometry):
     (see the Sanitizer of the document).
 
     The marks that are dropped are recorded (dropped_marks) with the letters around
-    them, so that the markdown written with the debug comments (see
-    DebugComments) tells where each one stood (see DroppedFootnoteMarkPlacer).
+    them, so that the markdown of the annotated profile (see
+    OutputProfile) tells where each one stood (see DroppedFootnoteMarkPlacer).
 
     Action site: TextExtractor.extract_all.
     Trap: a rule that holds without any declared raised mark size: nothing is

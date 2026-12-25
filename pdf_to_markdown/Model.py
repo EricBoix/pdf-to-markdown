@@ -61,6 +61,7 @@ class Sentence(Referenced, Parent):
         layout: PageLayout,
         line_end_after_words: frozenset[int] = frozenset(),
     ) -> None:
+        Referenced.__init__(self)
         self.text = text
         self.page_layout = layout
         # The indexes of the words (as str.split() counts them in the text) that

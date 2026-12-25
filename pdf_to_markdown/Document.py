@@ -31,13 +31,12 @@ class Document(
     def to_markdown(
         self,
         filepath: str,
-        profile: OutputProfile | None = None,
+        profile: OutputProfile,
     ) -> None:
         """
         Generate a markdown file representing the document.
 
         :param profile: which comments the markdown carries (see OutputProfile).
-            None leaves the choice to the environment (see OutputProfile.default).
             The markdown is written with every comment, then made the one of the
             profile (see OutputProfile.strip). A document read from a markdown has
             no page plan: it has no page marker to write, whatever the profile.
@@ -50,9 +49,7 @@ class Document(
             self.settings.maximum_line_length,
             self.page_plan,
         ).write_sublevels(self.get_chapters() or [], 2, self)
-        md_file.file_data_text = (profile or OutputProfile.default()).strip(
-            md_file.file_data_text
-        )
+        md_file.file_data_text = profile.strip(md_file.file_data_text)
         # Appending a "table a content" makes the Markdown to Pdf conversion
         # fail. This is because (well inquire on that) converting the table of
         # contents requires converting markdown links (things of the form

@@ -11,7 +11,6 @@ from mdutils.mdutils import MdUtils
 
 from pdf_to_markdown import (
     MarkdownWriter,
-    DebugComments,
     NumberedListAnnotator,
     NumberedListPlacement,
     NumberedListRole,

@@ -11,6 +11,7 @@ from pdf_to_markdown import (
     Paragraph,
     ReferenceDisagreement,
     Table,
+    TokenizerData,
 )
 
 ANNOTATED = """\
@@ -168,3 +169,22 @@ def test_what_the_converter_writes_from_the_document_read_is_read_back_the_same(
     assert _references(MarkdownToDocument(str(written)).get_document()) == _references(
         document
     )
+
+
+def test_a_fully_annotated_markdown_is_read_without_the_tokenizer_data(
+    tmp_path, monkeypatch
+):
+    def no_data(language):
+        raise AssertionError("the tokenizer data is not needed")
+
+    monkeypatch.setattr(TokenizerData, "require", no_data)
+    _read(tmp_path, ANNOTATED)
+
+
+def test_a_paragraph_without_reference_comments_needs_the_tokenizer_data(
+    tmp_path, monkeypatch
+):
+    required = []
+    monkeypatch.setattr(TokenizerData, "require", required.append)
+    _read(tmp_path, "# Book\n\n## Chapter\n\nOne sentence. Another one.\n")
+    assert required == ["english"]

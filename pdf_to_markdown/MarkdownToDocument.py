@@ -86,8 +86,6 @@ class MarkdownToDocument:
         self._filepath = filepath
 
     def get_document(self) -> Document:
-        # The paragraphs are cut into sentences by the tokenizer of NLTK
-        TokenizerData.require("english")
         try:
             pypandoc.get_pandoc_path()
         except OSError as error:
@@ -179,6 +177,9 @@ class MarkdownToDocument:
         if not text:
             return []
         if self._REFERENCE_MARK not in text:
+            # Only a text without reference comments needs the tokenizer: a
+            # markdown that is fully annotated is read without its data
+            TokenizerData.require("english")
             return [
                 (sentence, None)
                 for sentence in self._merge_footnote_refs(nltk.sent_tokenize(text))

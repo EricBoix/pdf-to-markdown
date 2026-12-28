@@ -103,9 +103,9 @@ original form of that book is Markdown, not a PDF, so it has no converter to
 build or run. It is not lost coverage. Do not inquire about it, do not stop,
 and do not propose to fix it. Count it as `skipped by design`.
 
-The books known to be Markdown-original are:
-
-- `jejune_doc_Four_Noble_Truths`
+The books known to be Markdown-original are: none at present (the Markdown
+originals, `jejune_doc_Rob_Burbea` and `jejune_doc_Four_Noble_Truths`, have a
+converter that reads them with `MarkdownToDocument`).
 
 A `no DockerContext` on a book that is not in this list is reported once, in
 the summary, as a book to add to the list or a converter that was lost. It

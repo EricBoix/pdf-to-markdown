@@ -10,6 +10,9 @@ from pdf_to_markdown import (
     Flow,
     FlowSentence,
     HeadingBlock,
+    ImplicitListAnnotator,
+    ImplicitListPlacement,
+    ImplicitListRole,
     ListAnnotationPass,
     Numbering,
     PageLayout,
@@ -56,6 +59,14 @@ class MarkdownToDocument:
     - once the document is numbered, the references that the file wrote must be
       those that the numbering gave: otherwise the document is not the one that
       the converter built, and ReferenceDisagreement is raised.
+
+    The lists of the file are kept: the first paragraph of each item is placed in
+    its list (ImplicitListPlacement: depth, tight or loose, marker), so that the
+    markdown written from the document has the list back. Known limits: the other
+    paragraphs of an item are written as paragraphs; a list nested in a numbered
+    item is indented as in a bulleted one (INDENTATION_PER_DEPTH); an item whose
+    marker has a reference of its own (a sentence) is written as the numbered
+    lists of the converter are (a blank line between its items).
 
     Two concerns require extra bookkeeping beyond the basic walk:
     - Footnotes: pandoc inlines every [^name] reference at its call site as an
@@ -139,6 +150,13 @@ class MarkdownToDocument:
         # The line of text between that comment and the table: its caption
         table_caption: str | None = None
         has_chapter: bool = False
+        # For each block (by id): the place that its paragraph has in the list
+        # that the file writes it in (the first paragraph of an item, with its
+        # marker), told to the paragraph once the document is built
+        list_placements: dict = field(default_factory=dict)
+        # The placements of the items that are being read, the innermost last: the
+        # list that a nested list is read in
+        open_items: list = field(default_factory=list)
 
     def _add_paragraph(
         self,
@@ -146,6 +164,7 @@ class MarkdownToDocument:
         text: str,
         kind: ParagraphKind,
         leading: list[tuple[str, PositionalReference | None]] | None = None,
+        list_placement: ImplicitListPlacement | None = None,
     ) -> None:
         # Split text into sentences, merge stray footnote refs, and
         # append the result as a paragraph of the flow. A paragraph that no
@@ -168,6 +187,8 @@ class MarkdownToDocument:
         )
         reading.blocks.append(block)
         reading.written[block.id] = [reference for _, reference in sentences]
+        if list_placement is not None and kind is ParagraphKind.PARAGRAPH:
+            reading.list_placements[block.id] = list_placement
 
     def _sentences_of(self, text: str) -> list[tuple[str, PositionalReference | None]]:
         """The sentences of a text, each with the reference that the file wrote
@@ -263,7 +284,9 @@ class MarkdownToDocument:
     ) -> None:
         """The items of a list are paragraphs. The number of an item (or its
         bullet) is a sentence of its own when the file wrote a reference for it:
-        the converter counts it as one."""
+        the converter counts it as one. Otherwise the first paragraph of the item
+        is placed in its list (see ImplicitListPlacement), so that the markdown
+        written from the document has the list back."""
         if block["t"] == "OrderedList":
             (start, _style, delimiter), items = block["c"]
             template = self._LIST_DELIMITERS.get(delimiter["t"], "{}.")
@@ -271,8 +294,24 @@ class MarkdownToDocument:
         else:
             items = block["c"]
             markers = ["-"] * len(items)
+        # A list is loose when an item holds a paragraph (a tight one holds plain
+        # text): the items of a loose list are separated by a blank line
+        loose = any(content["t"] == "Para" for item in items for content in item)
+        depth = len(reading.open_items)
+        previous = reading.open_items[-1] if reading.open_items else None
         for marker, item in zip(markers, items):
-            self._read_item(reading, marker, item, kind)
+            added_marker = marker + " "
+            placement = ImplicitListPlacement(
+                ImplicitListRole.ITEM,
+                depth=depth,
+                tight=previous is not None and not loose,
+                added_marker=added_marker,
+                content_indentation=depth * ImplicitListAnnotator.INDENTATION_PER_DEPTH
+                + len(added_marker),
+                comment_indentation=previous.content_indentation if previous else 0,
+            )
+            self._read_item(reading, marker, item, kind, placement)
+            previous = placement
 
     def _read_item(
         self,
@@ -280,6 +319,7 @@ class MarkdownToDocument:
         marker: str,
         item: list[dict],
         kind: ParagraphKind,
+        placement: ImplicitListPlacement,
     ) -> None:
         leading: list[tuple[str, PositionalReference | None]] = []
         contents = list(item)
@@ -292,6 +332,11 @@ class MarkdownToDocument:
             if reference is not None:
                 leading = [(marker, reference)]
                 contents = contents[1:]
+        # The marker of the item is written from its placement, unless the file
+        # wrote a reference for the marker: it is then a sentence of its own,
+        # that the paragraph writes (see NumberedListAnnotator)
+        item_placement = None if leading else placement
+        reading.open_items.append(placement)
         for inner in contents:
             if inner["t"] in ("Para", "Plain") and reading.omitted_level is None:
                 self._add_paragraph(
@@ -299,10 +344,13 @@ class MarkdownToDocument:
                     self._extract_text(inner["c"], reading.footnotes),
                     kind,
                     leading,
+                    item_placement,
                 )
                 leading = []
+                item_placement = None
             else:
                 self._dispatch_block(reading, inner, kind)
+        reading.open_items.pop()
         if leading and reading.omitted_level is None:
             self._add_paragraph(reading, "", kind, leading)
 
@@ -405,6 +453,10 @@ class MarkdownToDocument:
         TreeBuilder.fill(document, flow)
         Numbering.apply(document)
         ListAnnotationPass(ConversionSettings()).annotate(document)
+        # The document declares no list: the lists are those that the file wrote
+        for block, element in zip(flow.blocks, self._elements_in_order(document)):
+            if block.id in reading.list_placements:
+                element.implicit_list_placement = reading.list_placements[block.id]
         self._check_references(document, flow, reading.written)
         return document
 

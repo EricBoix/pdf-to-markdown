@@ -36,12 +36,18 @@ same command line, because the shell state does not persist between calls:
 
 ```sh
 JEJUNE_ROOT_DIR=.. jejune --no-next-steps converters validate \
-  --local-pdf-to-markdown --json-file <scratchpad>/verdict.json \
+  --local-pdf-to-markdown \
+  --json-file Validations/<year>_<month>_<day>_<hour>H<minute>-_verdict.json \
   > <scratchpad>/out.txt 2>&1
 ```
 
-`<scratchpad>` is the scratchpad directory (never inside a repository). The
-command checks the ecosystem, builds the converters without cache (a book
+The verdict file (called `verdict.json` below) is written in the `Validations`
+directory of `../jejune_catalog`, named after the time of the run (the same
+scheme as the skill `bump-pdf-to-markdown-version-number`): it is kept, and the
+user commits it or not. `<scratchpad>` is the scratchpad directory (never inside
+a repository), where the output of the command goes.
+
+The command checks the ecosystem, builds the converters without cache (a book
 clones its document from GitHub in its `remote-doc` stage, so a cached layer
 can be stale: never ask for a cached build) and tests them. It takes minutes:
 run it in the background and read the files when the task ends. Do not pipe it
@@ -133,12 +139,14 @@ End with plain text, in this shape:
 - one line per catalog entry: name, verdict, reason if skipped;
 - a coverage line, e.g. `5 unchanged, 1 skipped by design (1 no DockerContext)`
   (add `n entries without verdict` if `coverage` lists any);
+- the path of the verdict file (in `../jejune_catalog/Validations`);
 - for each `changed` or error: the difference or the error, with the path of
   its `output_file` and of `out.txt`, then stop.
 
 ## Never
 
-- Edit or push in `jejune_catalog` or in any book repository.
+- Edit or push in `jejune_catalog` (the verdict file that the command writes in
+  its `Validations` directory is its only change) or in any book repository.
 - Make any commit, in `jejune_catalog` or in any repository.
 - Read, print or copy `.jejune/` (it holds the access keys and the secrets)
   or any `*.access_keys` file. Do not set anything but `JEJUNE_ROOT_DIR`.
@@ -149,5 +157,6 @@ End with plain text, in this shape:
 - Pipe a command whose exit status matters into `tail`, `head` or any command
   that replaces it: redirect its output to a file in the scratchpad directory
   (never inside a repository) and read the file.
-- Edit `verdict.json` or the files next to it.
+- Edit `verdict.json` or the files next to it (the other verdict files of
+  `Validations` included).
 - Lengthen this file with progress notes: those go to `PROGRESS.md`.

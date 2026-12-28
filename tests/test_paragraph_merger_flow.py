@@ -263,7 +263,7 @@ def test_the_flow_given_is_left_as_it_is():
 
 def test_a_cut_blockquote_is_one_block_that_keeps_the_id_of_its_first_half():
     flow = FlowReader.read(_a_blockquote_cut_by_the_page())
-    merged = ParagraphMerger(_StructuralInfo()).merge_blockquotes(flow)
+    merged = ParagraphMerger(_StructuralInfo()).merge_blockquotes(flow).flow
     assert [block.id for block in merged.blocks] == [0, 1, 2, 4]
     assert [sentence.text for sentence in merged.blocks[2].sentences] == [
         "Many minds work.",
@@ -274,7 +274,7 @@ def test_a_cut_blockquote_is_one_block_that_keeps_the_id_of_its_first_half():
 
 def test_the_line_ends_and_the_footnote_marks_of_the_tail_follow_the_head():
     flow = FlowReader.read(_line_ends_and_footnote_marks())
-    merged = ParagraphMerger(_StructuralInfo()).merge_blockquotes(flow)
+    merged = ParagraphMerger(_StructuralInfo()).merge_blockquotes(flow).flow
     (sentence,) = merged.blocks[1].sentences
     assert sentence.text == "Many minds work as one"
     assert sentence.line_end_after_words == frozenset({1, 3, 4})
@@ -302,7 +302,7 @@ def test_blockquotes_of_two_holders_are_not_merged_and_the_rule_says_why(
 ):
     document = make_document()
     flow = FlowReader.read(document)
-    merged = ParagraphMerger(_StructuralInfo()).merge_blockquotes(flow)
+    merged = ParagraphMerger(_StructuralInfo()).merge_blockquotes(flow).flow
     assert merged.blocks == flow.blocks
     assert [message.endswith(reason) for message in _warnings(caplog)] == [True]
 
@@ -377,7 +377,7 @@ def _captions_in_two_sub_chapters():
 
 def test_a_bullet_item_starting_the_page_is_kept_apart_from_the_item_above():
     flow = FlowReader.read(_a_bullet_item_starts_the_page())
-    merged = ParagraphMerger(_StructuralInfo()).merge_captions(flow)
+    merged = ParagraphMerger(_StructuralInfo()).merge_captions(flow).flow
     assert [sentence.text for sentence in merged.blocks[1].sentences] == [
         "\u2022 One item",
         "\u2022 Another item",
@@ -537,7 +537,7 @@ def _two_chapters_of_text():
     )
 
 
-def _seen(merger):
+def _seen(result):
     return [
         (
             page_break.head.text,
@@ -546,13 +546,13 @@ def _seen(merger):
             page_break.tail.page_layout,
             page_break.page_first_line_indentation,
         )
-        for page_break in merger.page_breaks_seen
+        for page_break in result.page_breaks_seen
     ]
 
 
 def test_a_cut_paragraph_is_one_block_with_its_sentence_put_together():
     flow = FlowReader.read(_a_paragraph_cut_by_the_page())
-    merged = ParagraphMerger(_StructuralInfo()).merge_paragraphs(flow)
+    merged = ParagraphMerger(_StructuralInfo()).merge_paragraphs(flow).flow
     assert [block.id for block in merged.blocks] == [0, 1, 2, 4]
     assert [sentence.text for sentence in merged.blocks[1].sentences] == [
         "Before.",
@@ -1272,14 +1272,14 @@ def _merged(make_document, structural_info, merge_name):
     document = make_document()
     records = _anchored(document)
     merger = ParagraphMerger(structural_info)
-    flow = getattr(merger, merge_name)(FlowReader.read(document, records))
-    return document, TreeBuilder.fill(document, flow), merger
+    result = getattr(merger, merge_name)(FlowReader.read(document, records))
+    return document, TreeBuilder.fill(document, result.flow), result
 
 
-def _evidence(merger):
+def _evidence(result):
     return [
         (page_break.head.text, page_break.tail.text)
-        for page_break in merger.page_breaks_seen
+        for page_break in result.page_breaks_seen
     ]
 
 
@@ -1297,12 +1297,12 @@ def test_the_blocks_cut_by_a_page_break_are_merged_as_expected(
 ):
     for make_document, structural_info, expected in scenarios:
         caplog.clear()
-        document, records, merger = _merged(make_document, structural_info, merge_name)
+        document, records, result = _merged(make_document, structural_info, merge_name)
         assert (
             _left(document),
             _told(document, records),
             _warnings(caplog),
-            _evidence(merger),
+            _evidence(result),
         ) == expected, make_document.__name__
 
 

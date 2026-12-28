@@ -9,6 +9,7 @@ from .Errors import ConverterError
 from .GeometryDeclaration import GeometryDeclaration
 from .ImplicitListAnnotator import ImplicitListAnnotator
 from .PageBreakSeen import PageBreakSeen
+from .PageBreaksMerged import PageBreaksMerged
 from .PageFirstLineIndentation import (
     PageFirstLineIndentation,
     PageFirstLineIndentationKind,
@@ -110,9 +111,6 @@ class ParagraphMerger:
         self._merge_rules: list[TypoRuleForMerge] = (
             structural_info.rule_register.merge_rules()
         )
-        # The page breaks of running text that the typographic rules were asked
-        # about (whatever the document declares): what a rule is evaluated on
-        self.page_breaks_seen: list[PageBreakSeen] = []
 
     def _without_footnote_reference(
         self, head: FlowSentence, page_number: int
@@ -229,7 +227,7 @@ class ParagraphMerger:
     # docs/design_flow.md): the flow given is left as it is, the flow that comes
     # back holds the merged blocks.
 
-    def merge_blockquotes(self, flow: Flow) -> Flow:
+    def merge_blockquotes(self, flow: Flow) -> PageBreaksMerged:
         """The flow in which the blockquotes (pull quotes) that were cut by a page
         break are whole.
 
@@ -248,12 +246,16 @@ class ParagraphMerger:
             self._merge_blockquote_over_page_break,
         )
 
-    def _merged_over_page_breaks(self, flow: Flow, page_requires_continuation, merge):
+    def _merged_over_page_breaks(
+        self, flow: Flow, page_requires_continuation, merge
+    ) -> PageBreaksMerged:
         """The flow, once the page breaks to mend of each top level chapter, in
         reading order, were given to the merge (a method that takes the blocks, the
-        index of the heading of the chapter, and the two page numbers, and changes
-        the blocks)."""
+        index of the heading of the chapter, and the two page numbers, changes
+        the blocks, and gives the page break that the rules were asked about, if
+        any)."""
         blocks = list(flow.blocks)
+        page_breaks_seen: list[PageBreakSeen] = []
         index = 0
         while index < len(blocks):
             heading = blocks[index]
@@ -261,9 +263,13 @@ class ParagraphMerger:
                 for page_number, next_page_number in self._page_breaks_between(
                     heading.pages, page_requires_continuation
                 ):
-                    merge(blocks, index, page_number, next_page_number)
+                    seen = merge(blocks, index, page_number, next_page_number)
+                    if seen is not None:
+                        page_breaks_seen.append(seen)
             index += 1
-        return Flow(tuple(blocks), flow.page_records)
+        return PageBreaksMerged(
+            Flow(tuple(blocks), flow.page_records), tuple(page_breaks_seen)
+        )
 
     @staticmethod
     def _indexes_of_page(
@@ -376,7 +382,7 @@ class ParagraphMerger:
         blocks[ending_index] = replace(ending, sentences=sentences)
         del blocks[starting_index]
 
-    def merge_captions(self, flow: Flow) -> Flow:
+    def merge_captions(self, flow: Flow) -> PageBreaksMerged:
         """The flow in which the captions that were cut by a page break are whole.
 
         A caption is never merged with the running text (rule
@@ -432,7 +438,7 @@ class ParagraphMerger:
             cut_inside_a_sentence=not starts_with_a_bullet,
         )
 
-    def merge_paragraphs(self, flow: Flow) -> Flow:
+    def merge_paragraphs(self, flow: Flow) -> PageBreaksMerged:
         """The flow in which the paragraphs that were cut by a page break are whole.
 
         When a page ends with an unfinished Paragraph then the next page begins
@@ -445,8 +451,8 @@ class ParagraphMerger:
         - when doing so make sure that the sentence that got split gets also
           properly reconstituted
 
-        The page breaks that the rules were asked about are added to
-        page_breaks_seen."""
+        The page breaks that the rules were asked about come back with the flow
+        (see PageBreaksMerged)."""
         return self._merged_over_page_breaks(
             flow,
             self._page_requires_paragraph_continuation,
@@ -459,7 +465,7 @@ class ParagraphMerger:
         heading_index: int,
         page_number: int,
         next_page_number: int,
-    ) -> None:
+    ) -> PageBreakSeen | None:
         starting = self._indexes_of_page(blocks, heading_index, next_page_number, False)
         if not starting:
             # Only the search over the whole top level chapter failing is
@@ -502,16 +508,15 @@ class ParagraphMerger:
         page_first_line_indentation = self._first_line_indentation_of_the_tail_page(
             tail
         )
-        self.page_breaks_seen.append(
-            PageBreakSeen(head, tail, page_first_line_indentation)
-        )
+        seen = PageBreakSeen(head, tail, page_first_line_indentation)
         if not self._continues(head, tail, page_first_line_indentation):
-            return
+            return seen
         if self._a_list_separates_blocks(blocks, ending_index, starting_index):
-            return
+            return seen
         self._merge_blocks_across_page_break(
             blocks, ending_index, starting_index, page_number, next_page_number
         )
+        return seen
 
     def _a_list_separates_blocks(
         self, blocks: list[Block], ending_index: int, starting_index: int

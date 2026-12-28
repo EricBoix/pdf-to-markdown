@@ -94,6 +94,10 @@ class DocumentBuilder:
         # The footnote marks dropped from the text of the pages (see
         # DroppedFootnoteMarkPlacer)
         self._dropped_footnote_marks: list[DroppedFootnoteMark] = []
+        # The page breaks that the typographic rules were asked about (whatever the
+        # document declares), known once the document is built: what a rule is
+        # evaluated on
+        self._page_breaks_seen: tuple[PageBreakSeen, ...] = ()
         # What was dropped from the pages, as notes of the markdown (see PageNote)
         self._page_notes: list[PageNote] = []
         self._page_placer = PagePlacer(
@@ -106,7 +110,7 @@ class DocumentBuilder:
     def page_breaks_seen(self) -> list[PageBreakSeen]:
         """The page breaks where the typographic rules were asked whether a page
         continues the paragraph of the page before (once the document is built)."""
-        return self._paragraph_merger.page_breaks_seen
+        return list(self._page_breaks_seen)
 
     def build_document(self) -> None:
         """Build the Document object out of converter extracted chapters."""
@@ -133,9 +137,11 @@ class DocumentBuilder:
         section_record_count = len(flow.page_records)
         # The blockquotes first: when a paragraph is merged the blockquotes
         # between its halves are moved, they must then be whole.
-        flow = self._paragraph_merger.merge_blockquotes(flow)
-        flow = self._paragraph_merger.merge_captions(flow)
-        flow = self._paragraph_merger.merge_paragraphs(flow)
+        flow = self._paragraph_merger.merge_blockquotes(flow).flow
+        flow = self._paragraph_merger.merge_captions(flow).flow
+        paragraphs_merged = self._paragraph_merger.merge_paragraphs(flow)
+        flow = paragraphs_merged.flow
+        self._page_breaks_seen = paragraphs_merged.page_breaks_seen
         # Once the paragraphs spreading over two pages are reconstituted the
         # blockquotes repeating a paragraph can be told apart.
         flow = self._blockquote_deduplicator.drop(flow)

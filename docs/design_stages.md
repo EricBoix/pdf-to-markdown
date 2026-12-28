@@ -86,8 +86,8 @@ moved; the notes under each tell what was done.
      page before, and merges the two paragraphs when it does and when they
      share the same parent. Blockquotes and captions are no part of the text
      flow and are skipped.
-   - Side output: `page_breaks_seen`, the evidence that the rule
-     recommendations read.
+   - Side output: `page_breaks_seen` (returned with the flow, see
+     `PageBreaksMerged`), the evidence that the rule recommendations read.
    - The largest pass (568 lines), and the one the plan calls "cross-page
      merging on the finished tree".
 

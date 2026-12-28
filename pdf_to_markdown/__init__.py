@@ -71,6 +71,7 @@ from .typo_rules import (
 from .StructuralInfoBase import StructuralInfoBase
 from .RuleListing import RuleListing
 from .PageBreakSeen import PageBreakSeen
+from .PageBreaksMerged import PageBreaksMerged
 from .RuleRecommendation import RuleRecommendation
 from .Splitter import (
     ChapterSplitter,

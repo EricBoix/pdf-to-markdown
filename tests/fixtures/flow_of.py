@@ -18,5 +18,7 @@ def merged(merger, merge_name, *chapters):
     merged what a page break cut, as built again from the flow. The chapters
     given are no longer the levels of the document: read it."""
     document = a_document_of(*chapters)
-    TreeBuilder.fill(document, getattr(merger, merge_name)(FlowReader.read(document)))
+    TreeBuilder.fill(
+        document, getattr(merger, merge_name)(FlowReader.read(document)).flow
+    )
     return document

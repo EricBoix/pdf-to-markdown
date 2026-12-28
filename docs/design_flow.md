@@ -135,7 +135,7 @@ flow.
   between them", the page breaks to mend come from the `page_numbers` of the top
   level chapter headings, and blockquotes and captions are skipped by kind,
   not by type. Returns, next to the flow, the `PageBreakSeen` evidence that
-  the rule recommendations read (today an attribute of the merger). Largest
+  the rule recommendations read (`PageBreaksMerged`). Largest
   pass (568 lines): its own sub-plan, after the others.
 - **`DroppedFootnoteMarkPlacer`**: returns the flow whose sentences carry their
   `dropped_footnote_marks`. It searches the letters of the sentences of the whole
@@ -180,8 +180,9 @@ flow.
    `merge_paragraphs`, each validated on the books and committed alone before the
    tree versions were deleted (equivalent on 14, 8 and 18 scenarios: trees,
    anchors of the records, warnings, evidence). The scenarios are now explicit
-   expectations (`tests/test_paragraph_merger_flow.py`). The evidence still goes
-   to `ParagraphMerger.page_breaks_seen`, not to a return value. In
+   expectations (`tests/test_paragraph_merger_flow.py`). The evidence first went
+   to `ParagraphMerger.page_breaks_seen`; since 2026-12-28 each merge returns a
+   `PageBreaksMerged` (the flow and the evidence), and the attribute is gone. In
    `DocumentBuilder.build_document` the document is read once, the six passes
    (sections, three merges, blockquotes, implicit list items) are composed on
    the flow, and the tree is built once.

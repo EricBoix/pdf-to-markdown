@@ -101,12 +101,6 @@ class TestPageInfoFromDeclaration:
         with pytest.raises(ConverterError, match="Page 7 declares unknown key"):
             PageInfo.from_declaration(7, {"paragraph_fit_on_page": True})
 
-    def test_extra_key_declared_by_the_derived_class_is_accepted(self):
-        page_info = PageInfo.from_declaration(
-            1, {"header": True, "drop_page": True}, frozenset({"header"})
-        )
-        assert page_info.drop_page
-
 
 class _DeclaringStructuralInfo(StructuralInfoBase):
     total_page_number = 5
@@ -118,10 +112,6 @@ class _DeclaringStructuralInfo(StructuralInfoBase):
     @property
     def pages_info(self) -> dict:
         return self._declarations
-
-
-class _ExtraKeyStructuralInfo(_DeclaringStructuralInfo):
-    EXTRA_PAGE_INFO_KEYS = frozenset({"header"})
 
 
 class TestStructuralInfoBasePageInfo:
@@ -164,11 +154,7 @@ class TestStructuralInfoBasePageInfo:
         with pytest.raises(ConverterError, match="Page 4 declares unknown key"):
             structural_info.page_info(0)
 
-    def test_extra_key_of_the_derived_class_is_accepted(self):
-        structural_info = _ExtraKeyStructuralInfo({1: {"header": True}})
-        assert structural_info.page_info(1) == PageInfo()
-
-    def test_extra_key_is_rejected_by_a_class_that_does_not_declare_it(self):
+    def test_header_key_is_rejected(self):
         structural_info = _DeclaringStructuralInfo({1: {"header": True}})
         with pytest.raises(ConverterError, match="unknown key"):
             structural_info.page_info(1)

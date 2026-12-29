@@ -66,9 +66,7 @@ class StructuralInfoBase(ABC):
     }
 
     The package reads this dictionary through page_info(), that checks it
-    (see PageInfo): a key that is neither known to the package nor listed in
-    EXTRA_PAGE_INFO_KEYS is an error. The derived classes remain free to read
-    the dictionary directly for their own keys.
+    (see PageInfo): a key that is not known to the package is an error.
     """
 
     # Dictionary key constants
@@ -81,10 +79,6 @@ class StructuralInfoBase(ABC):
     KEY_FIX = PageInfo.KEY_FIX
     KEY_TABLE_ROW_CONTINUES = PageInfo.KEY_TABLE_ROW_CONTINUES
     KEY_NO_NEW_CHAPTER = PageInfo.KEY_NO_NEW_CHAPTER
-
-    # The keys that a derived class declares in pages_info for its own use
-    # (and reads itself), that the package must not take for typos.
-    EXTRA_PAGE_INFO_KEYS: frozenset[str] = frozenset()
 
     # The rule configuration section of a document: the names of the
     # typographic rules (see typo_rules.TypoRule) that hold for the document, and
@@ -367,7 +361,7 @@ class StructuralInfoBase(ABC):
         if self._page_infos is None:
             self._page_infos = {
                 declared_page_number: PageInfo.from_declaration(
-                    declared_page_number, declaration, self.EXTRA_PAGE_INFO_KEYS
+                    declared_page_number, declaration
                 )
                 for declared_page_number, declaration in self.pages_info.items()
             }

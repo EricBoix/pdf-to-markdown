@@ -92,19 +92,13 @@ class PageInfo:
         cls,
         page_number: int,
         declaration: dict,
-        extra_keys: frozenset[str] = frozenset(),
     ) -> "PageInfo":
-        """Check the declaration of a page and build its PageInfo.
-
-        :param extra_keys: the keys that a derived StructuralInfoBase declares
-            for its own use, that the package ignores (see
-            StructuralInfoBase.EXTRA_PAGE_INFO_KEYS).
-        """
-        unknown_keys = set(declaration) - cls.KNOWN_KEYS - extra_keys
+        """Check the declaration of a page and build its PageInfo."""
+        unknown_keys = set(declaration) - cls.KNOWN_KEYS
         if unknown_keys:
             raise ConverterError(
                 f"Page {page_number} declares unknown key(s) {sorted(unknown_keys)}, "
-                f"known keys are {sorted(cls.KNOWN_KEYS | extra_keys)}."
+                f"known keys are {sorted(cls.KNOWN_KEYS)}."
             )
         page_type = declaration.get(cls.KEY_TYPE)
         chapter_info = declaration.get(cls.KEY_CHAPTER_INFO)
